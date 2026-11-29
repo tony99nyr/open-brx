@@ -270,9 +270,11 @@ def test_a_soft_reload_holds_the_trigger_and_rebinds_when_it_ends():
         assert st.reloading is None
         assert st._bind_due and st._bind_due.get("reload_wait"), "bench 2026-11-29 (F650): the end bind waits for the gun's own reload"
         assert not any(f.startswith("$BMAP,0,0,") for f in _tx(st)[before:])
+        assert st._reload_hold_at() is not None, "follow-up 3 (ammo.js `reloadHoldAt`): the RELOADING card stays while the bind waits"
         st.alcd(mag=12, reserve=92, slot=1); await settle(st)   # the gun's refill of slot 1 ends the wait, and the bind goes
         await _tick(st, clock, 0.5)
         assert any(f.startswith("$BMAP,0,0,") for f in _tx(st)[before:])
+        assert st._reload_hold_at() is None
         assert st.active_slot == 0
     asyncio.run(go())
 

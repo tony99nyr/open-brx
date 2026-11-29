@@ -195,7 +195,7 @@ def _reload(st):
     o = st.reload_outcome
     out = ({"ms": round((st.now() - v["at"]) * 1000), "total": round(v["s"] * 1000), "at": _ms(v.get("t0", v["at"])),
             "overrun": (st.now() - v["at"]) > v["s"], "gained": max(0, (v.get("mag") or 0) - v["from"])} if v else
-           {"ms": None, "total": None, "at": None, "overrun": False, "gained": None})
+           {"ms": None, "total": None, "at": _ms(h) if (h := st._reload_hold_at()) is not None else None, "overrun": h is not None, "gained": None})
     out["outcome"] = None if not o else {"ok": o["ok"], "filled": o["filled"], "from": o["from"], "to": o["to"], "cap": o["cap"],
                                          "gained": o["gained"], "slot": o["slot"], "ms": round(o["s"] * 1000), "why": o["why"],
                                          "at": _ms(o["at"])}

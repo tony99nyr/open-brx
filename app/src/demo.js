@@ -191,8 +191,9 @@ export function startDemo({ engine, log }) {
   const DEMO_DOT = { 11: { weapon_id: 'toxin_rifle', per_tick: 4, tick_ms: 1000, duration_ms: 5000 } };
   const gunWriter = engine.writer;
   let failRe = null, failLeft = 0;   // F416: the next `failLeft` writes carrying a frame that matches `failRe` resolve false, as BrxLink's do
+  let silent = false;   // F416: a gun that lost a write answers no liveness probe after it, as a silent gun does
   engine.writer = fr => {
-    if (failLeft > 0 && fr.some(f => failRe.test(f))) { failLeft--; return false; }
+    if (failLeft > 0 && fr.some(f => failRe.test(f))) { failLeft--; silent = true; return false; }
     gunWriter(fr);
     for (const f of fr) {
       // A real gun answers the slot read at once. ALT has already moved this demo gun's trigger pointer.
@@ -220,6 +221,10 @@ export function startDemo({ engine, log }) {
       // F341: a gun whose parser appended a re-sent `$PSET` to a partial one answers every pool read and every repair with
       // the doubled pools, so the REAL engine walks its two repairs and reaches its own `pool_wrong` verdict
       if (misread && (f === '$LIFE,0,0,0,*' || /^\$LIFE,\d+,\d+,\d+,1,\*$/.test(f))) { reply(() => engine.feedFrame(`$HP,${hp},${armor},${shield},*`), 40); continue; }
+      // A healthy gun answers the liveness probe (`$LIFE,0,0,0`): without it every live stage read GUN HAS STOPPED after
+      // about 30 s. It answers the engine's own pools: a gate that feeds hits as frames leaves this demo's `hp` behind, and
+      // its stale pools then read as a pool change (moments.mjs "a KILL is not clobbered")
+      if (f === '$LIFE,0,0,0,*' && !silent) { reply(() => engine.feedFrame(`$HP,${engine.hp},${engine.armor},${engine.shield},*`), 40); continue; }
       // HUD QA R2-21: the demo gun arms the pools of the last `$PSET` it took (t3 hp, t4 armour), as a real gun does. It kept
       // 45/70 under a 100/0 preset, so the overshield grant's echo read as a "+55 HEALTH" pickup: a stage artefact.
       const ps = /^\$PSET,\d+,\d+,(\d+),(\d+),/.exec(f); if (ps) psetPools = [+ps[1], +ps[2]];
@@ -637,6 +642,9 @@ export function startDemo({ engine, log }) {
     // emulator 2026-11-09 (bench SR23): a real gun fires nothing for its spawn wait after `$SPAWN`; the stage's `live` is a
     // life past it (the jump is the stage's point), so a screen reads the settled HUD and the lever works
     const live = [...lobby, [900, () => ev.start(0.4)], [1800, 'spawnEcho'], [1800, 'gunWaitOver']];
+    // brx-desk-swap follow-up 3: the lever on the AR while the gun's lever reloads the suppressor (fired last)
+    const gunWait = [[0, 'twoWeapons'], ...live, [2300, () => ev.fire(3)], [2500, 'altCycle'], [3500, () => ev.fire(2)], [3700, 'altCycle']];
+    const gunLever = () => { engine.feedFrame('$BUT,2,1,*'); engine.feedFrame('$BUT,2,0,*'); };
     const STAGES = {
       'idle':              [[0, 'scan']],
       // F258: the bench's room. The taggers are the only rows; the rest waits behind the fold.
@@ -804,6 +812,11 @@ export function startDemo({ engine, log }) {
       'live-reload':       [...live, [2300, () => ev.fire(12)], [2600, 'reloadCycle']],
       'live-reload-overrun': [[0, () => { player.loadout = { weapons: [{ weapon_id: 'shotgun' }] }; }], ...live, [2300, () => ev.fire(20)], [2600, () => ev.reloadChain(18, 800)]],   // F123: the chain reload — nominal is the PER-SHELL time, so the bar is in overrun for the whole reload
       'live-switch':       [[0, 'twoWeapons'], ...live, [2300, () => ev.fire(3)], [2600, 'altCycle']],
+      // follow-up 3: the phone reloads the AR itself. Its end bind then waits for the gun's own reload with the trigger held:
+      // the RELOADING card stays
+      'live-reload-gun-wait': [...gunWait, [4700, gunLever]],
+      // the same, with the gun's reload held open (`&hold`), so a storyboard frame keeps the wait on screen
+      'live-reload-gun-wait-held': [...gunWait, [4700, () => { gunLever(); const w = engine.am.leverPart('wait'); if (w) w.until = w.capUntil = engine.now() + 36e5; }]],
       // F394: the real gun reports nothing on ALT, so only a shot inside the swap window reaches CONFIRMED BY YOUR GUN
       // F400 final (Tony 2026-09-26): a kill 0.5 s into the switch card waits under it, then gets its full time
       'live-switch-kill':  [[0, 'twoWeapons'], ...live, [2300, () => ev.fire(3)], [2600, 'altCycle'], [3150, 'killConfirm']],

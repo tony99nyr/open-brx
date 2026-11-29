@@ -8037,6 +8037,12 @@ class GunStage:
         return {**r, "elapsed_s": round(self.now() - r["at"], 2),
                 "overrun": (self.now() - r["at"]) > r["s"]}
 
+    def _reload_hold_at(self) -> float | None:
+        """ammo.js `reloadHoldAt` (follow-up 3): the RELOADING card's identity while the bind that ends a phone reload waits
+        for the gun's own reload, else None. PURE."""
+        b = self._bind_due
+        return b["reload_card"] if b and b.get("reload_card") is not None and b["life"] == self._life_queued else None
+
     def _end_reload(self, why: str) -> None:
         """Book the end of a takeover and record WHAT THE GUN DID (ammo.js `endReload`), so a reload the gun
         never performed can never read on the page as a success -- the F123 field symptom."""
@@ -8046,6 +8052,9 @@ class GunStage:
         self.reloading = None
         if r.get("soft") and why not in ("swapped", "dropped"):
             self._bind_when_gun_ready(self.active_slot, "the phone reload ended")
+            b = self._bind_due   # ammo.js `endReload` (follow-up 3): the RELOADING card stays while that bind waits for the gun
+            if b and b.get("reload_wait"):
+                b["reload_card"] = r.get("t0", r["at"])
         if r.get("chain") and why not in ("filled", "released"):
             r["stopped"] = True   # ammo.js `endReload` (chain review): a shell still queued is not sent; a release keeps its last
         gained = max(0, (r.get("mag") if r.get("mag") is not None else r["from"]) - r["from"])

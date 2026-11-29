@@ -2257,7 +2257,7 @@ _AMMO_PAIRS = {
     # the reload takeover (F123)
     "am.reloadPulled": "_reload_pulled", "am.reloadDeadline": "_reload_deadline", "am.endReload": "_end_reload",
     "am.reloadTick": "_reload_tick", "am.autoReload": "_auto_reload", "am.softReloadNeeded": "_soft_reload_needed", "am.leverGoesElsewhere": "_lever_goes_elsewhere", "am.gunReloadsOther": "_gun_reloads_other",
-    "am.leverUndoGain": "_lever_undo_gain", "am.reloadMsOf": "_reload_s",   # review 2026-11-06: `_reload_s(slot)` takes the slot
+    "am.leverUndoGain": "_lever_undo_gain", "am.reloadHoldAt": "_reload_hold_at", "am.reloadMsOf": "_reload_s",   # review 2026-11-06: `_reload_s(slot)` takes the slot
     # bench 2026-11-29 (step 25): a bind to another slot waits for the gun's own reload
     # brx-desk-swap follow-up 2: one lever note (`gunLever`), its undo half and its wait half
     "am.noteGunLever": "_note_gun_lever", "am.leverPart": "_lever_part", "am.endLever": "_end_lever",

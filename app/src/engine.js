@@ -5348,10 +5348,11 @@ export class Engine {
     if (this.gunLocked) return { kind: 'gun_locked', at: null, until: null };
     if (this.phase !== 'live' || !this.alive) return null;
     const rd = this._redeployCard, card = rd && !rd.over && rd.life === this._lifeSeq ? rd : null;
-    let top = null;
+    let top = null, hold;
     if (this.rc.active) top = { kind: 'reconcile', at: null, until: null };
     else if (this.bleUp && this.am.reloadingMs() != null && !this.am.reloading.bolt) top = { kind: 'reload', at: this.am.reloading.at, until: null };   // BOLT: a cue, not a takeover
     else if (this.bleUp && this.am.switchingMs() != null) top = { kind: 'switch', at: this.am.switching.at, until: null };
+    else if (this.bleUp && (hold = this.am.reloadHoldAt()) != null) top = { kind: 'reload', at: hold, until: null };   // follow-up 3: the trigger waits for the gun's reload
     else if (this._switchCardUp(now)) {
       const S = this._cardSpans, last = S && S[S.length - 1], a = this._activeCardNow(now);
       top = last && last.to == null ? { kind: 'switched', at: last.from, until: last.until }
@@ -8642,8 +8643,9 @@ export class Engine {
                    // without an identity it could not tell a second reload from the first: a $ALCD (fired) and
                    // a $BUT,2,1 in ONE BLE batch end and re-open the takeover between two renders, and the new
                    // one opened already pulsing on the old one's latch (review 2026-09-12).
-                   reloadAt: (r => (ms != null && r ? (r.t0 ?? r.at) : null))(this.am.reloading),   // bench 2026-11-14: one card for a whole chain
-                   reloadOverrun: !!(ms != null && ms > this.am.reloading.ms),
+                   // bench 2026-11-14: one card for a whole chain. Follow-up 3: the same card while the end bind waits for the gun
+                   reloadAt: (r => (ms != null && r ? (r.t0 ?? r.at) : this.am.reloadHoldAt()))(this.am.reloading),
+                   reloadOverrun: ms != null ? ms > this.am.reloading.ms : this.am.reloadHoldAt() != null,   // the wait has no known end: no countdown
                    reloadGained: ms != null ? Math.max(0, this.am.reloading.mag - this.am.reloading.from) : null }))(this.am.reloadingMs()),
       reloadOutcome: this.am.reloadOutcome,
       // F277 (field 2026-10-17): a reload that timed out with no gain is said on the ammo block for RELOAD_FAILED_SHOW_MS
