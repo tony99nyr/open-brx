@@ -91,8 +91,11 @@ repo). The frozen emulator answered NEXT steps 4, 5, 6, 9, 11 and 20; F533 and F
 About 70 bench minutes less. The emulator does not match the gun on heat (F575). Log 2026-11-24.
 **Next:** F128 and F691 are desk rows (brx4, brx2). brx1's Blocked line on the two spawn rows is stale. **Blocked:** none.
 
-## Lane: brx-stick-wifi (2026-11-29)
-**State:** F692 built: a Stick saves 4 Wi-Fi networks (log 2026-11-29). **Next:** bench P23. **Blocked:** none.
+## Lane: brx-stick-wifi
+F692 built (log 11-29). Next: P23.
+
+## Lane: brx-desk-swap, the P0 swap desync (2026-11-29)
+**State:** fixed at the desk (log 2026-11-29, F650). **Next:** bench SR24. **Blocked:** nothing.
 
 ## Start here
 

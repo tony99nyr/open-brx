@@ -129,22 +129,22 @@
       "reports": [],
       "writes": [
         "$BMAP,0,98,,,,,*",
-        "$PLAY,,4,6,D02,,,,*",
-        "$BMAP,0,0,,,,,*"
+        "$PLAY,,4,6,D02,,,,*"
       ]
     },
     {
       "at": "slot 0 refilled, trigger still on slot 1",
-      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":29,"reserve":192,"deaths":0,"switching":false,"reloading":false,"mag":32,"reload":{"ms":null,"total":null,"at":null,"overrun":false,"gained":null,"outcome":null},"swap":{"ms":null,"window":850,"from":null,"to":null,"last":1150},"moment":{"kind":"switched","data":{"slot":0,"assumed":true,"pu":false}}},
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":29,"reserve":192,"deaths":0,"switching":true,"reloading":false,"mag":32,"reload":{"ms":null,"total":null,"at":null,"overrun":false,"gained":null,"outcome":null},"swap":{"ms":1250,"window":850,"from":1,"to":0,"last":1150},"moment":{"kind":"switched","data":{"slot":1,"assumed":true,"pu":false}}},
       "facts": [],
       "reports": [],
       "writes": [
+        "$BMAP,0,0,,,,,*",
         "$AMMO,0,29,192,1,*"
       ]
     },
     {
       "at": "ALT swaps again",
-      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":6,"reserve":48,"deaths":0,"switching":true,"reloading":false,"mag":6,"reload":{"ms":null,"total":null,"at":null,"overrun":false,"gained":null,"outcome":null},"swap":{"ms":900,"window":850,"from":0,"to":1,"last":1150},"moment":{"kind":"switched","data":{"slot":0,"assumed":true,"pu":false}}},
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":6,"reserve":48,"deaths":0,"switching":true,"reloading":false,"mag":6,"reload":{"ms":null,"total":null,"at":null,"overrun":false,"gained":null,"outcome":null},"swap":{"ms":900,"window":850,"from":0,"to":1,"last":1150},"moment":{"kind":"switched","data":{"slot":1,"assumed":true,"pu":false}}},
       "facts": [],
       "reports": [],
       "writes": [
