@@ -6460,7 +6460,7 @@ class GunStage:
         # ammo.js `onAmmo`: the old slot's reload landing after an ALT swap books on that slot and moves nothing
         g = self._lever_part("undo")
         if (g and slot < 2 and slot != g["bound"] and slot in g["snap"] and not own_echo and not lcd and prev is not None
-                and mag > prev and self._gun_lever["life"] == self._life_queued and self.now() < g["until"]):
+                and mag > prev and self._lever_life() == self._life_queued and self.now() < g["until"]):
             self._prev_ammo[slot] = mag
             if reserve is not None:
                 self._prev_reserve[slot] = reserve
@@ -6780,7 +6780,7 @@ class GunStage:
     def _gun_reload_holds(self, now: float | None = None) -> bool:
         """ammo.js `gunReloadHolds`: the gun's own reload may still run, so every bind waits. PURE."""
         g, now = self._lever_part("wait"), self.now() if now is None else now
-        return bool(g and self._gun_lever and self._gun_lever["life"] == self._life_queued and (now < g["until"] or (g["lever_held"] and now < g["cap_until"])) and self.alive)
+        return bool(g and self._lever_life() == self._life_queued and (now < g["until"] or (g["lever_held"] and now < g["cap_until"])) and self.alive)
 
     def _wait_for_gun_reload(self, due: dict) -> None:
         """ammo.js `waitForGunReload`: keep the trigger held for a due bind until the gun's reload ends."""
@@ -7772,6 +7772,10 @@ class GunStage:
         g = self._gun_lever
         return (g and g[part]) or None
 
+    def _lever_life(self) -> int | None:
+        """ammo.js `gunLever.life`: the life the lever note belongs to, or None with no note. PURE."""
+        return self._gun_lever["life"] if self._gun_lever else None
+
     def _end_lever(self, part: str) -> None:
         """ammo.js `endLever`: end one half of the lever note; the note goes once neither half is left."""
         g = self._gun_lever
@@ -7808,7 +7812,7 @@ class GunStage:
         """ammo.js `leverUndoGain`: a refill of a slot other than the one in hand at the lever gets its noted counts back, once
         for a magazine, each shell for a chain."""
         g = self._lever_part("undo")
-        if not g or self._gun_lever["life"] != self._life_queued or slot == g["bound"] or slot not in g["snap"]:
+        if not g or self._lever_life() != self._life_queued or slot == g["bound"] or slot not in g["snap"]:
             return
         n = g["snap"][slot]
         if not mag > n["mag"]:
