@@ -1,6 +1,6 @@
 # Bench plan: every open bench step, and the desk work that gates it
 
-Updated: 2026-11-24. **Open this file first at the bench.** How a live bench run works with Tony (who drives
+Updated: 2026-11-29. **Open this file first at the bench.** How a live bench run works with Tony (who drives
 the tools, the "1" reply, the recorder at the end): the [`bench-session` skill](../.claude/skills/bench-session/SKILL.md).
 
 The next sitting is NEXT GAME PREP ([below](#next-game-prep-one-sitting-in-this-order-2026-11-02)), from its *Start here* list, before the next game; it includes the rest of the swap and reload sheet. The Sunday AM sheet ([below](#sunday-am-the-bench-before-the-game-on-2026-11-01)) put gameplay first
@@ -56,7 +56,7 @@ procedure. The minutes come from those steps. The total is about 25 h 50 min, so
 7. **Hills and stations in a 12 m hall (about 105 min).** Steps 54 (F525), 55 (F526), 56 and 57 (F440, F383),
    58 (F452 (c)), 59 (F345), 60 (F443, F365) and 61 (F448). Step 62 (F464) only with a labelled dense-advert APK.
 8. **The Sticks (about 400 min).** SR22 with a Stick Rockets powerup (F650, 5 min). P2 parts 2 and 5 (F642, which
-   holds F397's check). P18 (F658's powerup and respawn Sticks). H7 (F673). P20 (F671) and P21 (F675). P6 (F658), P7 (F666) and P15 (A88). Steps 64 (F434),
+   holds F397's check). P18 (F658's powerup and respawn Sticks). H7 (F673). P20 (F671) and P21 (F675). P23 (F692, saved networks). P6 (F658), P7 (F666) and P15 (A88). Steps 64 (F434),
    65 (F383, F440), 66 (F399, F380, F425), 67 (F417), 68 (F450), 69 (F345), 70 (F388), 71 (F504, F391),
    73 (F389), 74 (F386), 75 (F374), 76 (F453, a baseline: the fix is not built), 77 (F353), 78 (F519), 79 (F521),
    80 (F508), 81 (F392), 82 (F398) and 83 (H8). Optional: step 84 (F452 (b)).
@@ -96,6 +96,7 @@ With the rig about 1 m from a headset, one word sometimes lands twice on two sen
 | P20 | with the Sticks, after P1 | 15 | F671: MC's clear reaches the Stick. (1) Arm a Stick as a hill from MC, then clear it on ITEMS (`DELETE /api/stations`). Pass: the Stick screen shows UNASSIGNED within about 2 s, and its next status beat at MC shows station id 0. (2) Arm it again, carry it out of Wi-Fi, clear it, wait 1 min, bring it back. Pass: it shows UNASSIGNED within about 5 s of its reconnect. (3) Arm it again and remove it with `DELETE /api/nodes` in LOBBY. Pass: UNASSIGNED. Control: a Stick MC never cleared keeps its saved role across a reconnect. | FOLLOWUPS F671 |
 | P21 | with the Sticks, eyes | 5 | F675: a 144-LED strip on the Grove port at the 300 mA cap. Set the owned-idle hill to red, yellow, blue and purple in turn. Pass: the four idle colours look different from each other, and the 60-LED strip looks as before. | FOLLOWUPS F675 |
 | P22 | with one gun, its phone and MC | 5 | F682: the KIT screen VOICE pick, by ear. Build the APK and MC from a main that holds the voice picker; outdoor venue (head volume 90). Control: with the phone on KIT and the gun linked, tap the voice name once and confirm a line plays. Then tap the right arrow four times in about a second. Pass: the name steps at once, then ONE spawn or kill-confirm line of the last voice plays, as loud as an in-game kill line (not the quiet 30 diagnostic level); a tap on the name plays another line of the same voice; the console's KIT row shows the new voice; after READY UP and the push, a voice step is no longer offered, and nothing plays once ARMED. | [F682](FOLLOWUPS.md); contracts.md A91 |
+| P23 | with the Sticks, after P1 | 15 | F692: a Stick saves several Wi-Fi networks. Tony types every `WIFI` command himself (a password never passes through an agent). Control: a Stick with one saved network (the one it had before the reflash) rejoins it and MC after a power cycle, as before, and `STATUS` shows `wifi_saved=1`. Then on one Stick: `WIFI <home-ssid> <pass>` and `WIFI <field-ssid> <pass>`; `WIFI LIST` shows both names and no password. (1) MC on the home network: the Stick joins MC. (2) Switch the home router off, with the field router on and MC on it. Pass: within about 30 s the serial log shows `WIFI scan: 1 of 2 saved networks visible; joining <field-ssid>`, and the Stick joins MC on the field network. (3) Switch the field router off and the home one on. Pass: the Stick moves back and dials the home MC through its last good MC (`MC dial last-good`). (4) `WIFI FORGET <field-ssid>`: `WIFI LIST` shows one name. | FOLLOWUPS F692; [`hardware/m5sticks3/README.md`](../hardware/m5sticks3/README.md) → *Saved networks* |
 
 `$VOL,65` for every bench step. Keep the guns' sticker labels and any addresses out of notes that go into the repo.
 

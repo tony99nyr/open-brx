@@ -375,14 +375,32 @@ dials the plain LAN socket a phone on the same Wi-Fi would use.
 
 | command | does |
 |---|---|
-| `WIFI <ssid> <pass>` | join and persist the Wi-Fi credentials |
+| `WIFI <ssid> <pass>` | add a network to the saved list and join it now. The same SSID replaces its password. Up to 4 networks, newest first; a fifth drops the oldest |
+| `WIFI LIST` | print the saved network names, newest first, and which one is joined. It never prints a password |
+| `WIFI FORGET <ssid>` | remove one saved network. When it is the joined one, the Stick joins another saved one; when it is the last one, the Stick is not configured (the typed MC address stays) |
 | `MC <ws://lan-ip:port/path>` | save and dial the typed MC LAN address |
-| `WIFI CLEAR` | erase the saved Wi-Fi credentials, the typed MC address and the last good MC |
+| `WIFI CLEAR` | erase every saved network, the typed MC address and every last good MC |
 | `LINK HELD` \| `LINK MUSTER` | the association mode (§5g.4), persisted. `HELD` (the default when nothing is saved, `boot_assoc_mode`) stays linked and reconnects; `MUSTER` drops Wi-Fi for the match once armed |
 | `LINK OFF` | drop the socket and Wi-Fi association now |
 | `LINK RECONNECT` | clear the MUSTER drop's latch (below) and rejoin Wi-Fi -- the operator action that brings a Stick back to the table between matches |
 | `ACTIONS ON` \| `ACTIONS OFF` | whether `station_action` (RESET, CLAIM's report) is sent to MC at all, persisted, **default ON** since MC accepts it (A56); `ACTIONS OFF` for an older MC -- see "RESET" below |
-| `STATUS` | gained a second `LINK ...` line: link state, mode, ACTIONS, whether a MUSTER drop is latched, node_id, SSID, and the current assignment |
+| `STATUS` | gained a second `LINK ...` line: link state, mode, ACTIONS, whether a MUSTER drop is latched, node_id, `wifi=` (the network joined or being joined), `wifi_saved=` (how many networks are saved), and the current assignment |
+
+**Saved networks** (`wifi_networks.h`, host test `test/test_wifi_networks.cpp`). A Stick saves up to 4 networks,
+so it can move from the home Wi-Fi to the field router without a USB cable. With one network saved, it joins
+that network as before. With more, each join starts with a Wi-Fi scan, and the Stick joins the saved network
+with the strongest signal. When no saved network is visible (a hidden SSID), it tries each in turn. A lost
+network is found again the same way: every 10 s retry scans again, so the Stick falls back to another saved
+network. A joined Stick does not move to a stronger network by itself. **The last good MC is per network**:
+each network keeps its own, because an MC address on one LAN means nothing on another. The typed MC address is
+one for all networks. A `WIFI` command clears the saved station config and hill as before; a move between
+saved networks by the Stick itself keeps them. The firmware update keeps a Stick's one saved network: the first boot
+moves the older keys `ssid`, `pass` and `mc_last` into the list and removes them. A downgrade to an older
+firmware therefore starts with no network saved: type `WIFI` again. A network typed on the older firmware is
+not kept after the next upgrade either (the list wins): type it again on the new firmware. When every saved network was tried and none
+held, the cycle starts again, so a wrong password on the strongest network does not block the others, and a
+hidden SSID gets its turn. An SSID with a space cannot be typed (the space ends the SSID),
+and an open network named `LIST` or `CLEAR`, or a network named `FORGET`, cannot be added.
 
 **The two association modes** are carried end to end: `apply_station_config()` (`station_link.h`)
 decides, on every game-byte edge under `MUSTER` -- **including the very first arm after boot**
@@ -471,7 +489,10 @@ refuse/accept rule mirrors `app/src/powerup.js` and is held to it by `app/test/f
 **Bench steps (Tony's):**
 
 1. Flash (`stick.py flash`), then `stick.py cmd 5 "WIFI <your-ssid> <your-pass>"` (quoted: each argument goes out as its own serial line) and confirm it joins
-   (`STATUS` shows `LINK state=LOOKING FOR MC` or better).
+   (`STATUS` shows `LINK state=LOOKING FOR MC` or better). Add the field router the same way (a second `WIFI`
+   command). The Stick tries the network just typed at once; when that router is off, the next retry (within
+   about 10 s) scans and joins the home network again.
+   `WIFI LIST` shows the saved names.
 2. Start MC on the same LAN. The Stick finds it with no typed address (mDNS, else the /24 scan); `MC ws://<mc-ip>:<port>/ws` from the QR/console is still the floor. The serial log prints `MC dial <typed|last-good|mdns|scan> <host>` for every dial.
 3. `STATUS` should show `LINK state=LINKED, NOT ARMED node_id=stick-...`.
 4. From MC's ITEMS panel, assign the Stick as RESPAWN or CONTROL (POWERUP/EXTRACTION/BOMB arm but

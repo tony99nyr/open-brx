@@ -698,10 +698,10 @@ static void printStatus() {
   // (mcp/tools/stick.py `parse_status`) keeps working unchanged.
   const brx::StationLink& link = brx_glue::link;
   const brx::StationAssignment& a = link.assignment();
-  Serial.printf("LINK state=%s mode=%s actions=%s dropped_for_match=%d node_id=%s wifi=%s kind=%s team=%d id=%d game=%d threshold=%d",
+  Serial.printf("LINK state=%s mode=%s actions=%s dropped_for_match=%d node_id=%s wifi=%s wifi_saved=%u kind=%s team=%d id=%d game=%d threshold=%d",
                 brx::link_state_label(link.state()), link.mode() == brx::AssocMode::HELD ? "HELD" : "MUSTER",
                 link.actions_enabled() ? "ON" : "OFF", link.dropped_for_match() ? 1 : 0,
-                link.identity().node_id.c_str(), brx_glue::wifiSsid.c_str(), a.present ? a.kind.c_str() : "-",
+                link.identity().node_id.c_str(), brx_glue::wifiSsid.c_str(), (unsigned)brx_glue::wifiNets.count(), a.present ? a.kind.c_str() : "-",
                 a.present ? a.team : -1, a.present ? a.id : -1, a.present ? a.game : -1,
                 a.present ? link.threshold_dbm() : 0);
   // threshold_src/tx_src are the local diagnostic labels (station/mc/default), one step finer than the
@@ -1011,7 +1011,7 @@ static void applyButtonEffects(const ButtonEffects& effects, uint32_t now) {
         link.clear_dropped_for_match();
         brx_glue::linkOff = false;
         Serial.println("REJOIN: operator gesture (B clicked three times)");
-        WiFi.begin(brx_glue::wifiSsid.c_str(), brx_glue::wifiPass.c_str());
+        brx_glue::mcStartJoin(now);  // more than one network saved: scan and join the strongest
         break;
       case ButtonEffectKind::SEND_RESET:
         resetSent = brx_glue::mcSendResetAction();
