@@ -958,8 +958,10 @@ that door is shut. The Stick finds MC through the doors below, in this order, wh
 1. **The typed address, as the mandatory floor.** Contracts is explicit that mDNS fails on hostile Wi-Fi and
    locked-down routers, so a floor is required. On a Stick that floor is the **serial console**: `WIFI <ssid>
    <pass>` and `MC <ws url>`. The typed URL is saved (F397). It gets three failed dials, then one dial a minute.
+   A Stick saves up to 4 Wi-Fi networks and joins the strongest visible one (F692,
+   `hardware/m5sticks3/wifi_networks.h`). The typed URL is one for all networks.
 2. **The last good MC.** After a welcome that grants a session, the Stick saves the address it dialled as a
-   hint, and dials it twice per cycle. It saves only a plain `ws://` URL whose host is a literal private IPv4
+   hint for the network it is on (each saved network keeps its own), and dials it twice per cycle. It saves only a plain `ws://` URL whose host is a literal private IPv4
    (10/8, 172.16/12, 192.168/16), and never the typed URL. The hello verifies the hint: an address that does not
    welcome the Stick is only a failed dial.
 3. **mDNS.** MC advertises `_openbrx._tcp` with TXT `{ver, session_id, ws_path, server_name}` (`net.py
