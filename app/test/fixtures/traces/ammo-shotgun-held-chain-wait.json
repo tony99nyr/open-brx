@@ -43,9 +43,9 @@
     {"frame":"$ALCD,4,100,1,22,0,*"},
     {"advance_ms":200},
     {"frame":"$BUT,2,0,*"},
-    {"advance_ms":450},
+    {"advance_ms":470},
     {"check":"release_holds_one_shell"},
-    {"advance_ms":150},
+    {"advance_ms":130},
     {"check":"release_binds_one_shell_later"},
     {"advance_ms":1000},
     {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
@@ -184,7 +184,7 @@
     },
     {
       "at": "release_holds_one_shell",
-      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":850,"window":850,"from":1,"to":0,"last":950}},
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":870,"window":850,"from":1,"to":0,"last":950}},
       "facts": [],
       "reports": [],
       "writes": [
@@ -194,7 +194,7 @@
     },
     {
       "at": "release_binds_one_shell_later",
-      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":1000,"window":850,"from":1,"to":0,"last":950}},
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":false,"reloading":false,"mag":32,"swap":{"ms":null,"window":850,"from":null,"to":null,"last":1000}},
       "facts": [],
       "reports": [],
       "writes": [

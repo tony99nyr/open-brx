@@ -21,7 +21,7 @@ import { RELOAD_NAG_FIRST, RELOAD_NAG_EVERY } from './transport/contract.gen.js'
 //                 overheatOnHud(now) · heatOf(slot) · heatedEver(slot) · forgetHeat() · heatSaved() · heatRestore(h)
 //     reload      reloadPulled({lever}) · reloadReleased(now) · softWake(r) · reloadDeadline() · endReload(why) · reloadTick(now) ·
 //                 reloadingMs() · reloadOpen · dropReload()
-//     gun lever   noteGunLever() · leverUndoNote(now) · leverWaitNote(now) · endLever(part) · leverUndoGain(slot, mag, reserve) ·
+//     gun lever   noteGunLever() · leverPart(part) · leverUndoNote(now) · leverWaitNote(now) · endLever(part) · leverUndoGain(slot, mag) ·
 //                 gunReloadHolds(now) · waitForGunReload(due) · gunReloadEnded(why) · bindWhenGunReady(slot, why)
 //     a report    onAmmo(mag, reserve, slot, heat, lcd) · dryPull() · endDrySpell()
 //     ALT         altPressed() · switchTick(now) · bindIfDue(now) · bindWake(due) · switchingMs() · switchWindowMs() · altCycle() · nextAltSlot() ·
@@ -439,7 +439,7 @@ export class Ammo {
     { const u = this.leverPart('undo');
       if (u && slot < 2 && slot !== u.bound && u.snap[slot] && !ownEcho && !lcd && prev != null && mag > prev && this.gunLever.life === this.host.lifeSeq && this.host.now() < u.until) {
         this.prevAmmo[slot] = mag; if (reserve != null && !Number.isNaN(reserve)) this.prevReserve[slot] = reserve;
-        this.leverUndoGain(slot, mag, reserve);
+        this.leverUndoGain(slot, mag);
         if (slot === this.host.activeSlot) this.publish(slot, this.prevAmmo[slot], this.prevReserve[slot]);
         this.host.changed();
         return;
@@ -464,7 +464,7 @@ export class Ammo {
       // in hand goes on; the trigger and the ammo block stay put.
       this.prevAmmo[slot] = mag;
       if (reserve != null && !Number.isNaN(reserve)) this.prevReserve[slot] = reserve;
-      this.leverUndoGain(slot, mag, reserve);   // Codex pass r3: the gun's reload of it landed (or a chain's shell)
+      this.leverUndoGain(slot, mag);   // Codex pass r3: the gun's reload of it landed (or a chain's shell)
       this.host.log(`the gun's lever reloaded slot ${slot}; the phone reloads slot ${this.reloading.slot}`, 'li');
       this.host.changed();
       return;
@@ -503,7 +503,7 @@ export class Ammo {
     if (lastFiredReload) {
       this.prevAmmo[slot] = mag;
       if (reserve != null && !Number.isNaN(reserve)) this.prevReserve[slot] = reserve;
-      this.leverUndoGain(slot, mag, reserve);   // review 2026-11-06: the gun's reload of it landed (Codex pass r3: or a chain's shell); after the books, so an undo (Tony 2026-11-08) wins
+      this.leverUndoGain(slot, mag);   // review 2026-11-06: the gun's reload of it landed (Codex pass r3: or a chain's shell); after the books, so an undo (Tony 2026-11-08) wins
       const soft = !!(this.reloading && this.reloading.soft);   // F650: the phone is reloading the weapon in hand; no hint
       if (!soft && !ownLeverRefill && this.leverAt != null && this.host.now() - this.leverAt < GUN_WAS_LEVER_MS) this.fireFirst = { slot, at: this.host.now(), life: this.host.lifeSeq };
       this.host.log(soft ? `the gun's lever also reloaded slot ${slot}, the slot fired last; the phone reloads slot ${this.host.activeSlot}`
@@ -859,7 +859,7 @@ export class Ammo {
   }
   /** A rise the gun reported on `slot` while the lever's undo is open: a slot other than the one in hand at the lever gets
    *  its noted counts back, one `$AMMO` per refill (a chain's every shell). PURE of the gun: it writes only through the host. */
-  leverUndoGain(slot, mag, reserve) {
+  leverUndoGain(slot, mag) {
     const g = this.leverPart('undo');
     if (!g || this.gunLever.life !== this.host.lifeSeq || slot === g.bound || !g.snap[slot]) return;
     const n = g.snap[slot];
@@ -869,7 +869,6 @@ export class Ammo {
     // A magazine refills once, so its undo is done; a chain (the Shotgun) loads shell by shell, so its note stays
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons, w = ws && ws[slot], row = w && this.host.weaponRow(w.weapon_id);
     if (!(row && row.reload_type === 'chain')) { delete g.snap[slot]; if (!Object.keys(g.snap).length) this.endLever('undo'); }
-    void reserve;
   }
 
   /** F650 review (Opus, M1): during the phone's own reload, is the gun really reloading the other slot (the slot that
@@ -1154,7 +1153,7 @@ export class Ammo {
   }
   /** Keep the trigger held for a due bind until the gun's reload ends: the SWITCHING card follows `due.at`. */
   waitForGunReload(due) {
-    const g = this.leverPart('wait'); if (!g) return;
+    const g = this.leverPart('wait'); if (!g) { this.bindWake(due); return; }   // no wait: bind on the due time
     due.at = Math.max(due.at, g.leverHeld ? g.capUntil : g.until);
     if (!due.reloadWait) { due.reloadWait = true; due.waitFrom = this.host.now(); this.host.log(`the bind of slot ${due.slot} waits for the gun's own reload of slot ${g.slot} (bench 2026-11-29)`, 'li'); }
     this.bindWake(due);

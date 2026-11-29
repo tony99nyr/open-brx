@@ -6464,7 +6464,7 @@ class GunStage:
             self._prev_ammo[slot] = mag
             if reserve is not None:
                 self._prev_reserve[slot] = reserve
-            self._lever_undo_gain(slot, mag, reserve)
+            self._lever_undo_gain(slot, mag)
             if slot == self.active_slot:
                 self._publish_ammo(slot, self._prev_ammo.get(slot), self._prev_reserve.get(slot))
             return
@@ -6486,7 +6486,7 @@ class GunStage:
             self._prev_ammo[slot] = mag
             if reserve is not None:
                 self._prev_reserve[slot] = reserve
-            self._lever_undo_gain(slot, mag, reserve)   # ammo.js `leverUndoGain` (Codex pass r3)
+            self._lever_undo_gain(slot, mag)   # ammo.js `leverUndoGain` (Codex pass r3)
             self._log(f"the gun's lever reloaded slot {slot}; the phone reloads slot {self.reloading['slot']}", "info")
             return
         if self.reloading and prev is not None and not own_echo and not last_fired_reload:
@@ -6522,7 +6522,7 @@ class GunStage:
             self._prev_ammo[slot] = mag
             if reserve is not None:
                 self._prev_reserve[slot] = reserve
-            self._lever_undo_gain(slot, mag, reserve)
+            self._lever_undo_gain(slot, mag)
             soft = bool(self.reloading and self.reloading.get("soft"))   # F650: the phone reloads the weapon in hand; no hint
             if not soft and not own_lever_refill and self._lever_at is not None and self.now() - self._lever_at < self.GUN_WAS_LEVER_S:
                 self._fire_first = {"slot": slot, "at": self.now(), "life": self._life_queued}
@@ -6785,8 +6785,7 @@ class GunStage:
     def _wait_for_gun_reload(self, due: dict) -> None:
         """ammo.js `waitForGunReload`: keep the trigger held for a due bind until the gun's reload ends."""
         g = self._lever_part("wait")
-        if not g:
-            return
+        assert g is not None   # the callers check `_gun_reload_holds` first
         due["at"] = max(due["at"], g["cap_until"] if g["lever_held"] else g["until"])
         if not due.get("reload_wait"):
             due["reload_wait"] = True
@@ -7803,7 +7802,7 @@ class GunStage:
         """ammo.js `gunHoldMs`: the maximum wait for the gun's refill (F27, pl4)."""
         return max(s * self.GUN_RELOAD_MAX_X, self.ENERGY_REFILL_MAX_S + self.RELOAD_GRACE_S if energy else 0.0)
 
-    def _lever_undo_gain(self, slot: int, mag: int, reserve: int | None) -> None:
+    def _lever_undo_gain(self, slot: int, mag: int) -> None:
         """ammo.js `leverUndoGain`: a refill of a slot other than the one in hand at the lever gets its noted counts back, once
         for a magazine, each shell for a chain."""
         g = self._lever_part("undo")

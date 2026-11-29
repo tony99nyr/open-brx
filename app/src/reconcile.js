@@ -31,7 +31,7 @@
 //   read-only   alive · hp · phase · ended · bleUp · stunned · config · frames · triggerPending · pu (the PlayerPowerups instance:
 //               disarmRows · reconcileRearm · isHeldSlot · reequipInRearm · afterRearm)
 //   lookups     liveAmmo() · protectsSpawn() · respawnProfile()
-//   writes      clearResync() · stunRestore(why) · acctWrote(slot, mag, res) · setPrev(slot, mag, res) ·
+//   writes      clearResync() · clearLeverUndo() · stunRestore(why) · acctWrote(slot, mag, res) · setPrev(slot, mag, res) ·
 //               holdAccuracyWrites(why) · recoilArm(why) · armRepair(why) · setTriggerPending(p) · spawnAsk(c)
 //   Each write is one named door into the engine: `armRepair` is the F11 repair arm (the live hit table, then protection
 //   off), `stunRestore` ends a stun with no write of its own, `spawnAsk` is the F416 check's next ask.
