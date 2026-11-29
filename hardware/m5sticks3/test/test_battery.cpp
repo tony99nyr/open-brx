@@ -53,10 +53,10 @@ static void test_gauge() {
   CHECK_EQ(g.pct(), low);
   g.sample(9999, t += BATTERY_SAMPLE_MS);
   CHECK_EQ(g.pct(), -1);
-  for (int i = 0; i < BATTERY_FIRST_SAMPLES; ++i) g.sample(4000, t += BATTERY_SAMPLE_MS);
-  CHECK_EQ(g.pct(), 78);
+  for (int i = 0; i < BATTERY_FIRST_SAMPLES; ++i) g.sample(3600, t += BATTERY_SAMPLE_MS);
+  CHECK_EQ(g.pct(), 10);  // the new reads only: the old mean (3700 mV) is not kept as a higher read
   // A slow charge reaches 100.
-  for (int i = 0; i < 160; ++i) g.sample(4200, t += BATTERY_SAMPLE_MS);
+  for (int i = 0; i < 200; ++i) g.sample(4200, t += BATTERY_SAMPLE_MS);
   CHECK_EQ(g.pct(), 100);
 }
 

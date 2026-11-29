@@ -1166,7 +1166,21 @@ void loop() {
   pollAdvert(now);
   pollStrip(now);
   // The battery: the StickS3's PMIC voltage, smoothed (battery_gauge.h); one I2C read every 2 s.
-  if (brx_glue::batteryGauge.due(now)) brx_glue::batteryGauge.sample(M5.Power.getBatteryVoltage(), now);
+  // The low-battery screen taking over is a real state change: repaint and wake a dimmed backlight, once. The
+  // wake re-arms only when the battery shows well above the line, so a cell that hovers at 12 % (a radio sag
+  // moves the mean a few points) does not wake the screen again and again. Leaving the screen needs no wake:
+  // the routine repaint shows it.
+  if (brx_glue::batteryGauge.due(now)) {
+    static bool lowWoken = false;
+    brx_glue::batteryGauge.sample(M5.Power.getBatteryVoltage(), now);
+    const int pct = brx_glue::batteryGauge.pct();
+    if (battery_is_low(pct) && !lowWoken) {
+      lowWoken = true;
+      displayDirty = true;
+    } else if (pct > LOW_BATTERY_PCT + 2 * BATTERY_STEP_PCT) {
+      lowWoken = false;
+    }
+  }
   brx_glue::mcLoop(now);  // H8: Wi-Fi/mDNS/WebSocket to Mission Control; never blocks
   {  // PLAYERS STREAM (bench diagnostic): the player view every 250 ms while it runs
     static uint32_t lastPlayersMs = 0;
