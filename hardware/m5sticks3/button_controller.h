@@ -123,7 +123,7 @@ class ButtonController {
 
     if (range_.active() && range_must_close(f.assignment_present, f.battery_pct)) {
       range_.close();
-      println(out, "RANGE closed (no station assigned)");
+      println(out, f.assignment_present ? "RANGE closed (low battery)" : "RANGE closed (no station assigned)");
       add(out, ButtonEffectKind::REDRAW);
     }
     if (range_.active() && f.locked) {

@@ -663,6 +663,7 @@ static StickState buildStickState(uint32_t now) {
   in.reset_outcome_locked = buttonController.reset_outcome().locked;
   in.force_restart_countdown_s = buttonController.restart_countdown_s();
   in.at_home = buttonController.home().at_home();
+  in.battery_pct = brx_glue::batteryGauge.pct();
   in.range_active = buttonController.range().active();
   in.ext_power = settings.strippower == (uint8_t)StripPower::EXT;
   in.range_edit_strength = buttonController.range().field() == RangeField::STRENGTH;
@@ -714,6 +715,8 @@ static void printStatus() {
                 (unsigned long)link.lock().remaining_s(millis()), (unsigned long)brx_glue::bootCount,
                 (unsigned long)(millis() / 1000));
   Serial.printf(" restored=%d", link.restored() ? 1 : 0);  // 1 = assignment from flash, MC silent since boot
+  // The battery as shown (battery_gauge.h, -1 = unknown) and this moment's raw PMIC read in mV (for the curve's bench).
+  Serial.printf(" battery=%d battery_mv=%d", brx_glue::batteryGauge.pct(), (int)M5.Power.getBatteryVoltage());
   if (a.present && a.kind == "powerup") {
     Serial.printf(" powerup_available=%d taker=%u pending_actions=%u", link.powerup().available() ? 1 : 0,
                   link.powerup().taker(), (unsigned)link.pending_action_count());
@@ -1085,6 +1088,7 @@ static void pollButtons() {
   facts.lock_remaining_s = link.lock().remaining_s(now);
   facts.dropped_for_match = link.dropped_for_match();
   facts.link_off = brx_glue::linkOff;
+  facts.battery_pct = brx_glue::batteryGauge.pct();  // RANGE closes under the low-battery screen
   facts.point_hill = point.mode == Mode::HILL;
   applyButtonEffects(buttonController.tick(facts), now);
 }
@@ -1161,6 +1165,8 @@ void loop() {
   pollButtons();
   pollAdvert(now);
   pollStrip(now);
+  // The battery: the StickS3's PMIC voltage, smoothed (battery_gauge.h); one I2C read every 2 s.
+  if (brx_glue::batteryGauge.due(now)) brx_glue::batteryGauge.sample(M5.Power.getBatteryVoltage(), now);
   brx_glue::mcLoop(now);  // H8: Wi-Fi/mDNS/WebSocket to Mission Control; never blocks
   {  // PLAYERS STREAM (bench diagnostic): the player view every 250 ms while it runs
     static uint32_t lastPlayersMs = 0;
