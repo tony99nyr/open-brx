@@ -6447,7 +6447,7 @@ class GunStage:
         g_r = self._gun_reload
         if g_r and not own_echo and not lcd and prev is not None and mag != prev and slot in (0, 1):
             if g_r["chain"] and mag > prev and slot == g_r["slot"] and not (g_r["cap"] is not None and mag >= g_r["cap"]):
-                g_r["until"] = self.now() + g_r["shell_s"]   # ammo.js `onAmmo`: a held chain loads on (SR16)
+                g_r["until"] = min(g_r["cap_until"], self.now() + g_r["shell_s"])   # ammo.js `onAmmo`: a held chain loads on (SR16)
             else:
                 self._gun_reload_ended(f"a round from slot {slot}" if mag < prev else f"slot {slot} refilled")
         if self._arm_pending is not None and self._arm_pending["shot_ends"] and slot in (0, 1) and prev is not None and mag < prev:
@@ -6773,19 +6773,20 @@ class GunStage:
         row = self._catalog_row("weapon_catalog", "weapon_id", w.get("weapon_id")) or {}
         energy = bool(w) and is_energy_class(row.get("weapon_class"), w.get("weapon_id"))
         shell_s = self._gun_hold_s(self._reload_s(s), energy)
+        chain = row.get("reload_type") == "chain"   # a held chain holds the wait while the lever does, up to one hold a shell
         self._gun_reload = {"slot": s, "bound": a, "until": now + shell_s, "life": self._life_queued,   # a bind that waits wakes at `until`
-                            "chain": row.get("reload_type") == "chain", "cap": cap, "shell_s": shell_s}
+                            "chain": chain, "cap": cap, "shell_s": shell_s, "lever_held": chain, "cap_until": now + shell_s * (cap - mag)}
 
     def _gun_reload_holds(self, now: float | None = None) -> bool:
         """ammo.js `gunReloadHolds`: the gun's own reload may still run, so every bind waits. PURE."""
         g, now = self._gun_reload, self.now() if now is None else now
-        return bool(g and g["life"] == self._life_queued and now < g["until"] and self.alive)
+        return bool(g and g["life"] == self._life_queued and (now < g["until"] or (g["lever_held"] and now < g["cap_until"])) and self.alive)
 
     def _wait_for_gun_reload(self, due: dict) -> None:
         """ammo.js `waitForGunReload`: keep the trigger held for a due bind until the gun's reload ends."""
         g = self._gun_reload
         assert g is not None
-        due["at"] = max(due["at"], g["until"])
+        due["at"] = max(due["at"], g["cap_until"] if g["lever_held"] else g["until"])
         if not due.get("reload_wait"):
             due["reload_wait"] = True
             due["wait_from"] = self.now()
@@ -8143,6 +8144,14 @@ class GunStage:
     def _reload_released(self, now: float) -> None:
         """ammo.js `reloadReleased` (bench 2026-11-14, SR16): the lever let go. A phone chain is hold-to-chain, as the gun's own:
         a release after its first shell ends it here; one before it lets that shell land first (`_reload_tick`)."""
+        g = self._gun_reload   # ammo.js `reloadReleased` (review r2): the gun's held chain wait ends one shell hold after the release
+        if g and g["chain"] and g["lever_held"]:
+            g["lever_held"] = False
+            g["until"] = min(g["cap_until"], max(g["until"], now + g["shell_s"]))
+            b = self._bind_due
+            if b and b.get("reload_wait"):
+                b["at"] = g["until"]
+                self._spawn_task(self._bind_wake(b))
         r = self.reloading
         if not r:
             return

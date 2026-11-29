@@ -419,7 +419,7 @@ export class Ammo {
     if (gunReloads && mag !== prev && (slot === 0 || slot === 1 || (mag < prev && this.host.pu.isHeldSlot(slot)))) {
       const g = this.gunReload;
       // A chain (the Shotgun) loads a shell a reload time while the lever is held (SR16), so a shell short of full keeps it on
-      if (g.chain && mag > prev && slot === g.slot && !(g.cap != null && mag >= g.cap)) g.until = this.host.now() + g.shellMs;
+      if (g.chain && mag > prev && slot === g.slot && !(g.cap != null && mag >= g.cap)) g.until = Math.min(g.capUntil, this.host.now() + g.shellMs);
       else this.gunReloadEnded(mag < prev ? `a round from slot ${slot}` : `slot ${slot} refilled`);
     }
     if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.lastShot = { slot, at: this.host.now(), ms: this.host.fireIntervalMs(slot), life: this.host.lifeSeq };
@@ -700,6 +700,9 @@ export class Ammo {
    *  lever is held, one shell for a tap. The phone's chain does the same: a release after its first shell ends it here, and a
    *  release before it lets that shell land first (`reloadTick`). */
   reloadReleased(now) {
+    // review r2 (Codex): the gun's own held chain loads on until the lever lets go; its wait ends one shell hold after that
+    { const g = this.gunReload; if (g && g.chain && g.leverHeld) { g.leverHeld = false; g.until = Math.min(g.capUntil, Math.max(g.until, now + g.shellMs));
+        const b = this.bindDue; if (b && b.reloadWait) { b.at = g.until; this.bindWake(b); } } }
     const r = this.reloading; if (!r) return;
     r.releasedAt = now;
     // Polish r1 (brx4): a press inside the bounce window undoes this release (`reloadUnreleased`), so a chain ends only once the
@@ -987,6 +990,7 @@ export class Ammo {
     // round. A switch-back from a heavy then an ALT the gun ignores (F436) must still snap back with GUN WAS ON on the lever.
     // The round itself stays: the shot-ready cue and the ALT gate still read it (golden trace `ammo-heavy-alt`).
     if (this.lastShot) this.lastShot = { ...this.lastShot, afterEquip: true };
+    this.lastDry = null;   // review r2 (Codex): nor does a dry pull before the equip name the slot the lever reloads
     this.switching = null; this.bindDue = null; this.host.setActiveSlot(slot); this.host.clearPull();
     if (slot === 0 || slot === 1) this.lastLoadout = slot;
     // A pickup's `$WEAP` puts the slot on the trigger by itself (bench 2026-09-24, with `$BMAP,0,0` in the head), so no `$BMAP`
@@ -1120,18 +1124,20 @@ export class Ammo {
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons, w = ws && ws[s], row = w && this.host.weaponRow(w.weapon_id);
     const shellMs = gunHoldMs(this.reloadMsOf(s), !!(w && isEnergyClass(row && row.weapon_class, w.weapon_id)));
     // a bind that waits wakes at `until` (`waitForGunReload`)
-    this.gunReload = { slot: s, bound: a, until: now + shellMs, life, chain: !!(row && row.reload_type === 'chain'), cap, shellMs };
+    const chain = !!(row && row.reload_type === 'chain');
+    // a held chain may load every missing shell (SR16), so its wait holds while the lever does, up to one hold a shell
+    this.gunReload = { slot: s, bound: a, until: now + shellMs, life, chain, cap, shellMs, leverHeld: chain, capUntil: now + shellMs * (cap - mag) };
   }
   /** Does the gun's own reload hold a bind: it may still run. A bind to the reloading slot itself is safe on the emulator,
    *  but the phone's guess of that slot can be wrong, and the gun fires nothing while it reloads, so every bind waits. PURE. */
   gunReloadHolds(now = this.host.now()) {
     const g = this.gunReload;
-    return !!(g && g.life === this.host.lifeSeq && now < g.until && this.host.alive);
+    return !!(g && g.life === this.host.lifeSeq && (now < g.until || (g.leverHeld && now < g.capUntil)) && this.host.alive);
   }
   /** Keep the trigger held for a due bind until the gun's reload ends: the SWITCHING card follows `due.at`. */
   waitForGunReload(due) {
     const g = this.gunReload;
-    due.at = Math.max(due.at, g.until);
+    due.at = Math.max(due.at, g.leverHeld ? g.capUntil : g.until);
     if (!due.reloadWait) { due.reloadWait = true; due.waitFrom = this.host.now(); this.host.log(`the bind of slot ${due.slot} waits for the gun's own reload of slot ${g.slot} (bench 2026-11-29)`, 'li'); }
     this.bindWake(due);
   }
