@@ -637,7 +637,7 @@ function reconcileHost(e) {
     liveAmmo: () => e.am.liveAmmo(), protectsSpawn: () => e._protectsSpawn(), respawnProfile: () => e._respawnProfile(),
     // the engine state the module changes, each through one named door
     clearResync: () => { e.resync = null; },   // a rejoin never runs the infer-death machine
-    clearGunOther: () => { e.am.gunOther = null; e.am.gunReloadEnded('a disarm'); },   // bench 2026-11-29: a bind that waited for it goes out   // review 2026-11-06 r2: the disarm cuts the gun's own reload; ALT is no longer held
+    clearGunOther: () => { e.am.gunOther = null; e.am.gunReloadEnded('a disarm'); },   // review 2026-11-06 r2: the disarm cuts the gun's own reload; ALT is no longer held. Bench 2026-11-29: a bind that waited for it goes out
     stunRestore: why => e._stunRestore(why),
     acctWrote: (slot, mag, res, weap, resetMag) => e.am.acctWrote(slot, mag, res, weap, resetMag),   // F259: an echo of this write is bookkeeping, never a shot
     setPrev: (slot, mag, res) => e.am.setPrev(slot, mag, res),   // what the slot holds now

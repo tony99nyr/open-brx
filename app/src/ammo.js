@@ -413,8 +413,9 @@ export class Ammo {
     if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.gunOther = null;
     // Bench 2026-11-29 (step 25): the gun's own reload is over at its refill, or at a round (it refuses the trigger while it
     // reloads). A refill of the slot in hand at the lever is that lever's own reload, so it gets no F542 hint below.
-    const ownLeverRefill = !!(this.gunReload && this.gunReload.bound === slot && prev != null && mag > prev && !ownEcho && !lcd);
-    if (this.gunReload && !ownEcho && !lcd && prev != null && mag !== prev && (slot === 0 || slot === 1 || (mag < prev && this.host.pu.isHeldSlot(slot)))) {
+    const gunReloads = !!(this.gunReload && !ownEcho && !lcd && prev != null);
+    const ownLeverRefill = gunReloads && this.gunReload.bound === slot && mag > prev;
+    if (gunReloads && mag !== prev && (slot === 0 || slot === 1 || (mag < prev && this.host.pu.isHeldSlot(slot)))) {
       this.gunReloadEnded(mag < prev ? `a round from slot ${slot}` : `slot ${slot} refilled`);
     }
     if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.lastShot = { slot, at: this.host.now(), ms: this.host.fireIntervalMs(slot), life: this.host.lifeSeq };
