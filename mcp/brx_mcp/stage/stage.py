@@ -6785,7 +6785,9 @@ class GunStage:
     def _wait_for_gun_reload(self, due: dict) -> None:
         """ammo.js `waitForGunReload`: keep the trigger held for a due bind until the gun's reload ends."""
         g = self._lever_part("wait")
-        assert g is not None   # the callers check `_gun_reload_holds` first
+        if not g:   # ammo.js `waitForGunReload`: no wait, so bind on the due time
+            self._spawn_task(self._bind_wake(due))
+            return
         due["at"] = max(due["at"], g["cap_until"] if g["lever_held"] else g["until"])
         if not due.get("reload_wait"):
             due["reload_wait"] = True
