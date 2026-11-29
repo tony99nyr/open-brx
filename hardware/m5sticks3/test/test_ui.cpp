@@ -331,10 +331,10 @@ static void test_force_restart_suppresses_single_button_holds() {
 }
 
 static void test_serial_allow_list_while_locked_is_default_deny() {
-  for (const char* ok : {"PING", "STATUS", "RAW ON", "RAW OFF", "AUTO", "AUTO OFF"}) {
+  for (const char* ok : {"PING", "STATUS", "RAW ON", "RAW OFF", "AUTO", "AUTO OFF", "WIFI LIST"}) {
     CHECK(serial_command_allowed_while_locked(ok));
   }
-  for (const char* no : {"RESET", "MODE HILL", "ID 3", "GAME 2", "TXPIN 9", "WIFI a b", "MC ws://h:1/ws",
+  for (const char* no : {"RESET", "MODE HILL", "ID 3", "GAME 2", "TXPIN 9", "WIFI a b", "WIFI FORGET a", "WIFI CLEAR", "MC ws://h:1/ws",
                          "LINK HELD", "LINK RECONNECT", "LINK OFF", "ACTIONS OFF", "SELFTEST", "TX 0101",
                          "TXN 3 0101", "AUTO 0101", "SOMETHING NEW"}) {
     CHECK(!serial_command_allowed_while_locked(no));
