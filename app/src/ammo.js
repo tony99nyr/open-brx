@@ -418,8 +418,10 @@ export class Ammo {
     const ownLeverRefill = gunReloads && this.gunReload.bound === slot && mag > prev;
     if (gunReloads && mag !== prev && (slot === 0 || slot === 1 || (mag < prev && this.host.pu.isHeldSlot(slot)))) {
       const g = this.gunReload;
+      // review r3 (Codex): the report of a round fired before the lever proves nothing about the reload
+      if (mag < prev && slot === g.slot && g.owed > 0) g.owed = Math.max(0, g.owed - (prev - mag));
       // A chain (the Shotgun) loads a shell a reload time while the lever is held (SR16), so a shell short of full keeps it on
-      if (g.chain && mag > prev && slot === g.slot && !(g.cap != null && mag >= g.cap)) g.until = Math.min(g.capUntil, this.host.now() + g.shellMs);
+      else if (g.chain && mag > prev && slot === g.slot && !(g.cap != null && mag >= g.cap)) g.until = Math.min(g.capUntil, this.host.now() + g.shellMs);
       else this.gunReloadEnded(mag < prev ? `a round from slot ${slot}` : `slot ${slot} refilled`);
     }
     if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.lastShot = { slot, at: this.host.now(), ms: this.host.fireIntervalMs(slot), life: this.host.lifeSeq };
@@ -710,7 +712,10 @@ export class Ammo {
     if (r.soft && r.chain && this.host.delay) this.host.delay(this.bounceMs(), () => { if (this.reloading === r) this.reloadTick(this.host.now()); });
   }
   /** Polish r1 (brx4): the lever's last release was contact bounce (engine.js `_onButton`), so the lever is still held. */
-  reloadUnreleased() { const r = this.reloading; if (r) r.releasedAt = null; }
+  reloadUnreleased() {
+    if (this.gunReload && this.gunReload.chain) this.gunReload.leverHeld = true;   // review r3: the gun's own chain still loads
+    const r = this.reloading; if (r) r.releasedAt = null;
+  }
   /** The engine's BUTTON_BOUNCE_MS (40 when no host gives it). PURE. */
   bounceMs() { return this.host.bounceMs != null ? this.host.bounceMs : 40; }
   /** Reload handle pulled: the gun refuses fire for the weapon's reload time (catalog reload_s; 1.5 s when unknown). */
@@ -1118,7 +1123,8 @@ export class Ammo {
     const life = this.host.lifeSeq, ls = this.lastShot, d = this.lastDry;
     const shot = ls && !ls.afterEquip && ls.life === life && ls.slot < 2 ? ls : null, dry = d && d.life === life && d.slot < 2 ? d : null;
     const s = dry && (!shot || dry.at > shot.at) ? dry.slot : shot ? shot.slot : 0;
-    const cap = this.ammoBySlot()[s], mag = this.prevAmmo[s], res = this.prevReserve[s];
+    // review r3 (Codex): a round the trigger asked for whose `$ALCD` has not come yet already left the magazine
+    const owed = this.pressedRounds(s), cap = this.ammoBySlot()[s], seen = this.prevAmmo[s], mag = seen == null ? null : seen - owed, res = this.prevReserve[s];
     // the gun reloads nothing (full, dry reserve, or counts the phone has not seen), so it answers nothing; nor in a heat lock
     if (cap == null || mag == null || res == null || mag >= cap || !(res > 0) || (this.heatLock && this.heatLock.slot === s)) return;
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons, w = ws && ws[s], row = w && this.host.weaponRow(w.weapon_id);
@@ -1126,7 +1132,7 @@ export class Ammo {
     // a bind that waits wakes at `until` (`waitForGunReload`)
     const chain = !!(row && row.reload_type === 'chain');
     // a held chain may load every missing shell (SR16), so its wait holds while the lever does, up to one hold a shell
-    this.gunReload = { slot: s, bound: a, until: now + shellMs, life, chain, cap, shellMs, leverHeld: chain, capUntil: now + shellMs * (cap - mag) };
+    this.gunReload = { slot: s, bound: a, until: now + shellMs, life, chain, cap, shellMs, leverHeld: chain, capUntil: now + shellMs * (cap - mag), owed };
   }
   /** Does the gun's own reload hold a bind: it may still run. A bind to the reloading slot itself is safe on the emulator,
    *  but the phone's guess of that slot can be wrong, and the gun fires nothing while it reloads, so every bind waits. PURE. */

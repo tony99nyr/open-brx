@@ -6446,7 +6446,9 @@ class GunStage:
         own_lever_refill = bool(self._gun_reload and self._gun_reload["bound"] == slot and prev is not None and mag > prev and not own_echo and not lcd)
         g_r = self._gun_reload
         if g_r and not own_echo and not lcd and prev is not None and mag != prev and slot in (0, 1):
-            if g_r["chain"] and mag > prev and slot == g_r["slot"] and not (g_r["cap"] is not None and mag >= g_r["cap"]):
+            if mag < prev and slot == g_r["slot"] and g_r["owed"] > 0:   # ammo.js `onAmmo` (review r3): a pre-lever round's late report
+                g_r["owed"] = max(0, g_r["owed"] - (prev - mag))
+            elif g_r["chain"] and mag > prev and slot == g_r["slot"] and not (g_r["cap"] is not None and mag >= g_r["cap"]):
                 g_r["until"] = min(g_r["cap_until"], self.now() + g_r["shell_s"])   # ammo.js `onAmmo`: a held chain loads on (SR16)
             else:
                 self._gun_reload_ended(f"a round from slot {slot}" if mag < prev else f"slot {slot} refilled")
@@ -6612,8 +6614,8 @@ class GunStage:
         since = self.held.pop(bid, None)
         self.last_button = {"id": bid, "state": 0, "at": now,
                             "held_s": round(now - since, 2) if since is not None else None}
-        if bid == 2 and self.reloading:
-            self._reload_released(now)
+        if bid == 2:
+            self._reload_released(now)   # engine.js `_onButton`: every lever release (the gun's own chain wait reads it too)
         if bid == 0:
             # engine.js `_onButton`: the release of a pull that fired; the gun's rebind delay counts from it (`_gun_swap_ready_at`)
             if (self._last_shot_life == self._life_queued and self._last_shot_at is not None and since is not None
@@ -6765,7 +6767,10 @@ class GunStage:
         shot_at = self._last_shot_at if ls is not None and ls < 2 and self._last_shot_life == self._life_queued else None
         dry = d if d and d["life"] == self._life_queued and d["slot"] < 2 else None
         s = dry["slot"] if dry and (shot_at is None or dry["at"] > shot_at) else (ls if shot_at is not None and ls is not None else 0)
-        cap, mag, res = self._ammo_by_slot().get(s), self._prev_ammo.get(s), self._prev_reserve.get(s)
+        acct = self._shot_acct.get(s)   # ammo.js `noteGunReload` (review r3): a round asked for and not yet reported has left
+        owed = int(acct["fired"]) if acct and self._acct_outstanding(s) else 0
+        cap, seen, res = self._ammo_by_slot().get(s), self._prev_ammo.get(s), self._prev_reserve.get(s)
+        mag = None if seen is None else seen - owed
         if cap is None or mag is None or res is None or mag >= cap or not res > 0:
             return   # the gun reloads nothing, or the phone has not seen the counts (the stage has no heat lock, F226)
         ws = ((self.player or {}).get("loadout") or {}).get("weapons") or []
@@ -6775,7 +6780,7 @@ class GunStage:
         shell_s = self._gun_hold_s(self._reload_s(s), energy)
         chain = row.get("reload_type") == "chain"   # a held chain holds the wait while the lever does, up to one hold a shell
         self._gun_reload = {"slot": s, "bound": a, "until": now + shell_s, "life": self._life_queued,   # a bind that waits wakes at `until`
-                            "chain": chain, "cap": cap, "shell_s": shell_s, "lever_held": chain, "cap_until": now + shell_s * (cap - mag)}
+                            "chain": chain, "cap": cap, "shell_s": shell_s, "lever_held": chain, "cap_until": now + shell_s * (cap - mag), "owed": owed}
 
     def _gun_reload_holds(self, now: float | None = None) -> bool:
         """ammo.js `gunReloadHolds`: the gun's own reload may still run, so every bind waits. PURE."""
@@ -8163,6 +8168,8 @@ class GunStage:
 
     def _reload_unreleased(self) -> None:
         """ammo.js `reloadUnreleased` (polish r1): the lever's last release was contact bounce, so it is still held."""
+        if self._gun_reload and self._gun_reload["chain"]:
+            self._gun_reload["lever_held"] = True   # ammo.js `reloadUnreleased` (review r3): the gun's chain still loads
         if self.reloading:
             self.reloading["released_at"] = None
 
