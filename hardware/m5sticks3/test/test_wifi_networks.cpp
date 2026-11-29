@@ -87,60 +87,78 @@ static void test_migration_and_save() {
   CHECK_EQ(names(n), std::string("home"));
   CHECK_EQ(n.all()[0].pass, std::string("p1"));
   CHECK_EQ(n.all()[0].mc_last, std::string("ws://192.168.1.5:8766/ws"));
+  // The save keeps the list and removes the one-network keys, so no copy of the password is left behind.
   CHECK(save_wifi_networks(p, f, n) && f.count == 0);
+  CHECK(p.isKey(WIFI_NETS_KEY) && !p.isKey("ssid") && !p.isKey("pass") && !p.isKey("mc_last"));
   // The next boot reads the list and changes nothing.
   WifiNetworks again;
   CHECK(!load_wifi_networks(p, again) && names(again) == "home" && again.all()[0].mc_last == n.all()[0].mc_last);
-  // A second network: the older keys mirror the newest, so a downgrade joins it.
-  n.add("field", "p2");
-  CHECK(save_wifi_networks(p, f, n));
-  CHECK(p.str["ssid"] == "field" && p.str["pass"] == "p2" && !p.isKey("mc_last"));
-  WifiNetworks two;
-  CHECK(!load_wifi_networks(p, two) && names(two) == "field,home");
-  // A downgrade, a WIFI on the old firmware, an upgrade: the older keys win and lead the list.
-  p.str["ssid"] = "home";
+  // The list is the truth once it exists: one-network keys written later (a downgrade, a power cut before
+  // their removal) do not change it, and the next save removes them.
+  p.str["ssid"] = "cafe";
   p.str["pass"] = "p9";
-  p.str.erase("mc_last");
-  WifiNetworks up;
-  CHECK(load_wifi_networks(p, up));
-  CHECK(names(up) == "home,field" && up.all()[0].pass == "p9");
-  // A Stick with no network saved loads nothing.
+  WifiNetworks stale;
+  CHECK(load_wifi_networks(p, stale) && names(stale) == "home");
+  // A failed removal of the one-network keys is tried again at the next boot.
+  p.bad_remove.insert("pass");
+  CHECK(!save_wifi_networks(p, f, stale) && p.isKey("pass") && !p.isKey("ssid"));
+  p.bad_remove.clear();
+  WifiNetworks retry;
+  CHECK(load_wifi_networks(p, retry) && save_wifi_networks(p, f, retry) && !p.isKey("pass"));
+  // Forgetting the last network keeps an empty list, so nothing comes back from older keys.
+  retry.clear();
+  CHECK(save_wifi_networks(p, f, retry) && p.isKey(WIFI_NETS_KEY));
+  p.str["ssid"] = "home";
+  WifiNetworks cleared;
+  CHECK(load_wifi_networks(p, cleared) && cleared.empty());
+  // A damaged record with no older keys loads empty, and asks to be rewritten.
+  FakePrefs bad;
+  bad.str[WIFI_NETS_KEY] = "w1|9:a";
+  WifiNetworks damaged;
+  CHECK(load_wifi_networks(bad, damaged) && damaged.empty());
+  // A Stick with no network saved loads nothing and writes nothing.
   FakePrefs blank;
   WifiNetworks none;
   CHECK(!load_wifi_networks(blank, none) && none.empty());
-  // Forgetting the last network clears every key.
-  up.clear();
-  CHECK(save_wifi_networks(p, f, up));
-  CHECK(!p.isKey(WIFI_NETS_KEY) && !p.isKey("ssid") && !p.isKey("pass") && !p.isKey("mc_last"));
-  // A failed write is counted and named.
-  up.add("x", "y");
-  p.bad.insert(WIFI_NETS_KEY);
-  CHECK(!save_wifi_networks(p, f, up) && f.count == 1);
+  // A failed list write is counted and named, and leaves the one-network keys in place.
+  FakePrefs full;
+  full.str["ssid"] = "home";
+  full.bad.insert(WIFI_NETS_KEY);
+  WifiNetworks one;
+  one.add("home", "");
+  const uint32_t before = f.count;
+  CHECK(!save_wifi_networks(full, f, one) && f.count == before + 1 && full.isKey("ssid"));
 }
 
 static void test_pick() {
+  std::vector<std::string> tried;
   WifiNetworks n;
-  CHECK_EQ(wifi_pick(n, {{"home", -40}}, ""), -1);
+  CHECK_EQ(wifi_pick(n, {{"home", -40}}, tried), -1);
   n.add("home", "p1");
   n.add("field", "p2");  // list: field, home
   // The strongest visible saved network wins; unsaved networks are ignored.
-  CHECK_EQ(wifi_pick(n, {{"cafe", -30}, {"home", -70}, {"field", -55}}, ""), 0);
-  CHECK_EQ(wifi_pick(n, {{"home", -50}, {"field", -80}}, ""), 1);
+  CHECK_EQ(wifi_pick(n, {{"cafe", -30}, {"home", -70}, {"field", -55}}, tried), 0);
+  CHECK_EQ(wifi_pick(n, {{"home", -50}, {"field", -80}}, tried), 1);
   // An SSID on two access points counts its best one.
-  CHECK_EQ(wifi_pick(n, {{"home", -90}, {"field", -60}, {"home", -45}}, ""), 1);
+  CHECK_EQ(wifi_pick(n, {{"home", -90}, {"field", -60}, {"home", -45}}, tried), 1);
   // A tie goes to the newer network.
-  CHECK_EQ(wifi_pick(n, {{"home", -60}, {"field", -60}}, ""), 0);
-  // The home router is off: only the field router is visible, whatever was joined last.
-  CHECK_EQ(wifi_pick(n, {{"field", -75}}, "home"), 0);
-  // Nothing saved is visible (a hidden SSID, a failed scan): try each in turn.
-  CHECK_EQ(wifi_pick(n, {}, ""), 0);
-  CHECK_EQ(wifi_pick(n, {}, "field"), 1);
-  CHECK_EQ(wifi_pick(n, {{"cafe", -30}}, "home"), 0);
-  // One saved network: always that one (the single-network Stick behaves as before).
-  WifiNetworks one;
-  one.add("home", "p1");
-  CHECK_EQ(wifi_pick(one, {}, "home"), 0);
-  CHECK_EQ(wifi_pick(one, {{"cafe", -30}}, ""), 0);
+  CHECK_EQ(wifi_pick(n, {{"home", -60}, {"field", -60}}, tried), 0);
+  // The home router is off: only the field router is visible.
+  CHECK_EQ(wifi_pick(n, {{"field", -75}}, tried), 0);
+  // Nothing saved is visible (a hidden SSID, a failed scan): the newest untried one.
+  CHECK_EQ(wifi_pick(n, {}, tried), 0);
+  CHECK(tried.empty());
+  // A cycle: the join to the strongest did not hold (a wrong password), so the others get their turn, a hidden
+  // one included, before it is tried again.
+  n.add("hidden", "p3");  // list: hidden, field, home
+  const std::vector<WifiSeen> seen = {{"home", -40}, {"field", -70}};
+  tried = {"home"};
+  CHECK_EQ(wifi_pick(n, seen, tried), 1);  // field
+  tried.push_back("field");
+  CHECK_EQ(wifi_pick(n, seen, tried), 0);  // hidden: not visible, but not tried yet
+  tried.push_back("hidden");
+  CHECK_EQ(wifi_pick(n, seen, tried), 2);  // all tried: a new cycle, the strongest again
+  CHECK(tried.empty());
 }
 
 int main() {

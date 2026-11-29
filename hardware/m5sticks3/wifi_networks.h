@@ -4,15 +4,13 @@
 // password of a saved one; a fifth network drops the oldest. Each network keeps its own last good MC (F642),
 // because an MC address on the home LAN means nothing on the field router's LAN.
 //
-// Storage (namespace "brxmc"): ONE string, key "wifi_nets", so a power cut cannot leave half a list. The
-// newest network is also mirrored into the older keys "ssid", "pass" and "mc_last", so a downgrade to a
-// one-network firmware still joins it. On load, those older keys win when they differ from the newest
-// network: that is the migration of a one-network Stick, and it also covers a downgrade, a WIFI and an upgrade.
+// Storage (namespace "brxmc"): ONE string, key "wifi_nets", so a power cut cannot leave half a list. An empty list
+// is stored too ("w1|"), so the key's presence alone says the list is the truth. A one-network firmware kept its
+// network in the keys "ssid", "pass" and "mc_last": the first boot moves it into the list and removes those keys
+// (load_wifi_networks). A downgrade therefore starts with no network saved: type WIFI again.
 //
 // Pure C++: no Arduino. The glue (mc_link_glue.h) does the radio work: scan, WiFi.begin, the serial lines.
 #pragma once
-#include <cstdint>
-#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -135,50 +133,53 @@ class WifiNetworks {
   std::vector<WifiNetwork> nets_;
 };
 
-// Which saved network to join after a scan: the visible one with the strongest signal (an SSID seen on several
-// access points counts its best one). When no saved network is visible (a hidden SSID, or a scan that failed),
-// the one after `last_tried` in the list, so each is tried in turn. -1 only when nothing is saved.
-inline int wifi_pick(const WifiNetworks& nets, const std::vector<WifiSeen>& seen, const std::string& last_tried) {
+// Which saved network to join after a scan. `tried` names the joins of this cycle that did not hold (the glue adds
+// each join and empties it once Wi-Fi is up), so every saved network is tried before one is tried again: a wrong
+// password on the strongest network does not block the others, and a hidden SSID gets its turn. Among the untried:
+// the visible one with the strongest signal (an SSID seen on several access points counts its best one; a tie goes
+// to the newer network), else the newest untried one (hidden, or the scan failed). When every saved network was
+// tried, `tried` is emptied and the cycle starts again. -1 only when nothing is saved.
+inline int wifi_pick(const WifiNetworks& nets, const std::vector<WifiSeen>& seen, std::vector<std::string>& tried) {
   if (nets.empty()) return -1;
+  auto was_tried = [&](const std::string& ssid) {
+    for (const std::string& t : tried)
+      if (t == ssid) return true;
+    return false;
+  };
+  bool all_tried = true;
+  for (const WifiNetwork& n : nets.all()) all_tried = all_tried && was_tried(n.ssid);
+  if (all_tried) tried.clear();
   int best = -1, best_rssi = 0;
   for (const WifiSeen& s : seen) {
     const int at = nets.find(s.ssid);
-    if (at < 0) continue;
-    // Equal signals: the newer network (lower index) wins.
+    if (at < 0 || was_tried(s.ssid)) continue;
     if (best < 0 || s.rssi > best_rssi || (s.rssi == best_rssi && at < best)) best = at, best_rssi = s.rssi;
   }
   if (best >= 0) return best;
-  const int last = nets.find(last_tried);
-  return last < 0 ? 0 : (int)((last + 1) % nets.count());
+  for (size_t i = 0; i < nets.count(); ++i)
+    if (!was_tried(nets.all()[i].ssid)) return (int)i;
+  return 0;  // not reached: `tried` was emptied above when every network was in it
 }
 
-// Loads the list from `P` (Preferences on the Stick, FakePrefs on the host). Returns true when the list
-// changed from what is stored (a migration or a sync from the older keys): the caller then saves it.
+// Loads the list from `P` (Preferences on the Stick, FakePrefs on the host). Returns true when the caller must save
+// it: a migration from the one-network keys, their leftovers to remove, or a damaged record to rewrite.
 template <class P>
 bool load_wifi_networks(P& p, WifiNetworks& nets) {
-  nets.decode(std::string(p.getString(WIFI_NETS_KEY, "").c_str()));
+  const bool leftovers = p.isKey("ssid") || p.isKey("pass") || p.isKey("mc_last");
+  if (nets.decode(std::string(p.getString(WIFI_NETS_KEY, "").c_str()))) return leftovers;
   const std::string ssid = p.getString("ssid", "").c_str();
-  if (ssid.empty()) return false;
-  const std::string pass = p.getString("pass", "").c_str();
-  const std::string mc_last = p.getString("mc_last", "").c_str();
-  if (!nets.empty()) {
-    const WifiNetwork& newest = nets.all()[0];
-    if (newest.ssid == ssid && newest.pass == pass) return false;  // in step: the usual case
-  }
-  if (nets.add(ssid, pass) == WifiAdd::REFUSED) return false;
-  nets.set_last_good(ssid, mc_last);
-  return true;
+  if (!ssid.empty() && nets.add(ssid, p.getString("pass", "").c_str()) == WifiAdd::ADDED)
+    nets.set_last_good(ssid, p.getString("mc_last", "").c_str());
+  return leftovers || p.isKey(WIFI_NETS_KEY);
 }
 
-// Writes the list, then mirrors the newest network into the older keys. True when every write landed.
+// Writes the list, then removes the one-network keys (only once the list is safe). True when every write landed.
 template <class P>
 bool save_wifi_networks(P& p, NvsFailures& f, const WifiNetworks& nets) {
-  const WifiNetwork none;
-  const WifiNetwork& newest = nets.empty() ? none : nets.all()[0];
-  bool ok = nvs_put_str(p, f, WIFI_NETS_KEY, nets.empty() ? "" : nets.encode().c_str());
-  ok &= nvs_put_str(p, f, "ssid", newest.ssid.c_str());
-  ok &= nvs_put_str(p, f, "pass", newest.pass.c_str());
-  ok &= nvs_put_str(p, f, "mc_last", newest.mc_last.c_str());
+  if (!nvs_put_str(p, f, WIFI_NETS_KEY, nets.encode().c_str())) return false;
+  bool ok = nvs_put_str(p, f, "ssid", "");
+  ok &= nvs_put_str(p, f, "pass", "");
+  ok &= nvs_put_str(p, f, "mc_last", "");
   return ok;
 }
 

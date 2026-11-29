@@ -28,6 +28,7 @@
 #include <WebSocketsClient.h>
 #include <WiFi.h>
 #include <esp_random.h>
+#include <esp_wifi.h>  // esp_wifi_scan_stop: the Arduino scanDelete() frees the results but leaves the radio scanning
 #include <esp_system.h>  // esp_reset_reason (F658: a power-on restarts the hill ring fresh)
 #include <esp_task_wdt.h>  // the loop watchdog while the match lock is on (pmicWatchLoop)
 #include <errno.h>
@@ -107,10 +108,11 @@ static void mcCountBoot() {
 }
 
 static void mcLoadPrefs(StationLink& link) {
-  // The saved networks first: a one-network Stick migrates here (load_wifi_networks) and stays joined.
+  // The saved networks first: a one-network Stick migrates here (load_wifi_networks) and stays joined. A failed
+  // write is tried again at the next boot.
   mcPrefs.begin("brxmc", false);
   if (load_wifi_networks(mcPrefs, wifiNets) && save_wifi_networks(mcPrefs, nvsFails, wifiNets))
-    Serial.printf("WIFI saved networks updated from the older keys (%u saved)\n", (unsigned)wifiNets.count());
+    Serial.printf("WIFI saved networks: the one-network keys moved into the list (%u saved)\n", (unsigned)wifiNets.count());
   mcPrefs.end();
   if (!wifiNets.empty()) {
     wifiSsid = wifiNets.all()[0].ssid.c_str();
@@ -161,7 +163,10 @@ static bool mcWriteWifiNets() {
   mcPrefs.begin("brxmc", false);
   const bool ok = save_wifi_networks(mcPrefs, nvsFails, wifiNets);
   mcPrefs.end();
-  if (!ok) Serial.println(nvsFails.last_line);
+  if (!ok) {
+    Serial.println(nvsFails.last_line);
+    Serial.println("ERR WIFI a write of the saved networks failed: after a reboot, the Stick can show the older list");
+  }
   return ok;
 }
 
@@ -833,17 +838,29 @@ static uint32_t lastWifiKickMs = 0;
 static const uint32_t WIFI_SCAN_LIMIT_MS = 15000;  // an async scan normally takes 2 to 4 s
 static bool wifiScanRunning = false;
 static uint32_t wifiScanStartMs = 0;
+static std::vector<std::string> wifiTried;  // the joins of this cycle that have not held; emptied once Wi-Fi is up (wifi_pick)
 
 // An operator command (WIFI, WIFI FORGET, WIFI CLEAR) overrules a scan in flight: its result must not join.
 static void mcCancelWifiScan() {
   if (!wifiScanRunning) return;
   wifiScanRunning = false;
-  WiFi.scanDelete();
+  WiFi.scanDelete();     // first: it clears the core's scanning bit, so the stop's scan-done event frees nothing
+  esp_wifi_scan_stop();
 }
 
 // Join one saved network, and use its own last good MC (F642, per network).
+// The 10 s kick restarts here, so it cannot abort a join that has only just begun.
 static void mcBeginNetwork(const WifiNetwork& n) {
+  if (wifiSsid != n.ssid.c_str()) {
+    // Another LAN: the socket's own redial must not chase the old network's MC (each try can block the loop).
+    ws.disconnect();
+    wsWantOpen = false;
+  }
   wifiSsid = n.ssid.c_str();
+  bool known = false;
+  for (const std::string& t : wifiTried) known = known || t == n.ssid;
+  if (!known) wifiTried.push_back(n.ssid);
+  lastWifiKickMs = millis();
   mcDisc.set_last_good(n.mc_last);
   WiFi.begin(n.ssid.c_str(), n.pass.c_str());
 }
@@ -859,14 +876,14 @@ static void mcStartJoin(uint32_t now) {
   WiFi.disconnect();  // the driver refuses a scan while a connect is in progress
   if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {
     Serial.println("WIFI scan failed to start; trying the next saved network");
-    mcBeginNetwork(wifiNets.all()[wifi_pick(wifiNets, {}, wifiSsid.c_str())]);
+    mcBeginNetwork(wifiNets.all()[wifi_pick(wifiNets, {}, wifiTried)]);
     return;
   }
   wifiScanRunning = true;
   wifiScanStartMs = now;
 }
 
-// A finished scan picks the network (wifi_pick: the strongest visible saved one, else the next in turn). A join
+// A finished scan picks the network (wifi_pick: the strongest visible saved one not yet tried this cycle). A join
 // is no longer wanted (LINK OFF, a MUSTER drop, Wi-Fi up, the list cleared): drop the result and join nothing.
 static void mcPollWifiScan(uint32_t now, bool joinWanted) {
   if (!wifiScanRunning) return;
@@ -877,8 +894,9 @@ static void mcPollWifiScan(uint32_t now, bool joinWanted) {
   std::vector<WifiSeen> seen;
   for (int16_t i = 0; i < n; ++i) seen.push_back(WifiSeen{WiFi.SSID(i).c_str(), (int)WiFi.RSSI(i)});
   WiFi.scanDelete();
+  if (n == WIFI_SCAN_RUNNING) esp_wifi_scan_stop();  // late: give up on it (after scanDelete, as in mcCancelWifiScan)
   if (!joinWanted || wifiNets.empty()) return;
-  const int pick = wifi_pick(wifiNets, seen, wifiSsid.c_str());
+  const int pick = wifi_pick(wifiNets, seen, wifiTried);
   int visible = 0;
   for (const WifiNetwork& w : wifiNets.all())
     for (const WifiSeen& s : seen)
@@ -902,6 +920,7 @@ static void mcSendHello() {
 static void mcStopMdns();  // below, beside the mDNS search
 static void mcPerformMusterDrop() {
   Serial.println("MUSTER: dropping the Wi-Fi association for the match (LINK RECONNECT to rejoin)");
+  mcCancelWifiScan();
   ws.disconnect();
   WiFi.disconnect();
   wsWantOpen = false;
@@ -915,9 +934,9 @@ static void mcOnWelcomed() {
                                           savedMcUrl.c_str());
   if (url.empty() || !wifiNets.set_last_good(wifiSsid.c_str(), url)) return;
   // The last good MC is this network's own: the field router's MC is not the home LAN's.
-  mcWriteWifiNets();  // on a failed write the list still holds it for this boot
+  const bool saved = mcWriteWifiNets();  // on a failed write the list still holds it for this boot
   mcDisc.set_last_good(url);
-  Serial.printf("MC last good saved for %s: %s\n", wifiSsid.c_str(), url.c_str());
+  if (saved) Serial.printf("MC last good saved for %s: %s\n", wifiSsid.c_str(), url.c_str());
 }
 
 // ARCH-4: the controller's effects, applied to real Preferences, the claim scan, the socket and the screen.
@@ -1147,6 +1166,7 @@ static void mcLoop(uint32_t now) {
   // Wi-Fi association.
   bool wifiUp = WiFi.status() == WL_CONNECTED;
   if (wifiUp && link.state() == LinkState::JOINING_WIFI) link.wifi_up();
+  if (wifiUp) wifiTried.clear();  // the join held: a later loss starts a fresh cycle at the strongest network
   if (!wifiUp && link.state() != LinkState::NOT_CONFIGURED && link.state() != LinkState::JOINING_WIFI) {
     link.wifi_down();
     mcStopMdns();
@@ -1289,7 +1309,7 @@ static bool mcHandleLine(const String& lineIn) {
   if (line == "WIFI CLEAR") {
     mcCancelWifiScan();
     wifiNets.clear();
-    mcWriteWifiNets();  // the list and the older ssid/pass/mc_last keys
+    const bool saved = mcWriteWifiNets();  // an empty list ("w1|"), and no one-network keys
     mcPrefs.begin("brxmc", false);
     mcPrefs.remove("mc_url");
     mcPrefs.end();
@@ -1297,7 +1317,8 @@ static bool mcHandleLine(const String& lineIn) {
     wifiSsid = ""; savedMcUrl = "";
     ws.disconnect(); WiFi.disconnect(true); wsWantOpen = false; haveTypedMc = false; linkOff = true;
     link.wifi_cleared();
-    Serial.println("WIFI every saved network and the typed MC address cleared");
+    Serial.println(saved ? "WIFI every saved network and the typed MC address cleared"
+                         : "WIFI CLEAR: networks cleared for now, but the write failed (see the ERR lines)");
     return true;
   }
   if (line == "WIFI LIST") {
@@ -1331,7 +1352,7 @@ static bool mcHandleLine(const String& lineIn) {
       // The network in use: leave it now. The loop sees Wi-Fi down and joins another saved one at once.
       ws.disconnect(); WiFi.disconnect(); wsWantOpen = false;
       mcDisc.set_last_good("");
-      wifiSsid = wifiNets.all()[0].ssid.c_str();
+      wifiSsid = "";  // until the next join: a late welcome must not save this LAN's MC under another network
       lastWifiKickMs = millis() - WIFI_KICK_MS;
     }
     Serial.printf("WIFI FORGET %s (%u saved)\n", ssid.c_str(), (unsigned)wifiNets.count());
@@ -1343,6 +1364,7 @@ static bool mcHandleLine(const String& lineIn) {
     String pass = sp > 0 ? line.substring(sp + 1) : "";
     if (!mcSaveWifi(ssid, pass)) return true;
     mcCancelWifiScan();
+    wifiTried.clear();  // a new cycle: every saved network gets a turn after the one just typed
     linkOff = false;
     link.wifi_configured();
     mcBeginNetwork(wifiNets.all()[0]);  // the network just typed, at once
@@ -1373,6 +1395,7 @@ static bool mcHandleLine(const String& lineIn) {
     return true;
   }
   if (line == "LINK OFF") {
+    mcCancelWifiScan();
     ws.disconnect();
     WiFi.disconnect(true);
     wsWantOpen = false;

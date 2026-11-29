@@ -394,10 +394,13 @@ network is found again the same way: every 10 s retry scans again, so the Stick 
 network. A joined Stick does not move to a stronger network by itself. **The last good MC is per network**:
 each network keeps its own, because an MC address on one LAN means nothing on another. The typed MC address is
 one for all networks. A `WIFI` command clears the saved station config and hill as before; a move between
-saved networks by the Stick itself keeps them. The firmware update keeps a Stick's one saved network (the
-older keys `ssid` and `pass` migrate into the list on the first boot), and the newest network is still written
-to those keys, so an older firmware joins it. An SSID with a space cannot be typed (the space ends the SSID),
-and an open network named `LIST` or `CLEAR` cannot be added.
+saved networks by the Stick itself keeps them. The firmware update keeps a Stick's one saved network: the first boot
+moves the older keys `ssid`, `pass` and `mc_last` into the list and removes them. A downgrade to an older
+firmware therefore starts with no network saved: type `WIFI` again. A network typed on the older firmware is
+not kept after the next upgrade either (the list wins): type it again on the new firmware. When every saved network was tried and none
+held, the cycle starts again, so a wrong password on the strongest network does not block the others, and a
+hidden SSID gets its turn. An SSID with a space cannot be typed (the space ends the SSID),
+and an open network named `LIST` or `CLEAR`, or a network named `FORGET`, cannot be added.
 
 **The two association modes** are carried end to end: `apply_station_config()` (`station_link.h`)
 decides, on every game-byte edge under `MUSTER` -- **including the very first arm after boot**

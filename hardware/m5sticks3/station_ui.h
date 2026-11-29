@@ -300,15 +300,15 @@ class BootHeldButtons {
 // ---- A58: which serial commands still run while the match lock is on ------------------------------
 // Default DENY: anything not named here answers "ERR locked" while locked, so a command added later
 // is locked until someone decides otherwise. Allowed: the read-only ones (PING, STATUS), the RAW dump
-// toggle (it changes only what this Stick prints), PLAYERS / PLAYERS STREAM / PMIC (read-only), and
+// toggle (it changes only what this Stick prints), PLAYERS / PLAYERS STREAM / PMIC / WIFI LIST (read-only), and
 // AUTO OFF or bare AUTO (both only STOP a transmit). Refused:
 // everything that changes station state or puts IR on the field -- RESET, MODE, ID, GAME, TXPIN, the
-// H8 link commands (WIFI, MC, LINK ..., ACTIONS), SELFTEST (it transmits), TX, TXN and AUTO <bits>.
+// H8 link commands (WIFI, WIFI FORGET, WIFI CLEAR, MC, LINK ..., ACTIONS), SELFTEST (it transmits), TX, TXN and AUTO <bits>.
 // The single-key r/s/c commands are handled before any line is parsed and are left as they are:
 // they toggle the RAW dump, print the frame count, and zero that counter, none of which is play.
 inline bool serial_command_allowed_while_locked(const std::string& line) {
   return line == "PING" || line == "STATUS" || line == "PLAYERS" || line == "PMIC" || line.rfind("PLAYERS STREAM", 0) == 0 || line == "RAW ON" || line == "RAW OFF" || line == "AUTO" ||
-         line == "AUTO OFF";
+         line == "AUTO OFF" || line == "WIFI LIST";
 }
 
 // ---- F365: the A button's hold, and the RANGE editor (Tony, 2026-09-25) ------------------------------
