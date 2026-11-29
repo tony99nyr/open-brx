@@ -4,7 +4,7 @@
 // emulator reproduced it from the same frames (2026-11-29): the pull the reload refuses takes the bind, the refill lands on
 // slot 1, slot 0's reload is lost, and the selection stays on slot 0. src/gunmodel.js encodes that rule.
 //
-// The phone's rule (ammo.js `noteGunReload`): while the gun's own reload of a slot may run, a bind to another slot waits,
+// The phone's rule (ammo.js `noteGunLever`, its wait half): while the gun's own reload of a slot may run, a bind to another slot waits,
 // with the trigger held, for the refill. These tests drive the REAL engine against the gun model; each breaks when the
 // rule is reverted (the model then logs `gun fired slot 0, bound 1`).
 import { test } from 'node:test';

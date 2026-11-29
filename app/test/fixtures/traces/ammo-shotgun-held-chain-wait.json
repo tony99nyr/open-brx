@@ -1,0 +1,234 @@
+{
+  "name": "ammo-shotgun-held-chain-wait",
+  "why": "Bench 2026-11-29 (step 25), the held Shotgun chain: while the gun's own chain reload may run, an ALT bind to the other slot waits with the trigger held (ammo.js `noteGunLever`, `gunReloadHolds`). With the lever held the wait outlives a shell's hold and ends at `capUntil` (one hold per missing shell) even with the lever still down. A release ends it one shell hold after the release (`reloadReleased`), long before `capUntil`. A shell that fills the tube ends it at once.",
+  "source": "app/src/ammo.js noteGunLever, gunReloadHolds, waitForGunReload, reloadReleased (brx-desk-swap follow-up 1; gunmodel.js has no chain model)",
+  "runners": ["engine","stage"],
+  "setup": {
+    "catalog": {"weapons":[{"weapon_id":"assault_rifle","name":"AR","reload_s":1.4},{"weapon_id":"shotgun","name":"Shotgun","reload_s":0.4,"reload_type":"chain"}],"perks":[]},
+    "tick_ms": 50,
+    "fields": ["switching","reloading","mag","swap"]
+  },
+  "steps": [
+    {"advance_ms":10},
+    {"advance_ms":3000},
+    {"check":"live","preamble":true},
+    {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
+    {"advance_ms":1000},
+    {"frames":["$BUT,0,1,*","$ALCD,5,100,1,24,0,*","$BUT,0,0,*"]},
+    {"advance_ms":800},
+    {"frames":["$BUT,0,1,*","$ALCD,4,100,1,24,0,*","$BUT,0,0,*"]},
+    {"advance_ms":800},
+    {"frames":["$BUT,0,1,*","$ALCD,3,100,1,24,0,*","$BUT,0,0,*"]},
+    {"check":"three_left"},
+    {"frame":"$BUT,2,1,*"},
+    {"advance_ms":200},
+    {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
+    {"advance_ms":200},
+    {"frame":"$ALCD,4,100,1,23,0,*"},
+    {"advance_ms":900},
+    {"check":"held_lever_holds_past_the_shell"},
+    {"advance_ms":300},
+    {"check":"cap_until_binds_with_the_lever_down"},
+    {"frame":"$BUT,2,0,*"},
+    {"advance_ms":1000},
+    {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
+    {"advance_ms":1000},
+    {"frames":["$BUT,0,1,*","$ALCD,3,100,1,23,0,*","$BUT,0,0,*"]},
+    {"advance_ms":800},
+    {"check":"three_left_again"},
+    {"frame":"$BUT,2,1,*"},
+    {"advance_ms":200},
+    {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
+    {"advance_ms":200},
+    {"frame":"$ALCD,4,100,1,22,0,*"},
+    {"advance_ms":200},
+    {"frame":"$BUT,2,0,*"},
+    {"advance_ms":470},
+    {"check":"release_holds_one_shell"},
+    {"advance_ms":130},
+    {"check":"release_binds_one_shell_later"},
+    {"advance_ms":1000},
+    {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
+    {"advance_ms":1000},
+    {"frames":["$BUT,0,1,*","$ALCD,3,100,1,22,0,*","$BUT,0,0,*"]},
+    {"advance_ms":800},
+    {"frame":"$BUT,2,1,*"},
+    {"advance_ms":200},
+    {"frames":["$BUT,1,1,*","$BUT,1,0,*"]},
+    {"advance_ms":200},
+    {"frame":"$ALCD,4,100,1,21,0,*"},
+    {"advance_ms":400},
+    {"frame":"$ALCD,5,100,1,20,0,*"},
+    {"advance_ms":300},
+    {"check":"held_waits_for_the_last_shell"},
+    {"advance_ms":50},
+    {"frame":"$ALCD,6,100,1,19,0,*"},
+    {"check":"full_tube_binds_at_once"},
+    {"frame":"$BUT,2,0,*"},
+    {"advance_ms":1000},
+    {"check":"settled"}
+  ],
+  "stage_ignores": [],
+  "expect": [
+    {
+      "at": "live",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":false,"reloading":false,"mag":32,"swap":{"ms":null,"window":850,"from":null,"to":null,"last":null}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$STOP,*",
+        "$PHONE,*",
+        "$VERSION,*",
+        "$VOL,80,0,*",
+        "$CLEAR,*",
+        "$START,*",
+        "$GSET,0,0,1,0,1,0,0,1,*",
+        "$PSET,7,1,45,70,0,50,,H44,JAD,VA3,,,,,,H06,,H02,H21,X49,U15,W71,,*",
+        "$WEAP,0,,100,0,0,9,0,,,,,,,,100,850,32,384,1400,0,0,100,100,,0,,,R01,,,,D04,D03,D02,D18,,,,,32,192,75,*",
+        "$WEAP,1,2,100,0,0,19,0,,,,,,20,100,400,850,6,48,400,2,7,100,100,,0,,,T01,,,,D01,D28,D27,D18,,,,,6,24,75,100,*",
+        "$WEAP,4,1,90,13,1,60,0,,,,,,,,3000,100,1,0,0,10,13,100,100,,0,0,,M92,,,,,,,,,,,,1,0,20,*",
+        "$SIR,0,0,,28,0,0,1,,*",
+        "$SIR,0,1,,28,0,0,1,,*",
+        "$SIR,0,3,,28,0,0,1,,*",
+        "$SIR,8,0,,28,0,0,1,,*",
+        "$SIR,9,3,,28,0,0,1,,*",
+        "$SIR,10,0,,28,0,0,1,,*",
+        "$SIR,6,0,,28,0,0,1,,*",
+        "$SIR,13,1,,28,0,0,1,,*",
+        "$SIR,13,0,,28,0,0,1,,*",
+        "$SIR,13,3,,28,0,0,1,,*",
+        "$SIR,4,0,,28,0,0,1,,*",
+        "$SIR,15,0,,28,0,0,1,,*",
+        "$BMAP,0,98,,,,,*",
+        "$BMAP,1,98,,,,,*",
+        "$BMAP,2,97,,,,,*",
+        "$BMAP,3,98,,,,,*",
+        "$BMAP,4,98,,,,,*",
+        "$BMAP,5,98,,,,,*",
+        "$BMAP,8,4,,,,,*",
+        "$HLED,1,0,,,10,,*",
+        "$GLED,1,1,1,0,10,,*",
+        "$TID,1,*",
+        "$PLAY,VA81,4,6,,,,,*",
+        "$GSET,0,0,1,0,1,0,0,1,*",
+        "$SIR,0,0,,1,0,0,1,,*",
+        "$SIR,0,1,,36,0,0,1,,*",
+        "$SIR,0,3,,37,0,0,1,,*",
+        "$SIR,8,0,,1,0,0,1,,*",
+        "$SIR,9,3,,1,0,0,1,,*",
+        "$SIR,10,0,X13,1,0,100,2,60,*",
+        "$SIR,6,0,H02,1,0,90,1,40,*",
+        "$SIR,13,1,H57,1,0,0,1,,*",
+        "$SIR,13,0,H50,1,0,0,1,,*",
+        "$SIR,13,3,H49,1,0,100,0,60,*",
+        "$SIR,4,0,,2,0,0,1,,*",
+        "$SIR,15,0,,28,0,0,1,,*",
+        "$PSET,7,1,45,70,0,50,,H44,JAD,VA3,,,,,,H06,,H36,H21,X49,U15,W71,,*",
+        "$PLAYX,0,*",
+        "$SPAWN,,*",
+        "$TID,1,*",
+        "$AMMO,0,32,384,1,*",
+        "$AMMO,1,6,48,1,*",
+        "$BMAP,0,0,,,,,*",
+        "$SFLASH,*",
+        "$PLAY,U16,4,6,VAI,,,,*",
+        "$GLED,,,,5,,,*",
+        "$GLED,1,1,1,0,1,,*",
+        "$HLED,6,2,120,120,10,2,*",
+        "$HLED,9,0,,,10,,*",
+        "$LIFE,0,0,0,*",
+        "$QUERY,*",
+        "$LIFE,0,0,0,*"
+      ]
+    },
+    {
+      "at": "three_left",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":3,"reserve":24,"deaths":0,"switching":false,"reloading":false,"mag":6,"swap":{"ms":null,"window":850,"from":null,"to":null,"last":950}},
+      "facts": [],
+      "reports": [{"kind":"ack_config","body":{"config_id":"golden-tdm","ok":true,"gun_echo":"$ALCD,32,100,0,192,0,*"}}],
+      "writes": [
+        "$BMAP,0,98,,,,,*",
+        "$PLAY,,4,6,D27,,,,*",
+        "$BMAP,0,1,,,,,*"
+      ]
+    },
+    {
+      "at": "held_lever_holds_past_the_shell",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":1100,"window":850,"from":1,"to":0,"last":950}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,98,,,,,*",
+        "$PLAY,,4,6,D02,,,,*"
+      ]
+    },
+    {
+      "at": "cap_until_binds_with_the_lever_down",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":1400,"window":850,"from":1,"to":0,"last":950}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,0,,,,,*"
+      ]
+    },
+    {
+      "at": "three_left_again",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":3,"reserve":23,"deaths":0,"switching":false,"reloading":false,"mag":6,"swap":{"ms":null,"window":850,"from":null,"to":null,"last":950}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,98,,,,,*",
+        "$PLAY,,4,6,D27,,,,*",
+        "$BMAP,0,1,,,,,*"
+      ]
+    },
+    {
+      "at": "release_holds_one_shell",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":870,"window":850,"from":1,"to":0,"last":950}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,98,,,,,*",
+        "$PLAY,,4,6,D02,,,,*"
+      ]
+    },
+    {
+      "at": "release_binds_one_shell_later",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":false,"reloading":false,"mag":32,"swap":{"ms":null,"window":850,"from":null,"to":null,"last":1000}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,0,,,,,*"
+      ]
+    },
+    {
+      "at": "held_waits_for_the_last_shell",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":900,"window":850,"from":1,"to":0,"last":950}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,98,,,,,*",
+        "$PLAY,,4,6,D27,,,,*",
+        "$BMAP,0,1,,,,,*",
+        "$BMAP,0,98,,,,,*",
+        "$PLAY,,4,6,D02,,,,*"
+      ]
+    },
+    {
+      "at": "full_tube_binds_at_once",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":true,"reloading":false,"mag":32,"swap":{"ms":950,"window":850,"from":1,"to":0,"last":950}},
+      "facts": [],
+      "reports": [],
+      "writes": [
+        "$BMAP,0,0,,,,,*"
+      ]
+    },
+    {
+      "at": "settled",
+      "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":0,"ammo":32,"reserve":384,"deaths":0,"switching":false,"reloading":false,"mag":32,"swap":{"ms":null,"window":850,"from":null,"to":null,"last":1050}},
+      "facts": [],
+      "reports": [],
+      "writes": []
+    }
+  ]
+}

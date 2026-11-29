@@ -6144,13 +6144,13 @@ test('F650 review 2026-11-06 M1: a pull the gun never answers delays the phone\'
   assert.equal(h.eng.state().reloadOutcome.why, 'filled');
 });
 // Review 2026-11-06 (the swap torture run): a lever the phone refuses on a full weapon in hand still reloads the slot that
-// fired last on the gun, which ignores ALT while it runs (ammo.js `noteGunOther`). Round 2: the hold ends with that reload.
+// fired last on the gun, which ignores ALT while it runs (ammo.js `noteGunLever`). Round 2: the hold ends with that reload.
 function leverOnFull(h) {
   f542Shot(h, '$ALCD,31,100,0,384,0,*'); f542Shot(h, '$ALCD,30,100,0,384,0,*'); f542Shot(h, '$ALCD,29,100,0,384,0,*');
   f542Alt(h);
   assert.equal(h.eng.state().activeSlot, 1, 'setup: on slot 1, full; slot 0 fired last');
   f542Lever(h);
-  assert.ok(h.eng.am.gunOther, 'setup: the gun reloads slot 0, so ALT is held');
+  assert.ok(h.eng.am.leverPart('undo'), 'setup: the gun reloads slot 0, so ALT is held');
 }
 test('review 2026-11-06 r2: a stun cuts the gun\'s reload, so ALT after it is a swap again', () => {
   const h = liveSwapHarness();
@@ -6233,10 +6233,10 @@ test('Codex pass 2026-11-07 r3: the other slot\'s refill landing during the phon
   const h = liveSwapHarness();
   f542TonySequence(h);                                             // slot 1 fired last; the phone reloads slot 0
   f542Lever(h);
-  assert.ok(h.eng.am.reloading.soft && h.eng.am.gunOther, 'setup: the hold runs');
+  assert.ok(h.eng.am.reloading.soft && h.eng.am.leverPart('undo'), 'setup: the hold runs');
   const cap1 = h.eng.am.ammoBySlot()[1];
   h.adv(300); h.frame(`$ALCD,${cap1},100,1,200,0,*`);              // the gun's lever filled slot 1 first
-  assert.equal(h.eng.am.gunOther, null, 'the gun is no longer reloading: no hold');
+  assert.equal(h.eng.am.leverPart('undo'), null, 'the gun is no longer reloading: no hold');
   h.frame('$BUT,1,1,*'); h.frame('$BUT,1,0,*');
   assert.equal(h.eng.state().switching, true, 'ALT is a swap again');
 });

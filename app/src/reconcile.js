@@ -31,7 +31,7 @@
 //   read-only   alive · hp · phase · ended · bleUp · stunned · config · frames · triggerPending · pu (the PlayerPowerups instance:
 //               disarmRows · reconcileRearm · isHeldSlot · reequipInRearm · afterRearm)
 //   lookups     liveAmmo() · protectsSpawn() · respawnProfile()
-//   writes      clearResync() · stunRestore(why) · acctWrote(slot, mag, res) · setPrev(slot, mag, res) ·
+//   writes      clearResync() · clearLeverUndo() · stunRestore(why) · acctWrote(slot, mag, res) · setPrev(slot, mag, res) ·
 //               holdAccuracyWrites(why) · recoilArm(why) · armRepair(why) · setTriggerPending(p) · spawnAsk(c)
 //   Each write is one named door into the engine: `armRepair` is the F11 repair arm (the live hit table, then protection
 //   off), `stunRestore` ends a stun with no write of its own, `spawnAsk` is the F416 check's next ask.
@@ -80,7 +80,7 @@ export class Reconcile {
     // down were never reported, so the re-arm gives them back: a bounded refund, not a free magazine.
     this._win = { since: h.now(), ammo: h.liveAmmo() };
     h.clearResync();                                      // never run the infer-death machine on a rejoin
-    h.clearGunOther();                                    // the disarm below cuts the gun's own reload (ammo.js `gunOther`)
+    h.clearLeverUndo();                                   // the disarm below cuts the gun's own reload (ammo.js `gunLever`)
     // F15, r1 S2: a running stun is NOT ended here. Its deadline survives the relink: `end` re-arms nothing before it, and the
     // stun's own expiry restore (or this window's end, once the deadline has passed) re-arms with the live counts snapshotted above.
     h.noteDisarm([0, 1]);
