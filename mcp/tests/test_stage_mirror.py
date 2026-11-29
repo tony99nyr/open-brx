@@ -2256,6 +2256,9 @@ _AMMO_PAIRS = {
     "am.reloadPulled": "_reload_pulled", "am.reloadDeadline": "_reload_deadline", "am.endReload": "_end_reload",
     "am.reloadTick": "_reload_tick", "am.autoReload": "_auto_reload", "am.softReloadNeeded": "_soft_reload_needed", "am.leverGoesElsewhere": "_lever_goes_elsewhere", "am.gunReloadsOther": "_gun_reloads_other",
     "am.noteGunOther": "_note_gun_other", "am.gunOtherGain": "_gun_other_gain", "am.reloadMsOf": "_reload_s",   # review 2026-11-06: `_reload_s(slot)` takes the slot
+    # bench 2026-11-29 (step 25): a bind to another slot waits for the gun's own reload
+    "am.noteGunReload": "_note_gun_reload", "am.gunReloadHolds": "_gun_reload_holds", "am.waitForGunReload": "_wait_for_gun_reload",
+    "am.gunReloadEnded": "_gun_reload_ended", "am.bindWhenGunReady": "_bind_when_gun_ready",
     # the ALT swap: the stage's window is in seconds (`_switch_window_s`), the same rule
     "am.altPressed": "_alt_pressed", "am.altCycle": "_alt_cycle", "am.nextAltSlot": "_next_alt_slot",
     "am.switchTick": "_switch_tick", "am.heatNow": "_heat_now", "am.heatCools": "_heat_cools", "am.leverVents": "_lever_vents", "am.heatVents": "_heat_vents", "am.ventLocked": "_vent_locked", "am.reloadReleased": "_reload_released", "am.reloadUnreleased": "_reload_unreleased", "am.softWake": "_reload_watchdog", "am.bindIfDue": "_bind_if_due", "am.bindWake": "_bind_wake", "am.switchWindowMs": "_switch_window_s", "am.altLockMs": "_alt_lock_s", "am.swapWindowMs": "_swap_window_s", "am.noteDisarm": "_note_disarm",

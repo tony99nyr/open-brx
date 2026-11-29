@@ -24,6 +24,9 @@
 //   that sets t4 an `$ALCD` for it.
 // - The lever reloads the slot that fired last, not the slot in hand, when it has room and reserve (SR12, SR15). The
 //   refill lands about 1.25 x t18 later as one `$ALCD`. The gun ignores ALT and the trigger until it lands (SR15).
+//   A pull it refuses while a bind to another slot is pending takes that bind (emulator 2026-11-29, bench step 25): the
+//   refill lands on the bound slot, and the trigger then fires the reloading slot while bound elsewhere. A pull at 98, a
+//   bind to the reloading slot, or a bind with no pull before the refill leaves the gun right.
 // - A dry pull (the bound slot is empty) moves the last-fired slot to it (sr1c: the lever then refilled the slot pulled
 //   dry, not the slot that fired the last live round), and blocks ALT (SR17, brx5's fit). Semi auto: for the slot's tok15 from the dry
 //   trigger-down, held or released. Full auto: while the trigger is held, then for tok15 after the release (the 850 ms
@@ -254,7 +257,15 @@ export class GunModel {
     const s = this.bound, w = this.w[s];
     const live = p => { this.trigger = { at: t, live: p, slot: s }; };
     if (this.dead) { live(false); return this._decide(t, 'pull: dead', Infinity); }
-    if (this.reload) { live(false); return this._decide(t, 'pull refused: reloading', Math.abs(t - this.reload.until)); }
+    if (this.reload) {
+      // emulator 2026-11-29 (bench step 25, 3 of 3): a pull the reload refuses still takes a pending bind. The refill then
+      // lands on the bound slot and the reloading slot's is lost, while the selection stays on the reloading slot: every
+      // later pull fires it, whatever `$BMAP,0` says (the `$WEAP` selection rule below).
+      if (!this.inert && this.bindSlot !== this.fireBind) {
+        this.fireBind = this.bindSlot; if (this.w[this.bindSlot]) this.reload.slot = this.bindSlot; this._rebound();
+      }
+      live(false); return this._decide(t, 'pull refused: reloading', Math.abs(t - this.reload.until));
+    }
     const bindMargin = t - this.lastBindAt;   // swp1: a pull 13 ms after `$BMAP,0,1` met the old binding
     if (t < this.fireLockUntil) {
       live(false);
