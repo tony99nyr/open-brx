@@ -36,6 +36,7 @@
 #include <lwip/sockets.h>  // F642: the subnet scan's non-blocking TCP probes
 #include <unistd.h>
 
+#include "battery_gauge.h"
 #include "brx_advert.h"
 #include "contract.gen.h"
 #include "json_lite.h"
@@ -76,6 +77,7 @@ Preferences mcPrefs;
 WifiNetworks wifiNets;   // the saved networks, newest first (wifi_networks.h)
 String wifiSsid;         // the network being joined, or joined: STATUS `wifi=`
 String savedMcUrl;
+BatteryGauge batteryGauge;  // the battery percentage: the .ino samples it, the status and the screen read it
 McDiscovery mcDisc;  // F642: typed, last good, mDNS, the /24 scan (mc_discovery.h)
 // ARCH-4: the flash mirrors (config, hill, clock) and the lock snapshot's bookkeeping, owned by the
 // host-tested controller. The references below keep the boot restore and the hill tick reading as before.
@@ -1277,6 +1279,7 @@ static void mcLoop(uint32_t now) {
     lastHeartbeatMs = now;
     // The real BLE advert state, not merely "MC armed us" (polish round 1); the rest is the link's.
     StatusFields f = fill_status(link, now, stationLive, bootCount, nvsFails.count);
+    f.battery_pct = batteryGauge.pct();  // -1 (unknown) sends no `battery` key
     String body = String(build_status_body(f).c_str());
     char envId[13];
     snprintf(envId, sizeof envId, "%08lx%02x", (unsigned long)now, (unsigned)esp_random() & 0xff);

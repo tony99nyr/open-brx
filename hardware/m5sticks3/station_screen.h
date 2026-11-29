@@ -78,8 +78,7 @@ class HomeNav {
 // ---------------------------------------------------------------------------------------------
 // Full battery-screen threshold (render.py's `low_battery` system page): the same cutoff where the
 // status strip's own battery glyph already turns BAD (draw_battery_glyph: OK > 30, WARN > 12, else
-// BAD). Bench to confirm: the on-device battery reading is not wired up yet (README), so this never
-// fires until it is.
+// BAD). The reading is battery_gauge.h's (the PMIC voltage on a LiPo curve, UNPROVEN: bench P24).
 constexpr int LOW_BATTERY_PCT = 12;
 
 // F365: the RANGE editor must close (never edit invisibly) when no station is assigned any more (a

@@ -697,6 +697,18 @@ holds (B's 2 s threshold to the millisecond), the A + B force restart and the si
 (`docs/experiment-log/2026-09.md`). Which physical key is `M5.BtnA` and which is `M5.BtnB` (the front M5 logo key and
 the larger side key, per the M5 docs) is not yet recorded on our own bench.
 
+### Battery (F693)
+
+The Stick reads its battery voltage from the M5PM1 PMIC every 2 s (`M5.Power.getBatteryVoltage()`) and turns it
+into a percentage on a single-cell LiPo curve (`battery_gauge.h`, host test `test/test_battery.cpp`). The curve
+is UNPROVEN on this cell: bench P24. The first value shows after 4 reads (8 s), as their highest, so a radio sag
+at boot cannot show the low-battery screen. Then a running mean and a 3-point step keep the number from
+flickering. Three failed reads in a row make it unknown (-1), and the next value again waits for 4 reads. M5's own `getBatteryLevel()` is not used: on the StickS3 it maps
+3.3 V to 4.1 V in a straight line, which reads a nearly flat cell (3.6 V) as about 37 %. The percentage shows in
+the status strip's battery glyph and on the STATS page, rides on the status heartbeat as `battery` (MC shows
+BATTERY LOW under 30 %), and the full low-battery screen takes over at 12 % or less. A charging Stick reads high,
+because the charger lifts the cell voltage. `STATUS` prints `battery=` (as shown) and `battery_mv=` (the raw read).
+
 ### Range, edited on the station (F365, contract A67)
 
 Tony, 2026-09-25: "if operator notices the range is too wide during gameplay, to long hold and be able
@@ -713,9 +725,8 @@ to edit it. if within wifi range sync with MC on the change." Two decisions of h
   +3 dB, e.g. -57 to -54) or WEAKER; B click = FARTHER (-3 dB) or STRONGER; an A hold (1 s) switches
   the field; a B hold (2 s) or 10 s idle leaves (the kicker says HOLD B: DONE; a held button keeps it
   open). In RANGE a B hold only leaves, it never arms RESET. RANGE does not open while a RESET confirm
-  is open, and it closes by itself when the station is released or when bench mode takes over. It is
-  also meant to close under the low-battery screen, but that is inert until a battery reading is wired
-  up (none is today).
+  is open, and it closes by itself when the station is released or when bench mode takes over. It also
+  closes under the low-battery screen.
   The radius is clamped to -90..-40 dBm. Each step
   applies at once: presence (hill, respawn) uses it on the next tick, byte 14 of the advert
   republishes at once, and a new power restarts the advert at it.

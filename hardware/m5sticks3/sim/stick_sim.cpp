@@ -132,7 +132,7 @@ struct SimStick {
   std::string selftest = "-";
   uint32_t last_epoch = 0;
   uint32_t last_play_tick = 0;
-  int battery_override = -1;  // no battery reading is wired up yet (README); a scenario may inject one
+  int battery_override = -1;  // a scenario may inject a battery reading (the sim has no PMIC)
 
   // currentAdvertView()'s `active` plus publishAdvert() succeeding
   bool advertising() const {
@@ -316,7 +316,7 @@ struct SimStick {
     f.lock_remaining_s = link.lock().remaining_s(now);
     f.dropped_for_match = link.dropped_for_match();
     f.point_hill = point.mode == Mode::HILL;
-    // pollButtons() passes no battery reading (battery_pct stays -1), so neither does the sim
+    f.battery_pct = battery_override;  // the sim has no PMIC: -1 (unknown) unless a scenario injects one
     apply(buttons.tick(f));
   }
   void apply(const ButtonEffects& effects) {  // applyButtonEffects, minus serial, flash, Wi-Fi and restart
@@ -685,7 +685,7 @@ static std::vector<Scenario> scenarios() {
     linked(s); s.frame("station_config", cfg("control", 255, 3));
     s.hold_a_and_b(3000);
   }});
-  v.push_back({"low_battery", "operator", "Pickup at 9 % battery (injected: no battery reading is wired up yet).", [](SimStick& s) {
+  v.push_back({"low_battery", "operator", "Pickup at 9 % battery (injected: the sim has no PMIC).", [](SimStick& s) {
     linked(s); s.frame("station_config", cfg("powerup", 255, 4, ROCKETS));
     s.battery_override = 9;
   }});

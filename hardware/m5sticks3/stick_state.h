@@ -25,6 +25,7 @@ struct StickInputs {
   const StationLink* link = nullptr;  // brx_glue::link
   const ControlPoint* point = nullptr;  // the bench IR point
   bool advertising = false;             // the BLE advert is actually up (publishAdvert succeeded)
+  int battery_pct = -1;                 // battery_gauge.h; -1 = unknown, no glyph
   uint32_t revive_flash_until_ms = 0;   // brx_glue::reviveFlashUntilMs
 
   // IR diagnostics
@@ -78,7 +79,7 @@ inline StickState build_stick_state(const StickInputs& in, HeldClock& held) {
   st.ble_on = true;
   st.mc_connected = (link.state() == LinkState::WELCOMED || link.state() == LinkState::ASSIGNED);
   st.ir_active = in.last_word_at_ms != 0 && (now - in.last_word_at_ms) < 300;
-  st.battery_pct = -1;  // bench to confirm: no on-device battery reading wired up yet (README)
+  st.battery_pct = in.battery_pct;
 
   const StationAssignment& a = link.assignment();
   st.assignment_present = a.present;

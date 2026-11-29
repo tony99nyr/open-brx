@@ -92,7 +92,7 @@ About 70 bench minutes less. The emulator does not match the gun on heat (F575).
 **Next:** F128 and F691 are desk rows (brx4, brx2). brx1's Blocked line on the two spawn rows is stale. **Blocked:** none.
 
 ## Lane: brx-stick-wifi
-F692 built (log 11-29). Next: P23.
+F692, F693: log 11-29; bench P23, P24
 
 ## Lane: brx-desk-swap, the P0 swap desync (2026-11-29)
 **State:** fixed at the desk (log 2026-11-29, F650). **Next:** bench SR24. **Blocked:** nothing.

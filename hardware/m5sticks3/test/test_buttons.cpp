@@ -147,6 +147,16 @@ static void test_range_field_idle_and_assignment_loss() {
   f = station(22100); f.assignment_present = false; e = c.tick(f);
   CHECK(has(e, ButtonEffectKind::SERIAL_PRINTLN, "RANGE closed (no station assigned)"));
   CHECK(!c.range().active());
+
+  // The low-battery screen covers RANGE: it closes, so a click past the warning edits nothing.
+  f = station(23000); f.a_down = true; c.tick(f);
+  f = station(28000); f.a_down = true; c.tick(f);
+  CHECK(c.range().active());
+  f = station(28100); f.battery_pct = LOW_BATTERY_PCT; e = c.tick(f);
+  CHECK(has(e, ButtonEffectKind::SERIAL_PRINTLN, "RANGE closed (low battery)"));
+  CHECK(!c.range().active());
+  f = station(28200); f.battery_pct = LOW_BATTERY_PCT; f.b_clicked = true;
+  CHECK(!has(c.tick(f), ButtonEffectKind::EDIT_RANGE));
 }
 
 static void test_rejoin_click_window_and_gates() {
