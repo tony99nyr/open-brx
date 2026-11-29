@@ -1,6 +1,6 @@
 {
   "name": "alt-mid-reload",
-  "why": "Bench 2026-10-02: the gun ignores ALT while it is really reloading, so an ALT inside reload_s opens no swap, no swap is assumed after the window, and the reload completes on the same slot.",
+  "why": "Bench 2026-11-29 (step 25): ALT while the gun reloads slot 0 swaps the HUD at once, but the bind to slot 1 waits, with the trigger held, until the gun's refill of slot 0 lands (a pull before the refill would leave the gun firing slot 0 while bound to slot 1). The refill books on slot 0.",
   "source": "app/test/engine.test.mjs 'ALT mid-reload is ignored by the gun (bench 2026-10-02)'; mcp/tests/test_stage_mirror.py test_alt_mid_reload_is_ignored_and_a_stale_tail_alt_is_a_swap",
   "runners": ["engine","stage"],
   "setup": {
@@ -125,16 +125,16 @@
       "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":6,"reserve":48,"deaths":0,"switching":true,"reloading":false},
       "facts": [],
       "reports": [{"kind":"ack_config","body":{"config_id":"golden-tdm","ok":true,"gun_echo":"$ALCD,32,100,0,192,0,*"}}],
-      "writes": [
-        "$BMAP,0,1,,,,,*"
-      ]
+      "writes": []
     },
     {
       "at": "reload_landed_on_slot_0",
       "state": {"phase":"live","alive":true,"spawned":true,"hp":45,"armor":70,"shield":0,"activeSlot":1,"ammo":6,"reserve":48,"deaths":0,"switching":true,"reloading":false},
       "facts": [],
       "reports": [],
-      "writes": []
+      "writes": [
+        "$BMAP,0,1,,,,,*"
+      ]
     }
   ]
 }

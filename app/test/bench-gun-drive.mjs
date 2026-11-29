@@ -123,13 +123,15 @@ export function benchFrames(fx) {
 export const DESYNC = /gun was on slot \d|gun fired slot \d+, bound \d/;
 
 /** Run the real engine through one life with the model as its gun: start a match, let the phone spawn, then play the
- *  fixture's button edges from `from` to `to` (fixture ms) at their own spacing. Returns the engine's log lines (with
- *  the fixture time), every write, and the model. */
-export async function runPhone(fx, { from, to }) {
+ *  fixture's button edges from `from` to `to` (fixture ms) at their own spacing. `weapons`: the loadout's weapon ids, whose
+ *  `$WEAP` rows the fixture's seed must carry. `onEdge(t, model)` runs before each edge (a test puts the model in a state). `catalog`: the weapon
+ *  catalogue MC sends with the assignment (the phone's reload times); none by default. Returns the engine's log lines (with
+ *  the fixture time), every write (and `timed`: each with its fixture time), and the model. */
+export async function runPhone(fx, { from, to, weapons = ['assault_rifle', 'usp'], onEdge = null, catalog = null }) {
   const model = new GunModel({ auto: 'timed' });
   let clock = base.clock0_ms;
-  const timers = [], logs = [], writes = [];
-  const writer = fr => { writes.push(...fr); for (const f of fr) model.write(f, clock); return undefined; };
+  const timers = [], logs = [], writes = [], timed = [];
+  const writer = fr => { writes.push(...fr); for (const f of fr) { timed.push([offset == null ? null : clock - offset, f]); model.write(f, clock); } return undefined; };
   const delay = (ms, fn) => timers.push({ at: clock + ms, fn });
   const storage = mkStorage();
   let offset = null;   // fixture time = clock - offset, once the buttons start
@@ -146,9 +148,9 @@ export async function runPhone(fx, { from, to }) {
   };
   const frames = benchFrames(fx), config = buildConfig();
   const team = config.teams.find(t => t.team_id === base.player.team_id);
-  const player = { ...base.player, loadout: { weapons: [{ weapon_id: 'assault_rifle' }, { weapon_id: 'usp' }] } };
+  const player = { ...base.player, loadout: { weapons: weapons.map(weapon_id => ({ weapon_id })) } };
   eng.onBleConnected({ ...base.gun_name });
-  eng.onMcMessage({ kind: 'assign', body: { player, team, roster: base.roster } });
+  eng.onMcMessage({ kind: 'assign', body: { player, team, roster: base.roster, ...(catalog ? { catalog } : {}) } });
   eng.onMcMessage({ kind: 'config', body: { config, frames, roster: base.roster } });
   await flush(); pump();
   eng.onMcMessage({ kind: 'start', body: { match_id: 'm1', go_live_t: clock, config_id: config.config_id, seq: 1, countdown_s: 0 } });
@@ -157,11 +159,12 @@ export async function runPhone(fx, { from, to }) {
   for (const [t, dir, f] of fx.frames) {
     if (t <= from || t > to || dir !== 'rx' || !f.startsWith('$BUT,')) continue;
     await until(t + offset);
+    if (onEdge) onEdge(t, model);
     const k = f.replace(/,?\*?$/, '').split(',');
     eng.feedFrame(f);                 // the gun reports the edge, then whatever the edge did
     model.button(+k[1], +k[2], clock);
     pump(); await flush(); pump();
   }
   await until(to + offset + 4000);
-  return { logs, writes, model, state: eng.state(), desyncs: logs.filter(([, l]) => DESYNC.test(l)) };
+  return { logs, writes, timed, model, state: eng.state(), desyncs: logs.filter(([, l]) => DESYNC.test(l)) };
 }
