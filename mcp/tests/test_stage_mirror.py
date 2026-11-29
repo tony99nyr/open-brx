@@ -2257,9 +2257,12 @@ _AMMO_PAIRS = {
     # the reload takeover (F123)
     "am.reloadPulled": "_reload_pulled", "am.reloadDeadline": "_reload_deadline", "am.endReload": "_end_reload",
     "am.reloadTick": "_reload_tick", "am.autoReload": "_auto_reload", "am.softReloadNeeded": "_soft_reload_needed", "am.leverGoesElsewhere": "_lever_goes_elsewhere", "am.gunReloadsOther": "_gun_reloads_other",
-    "am.noteGunOther": "_note_gun_other", "am.gunOtherGain": "_gun_other_gain", "am.reloadMsOf": "_reload_s",   # review 2026-11-06: `_reload_s(slot)` takes the slot
+    "am.leverUndoGain": "_lever_undo_gain", "am.reloadMsOf": "_reload_s",   # review 2026-11-06: `_reload_s(slot)` takes the slot
     # bench 2026-11-29 (step 25): a bind to another slot waits for the gun's own reload
-    "am.noteGunReload": "_note_gun_reload", "am.gunReloadHolds": "_gun_reload_holds", "am.waitForGunReload": "_wait_for_gun_reload",
+    # brx-desk-swap follow-up 2: one lever note (`gunLever`), its undo half and its wait half
+    "am.noteGunLever": "_note_gun_lever", "am.leverPart": "_lever_part", "am.endLever": "_end_lever",
+    "am.leverUndoNote": "_lever_undo_note", "am.leverWaitNote": "_lever_wait_note",
+    "am.gunReloadHolds": "_gun_reload_holds", "am.waitForGunReload": "_wait_for_gun_reload",
     "am.gunReloadEnded": "_gun_reload_ended", "am.bindWhenGunReady": "_bind_when_gun_ready",
     # the ALT swap: the stage's window is in seconds (`_switch_window_s`), the same rule
     "am.altPressed": "_alt_pressed", "am.altCycle": "_alt_cycle", "am.nextAltSlot": "_next_alt_slot",
@@ -3765,7 +3768,7 @@ def test_a_new_life_clears_the_soft_reload_before_writing_its_trigger():
             await settle(st)
             bindings = [f for f in since(mgr, n) if f.startswith("$BMAP,0,")]
             assert bindings and bindings[-1] == "$BMAP,0,0,,,,,*", bindings
-            assert st.reloading is None and st._gun_other is None
+            assert st.reloading is None and st._lever_part("undo") is None
     asyncio.run(go())
 
 

@@ -165,7 +165,7 @@ def test_a_gun_reload_of_an_unbound_slot_is_undone_once():
         st, _gun, _clock = await _live()
         # Record the counts at the lever, then simulate the gun's free refill.
         st._prev_ammo[0] = 10; st._prev_reserve[0] = 100
-        st._gun_other = {"bound": 1, "snap": {0: {"mag": 10, "res": 100}}, "until": st.now() + 10, "life": st._life_queued, "energy": False}   # ammo.js `noteGunOther` at a lever on slot 1
+        st._gun_lever = {"life": st._life_queued, "wait": None, "undo": {"bound": 1, "snap": {0: {"mag": 10, "res": 100}}, "until": st.now() + 10, "energy": False}}   # ammo.js `noteGunLever` at a lever on slot 1
         st._last_shot_slot = 0; st._last_shot_life = st._life_queued
         st.active_slot = 1
         before = len(_tx(st))
@@ -424,7 +424,7 @@ def test_gun_reload_undo_survives_a_swap_back_to_its_slot():
     async def go():
         st, _gun, clock = await _live()
         st._prev_ammo[0] = 10; st._prev_reserve[0] = 100
-        st._gun_other = {"bound": 1, "snap": {0: {"mag": 10, "res": 100}}, "until": st.now() + 10, "life": st._life_queued, "energy": False}   # ammo.js `noteGunOther` at a lever on slot 1
+        st._gun_lever = {"life": st._life_queued, "wait": None, "undo": {"bound": 1, "snap": {0: {"mag": 10, "res": 100}}, "until": st.now() + 10, "energy": False}}   # ammo.js `noteGunLever` at a lever on slot 1
         st._last_shot_slot = 0; st._last_shot_life = st._life_queued
         _alt(st); await settle(st)
         await _tick(st, clock, st._alt_lock_s(1) + 0.02)
@@ -441,7 +441,7 @@ def test_chain_reload_undoes_each_free_shell():
     async def go():
         st, _gun, _clock = await _live()
         st._prev_ammo[0] = 10; st._prev_reserve[0] = 100
-        st._gun_other = {"bound": 1, "snap": {0: {"mag": 10, "res": 100}}, "until": st.now() + 10, "life": st._life_queued, "energy": False}   # ammo.js `noteGunOther` at a lever on slot 1
+        st._gun_lever = {"life": st._life_queued, "wait": None, "undo": {"bound": 1, "snap": {0: {"mag": 10, "res": 100}}, "until": st.now() + 10, "energy": False}}   # ammo.js `noteGunLever` at a lever on slot 1
         st._last_shot_slot = 0; st._last_shot_life = st._life_queued
         catalog_row = st._catalog_row
         st._catalog_row = lambda table, key, value: ({"reload_type": "chain"} if table == "weapon_catalog" else catalog_row(table, key, value))
@@ -450,7 +450,7 @@ def test_chain_reload_undoes_each_free_shell():
         st._on_rx("$ALCD,12,100,0,100,0,*"); await settle(st)
         undo = [f for f in _tx(st)[before:] if f.startswith("$AMMO,0,")]
         assert undo == ["$AMMO,0,10,100,1,*", "$AMMO,0,10,100,1,*"], undo
-        assert st._gun_other is not None
+        assert st._lever_part("undo") is not None
     asyncio.run(go())
 
 

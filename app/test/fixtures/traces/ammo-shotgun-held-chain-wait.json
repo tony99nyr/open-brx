@@ -1,7 +1,7 @@
 {
   "name": "ammo-shotgun-held-chain-wait",
-  "why": "Bench 2026-11-29 (step 25), the held Shotgun chain: while the gun's own chain reload may run, an ALT bind to the other slot waits with the trigger held (ammo.js `noteGunReload`, `gunReloadHolds`). With the lever held the wait outlives a shell's hold and ends at `capUntil` (one hold per missing shell) even with the lever still down. A release ends it one shell hold after the release (`reloadReleased`), long before `capUntil`. A shell that fills the tube ends it at once.",
-  "source": "app/src/ammo.js noteGunReload, gunReloadHolds, waitForGunReload, reloadReleased (brx-desk-swap follow-up 1; gunmodel.js has no chain model)",
+  "why": "Bench 2026-11-29 (step 25), the held Shotgun chain: while the gun's own chain reload may run, an ALT bind to the other slot waits with the trigger held (ammo.js `noteGunLever`, `gunReloadHolds`). With the lever held the wait outlives a shell's hold and ends at `capUntil` (one hold per missing shell) even with the lever still down. A release ends it one shell hold after the release (`reloadReleased`), long before `capUntil`. A shell that fills the tube ends it at once.",
+  "source": "app/src/ammo.js noteGunLever, gunReloadHolds, waitForGunReload, reloadReleased (brx-desk-swap follow-up 1; gunmodel.js has no chain model)",
   "runners": ["engine","stage"],
   "setup": {
     "catalog": {"weapons":[{"weapon_id":"assault_rifle","name":"AR","reload_s":1.4},{"weapon_id":"shotgun","name":"Shotgun","reload_s":0.4,"reload_type":"chain"}],"perks":[]},

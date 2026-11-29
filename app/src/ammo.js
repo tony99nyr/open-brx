@@ -21,13 +21,14 @@ import { RELOAD_NAG_FIRST, RELOAD_NAG_EVERY } from './transport/contract.gen.js'
 //                 overheatOnHud(now) · heatOf(slot) · heatedEver(slot) · forgetHeat() · heatSaved() · heatRestore(h)
 //     reload      reloadPulled({lever}) · reloadReleased(now) · softWake(r) · reloadDeadline() · endReload(why) · reloadTick(now) ·
 //                 reloadingMs() · reloadOpen · dropReload()
-//     gun reload  noteGunReload() · gunReloadHolds(now) · waitForGunReload(due) · gunReloadEnded(why) · bindWhenGunReady(slot, why)
+//     gun lever   noteGunLever() · leverUndoNote(now) · leverWaitNote(now) · endLever(part) · leverUndoGain(slot, mag, reserve) ·
+//                 gunReloadHolds(now) · waitForGunReload(due) · gunReloadEnded(why) · bindWhenGunReady(slot, why)
 //     a report    onAmmo(mag, reserve, slot, heat, lcd) · dryPull() · endDrySpell()
 //     ALT         altPressed() · switchTick(now) · bindIfDue(now) · bindWake(due) · switchingMs() · switchWindowMs() · altCycle() · nextAltSlot() ·
 //                 swapOpen · altSwap() · swapFrom · swapTo · setSwitching(card) · cancelSwap() · swapWindowMs() ·
 //                 equipped(slot, mag, res)
 //     state       acct · prevAmmo · prevReserve · magBySlot · heatBySlot · heatAt · everHeated · heatLock · ventLock · ventLockAt · reloading ·
-//                 reloadOutcome · switching · lastLoadout · bindDue · gunReload · lastSwitchMs · dryPulls · lastShot · lastSwing (read them;
+//                 reloadOutcome · switching · lastLoadout · bindDue · gunLever · lastSwitchMs · dryPulls · lastShot · lastSwing (read them;
 //                 change them through the methods above)
 //
 // HOST INTERFACE (engine.js `ammoHost`; every member looks the engine up at call time)
@@ -217,9 +218,12 @@ export class Ammo {
     this.lastSwing = null;
     this.leverAt = null;            // E10: the last lever pull while live and alive, refused or not
     this.fireFirst = null;          // F542: {slot, at, life} of the last lever the gun spent on the LAST-FIRED slot (the HUD hint)
-    this.gunOther = null;           // Tony 2026-11-08: {bound, snap, until, life} the counts at a lever, so a gun refill of a slot not in hand is put back
-    this.gunReload = null;          // bench 2026-11-29 (step 25): {slot, bound, until, life, chain, cap, shellMs} while the gun's own lever reload may run (`noteGunReload`)
-    this.lastDry = null;            // {slot, at, life}: the last dry pull, which moves the slot the gun's lever reloads (`noteGunReload`)
+    // What the phone noted at a lever about the gun's own reload (`noteGunLever`): {life, undo, wait}, each half ended on its own
+    // (`endLever`). undo (Tony 2026-11-08): {bound, snap, until, energy}, the counts of the slot not in hand, so a gun refill of
+    // it is put back. wait (bench 2026-11-29, step 25): {slot, bound, until, chain, cap, shellMs, leverHeld, capUntil, owed}
+    // while the gun's own reload may run, so a bind to another slot waits.
+    this.gunLever = null;
+    this.lastDry = null;            // {slot, at, life}: the last dry pull, which moves the slot the gun's lever reloads (`leverWaitNote`)
   }
 
   // ---- state resets ----
@@ -259,7 +263,7 @@ export class Ammo {
   /** F416 round 2: the rounds the trigger has asked for on `slot` that may still come back (0 once the press expires). */
   pressedRounds(slot) { const a = this.acct[slot]; return this.acctOutstanding(slot) && a ? a.fired : 0; }
   /** A new life, a death or the match end: no takeover follows the player, and no verdict from the last one. */
-  dropReload() { this.reloading = null; this.reloadOutcome = null; this.gunOther = null; this.gunReload = null; }   // gunOther: a death or a new life ends the gun's reload too
+  dropReload() { this.reloading = null; this.reloadOutcome = null; this.gunLever = null; }   // a death or a new life ends the gun's reload too
   /** A loaded pull, a new life: the RELOAD nag's dry spell is over. */
   endDrySpell() { this.dryPulls = 0; }
   /** A new life: no slot has a heat reading or a lockout. */
@@ -411,13 +415,12 @@ export class Ammo {
     // cue can only be late, never early. Slots 0/1 and a held heavy's pickup slot (bench 2026-10-02: the Rockets never
     // shone); slot 4 is melee and has no gauge.
     // review 2026-11-06 r2: a round proves the gun is not reloading (it refuses the trigger while it does), so the ALT hold ends
-    if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.gunOther = null;
+    if (prev != null && mag < prev && this.host.phase === 'live' && (slot === 0 || slot === 1 || this.host.pu.isHeldSlot(slot))) this.endLever('undo');
     // Bench 2026-11-29 (step 25): the gun's own reload is over at its refill, or at a round (it refuses the trigger while it
     // reloads). A refill of the slot in hand at the lever is that lever's own reload, so it gets no F542 hint below.
-    const gunReloads = !!(this.gunReload && !ownEcho && !lcd && prev != null);
-    const ownLeverRefill = gunReloads && this.gunReload.bound === slot && mag > prev;
+    const g = this.leverPart('wait'), gunReloads = !!(g && !ownEcho && !lcd && prev != null);
+    const ownLeverRefill = gunReloads && g.bound === slot && mag > prev;
     if (gunReloads && mag !== prev && (slot === 0 || slot === 1 || (mag < prev && this.host.pu.isHeldSlot(slot)))) {
-      const g = this.gunReload;
       // review r3 (Codex): the report of a round fired before the lever proves nothing about the reload
       if (mag < prev && slot === g.slot && g.owed > 0) g.owed = Math.max(0, g.owed - (prev - mag));
       // A chain (the Shotgun) loads a shell a reload time while the lever is held (SR16), so a shell short of full keeps it on
@@ -432,11 +435,11 @@ export class Ammo {
     // the player has started shooting again. It is no longer cleared by "the mag went up" alone.
     // The old slot's reload landing after an ALT swap books on that slot and moves nothing (see `reloadPulled` `swapTo`).
     // Tony 2026-11-08 (bench lv1-8): a refill of the slot a lever went to although the trigger was bound elsewhere is undone,
-    // even if a swap has since bound the trigger to it (`gunOtherGain`).
-    { const g = this.gunOther;
-      if (g && slot < 2 && slot !== g.bound && g.snap[slot] && !ownEcho && !lcd && prev != null && mag > prev && g.life === this.host.lifeSeq && this.host.now() < g.until) {
+    // even if a swap has since bound the trigger to it (`leverUndoGain`).
+    { const u = this.leverPart('undo');
+      if (u && slot < 2 && slot !== u.bound && u.snap[slot] && !ownEcho && !lcd && prev != null && mag > prev && this.gunLever.life === this.host.lifeSeq && this.host.now() < u.until) {
         this.prevAmmo[slot] = mag; if (reserve != null && !Number.isNaN(reserve)) this.prevReserve[slot] = reserve;
-        this.gunOtherGain(slot, mag, reserve);
+        this.leverUndoGain(slot, mag, reserve);
         if (slot === this.host.activeSlot) this.publish(slot, this.prevAmmo[slot], this.prevReserve[slot]);
         this.host.changed();
         return;
@@ -461,7 +464,7 @@ export class Ammo {
       // in hand goes on; the trigger and the ammo block stay put.
       this.prevAmmo[slot] = mag;
       if (reserve != null && !Number.isNaN(reserve)) this.prevReserve[slot] = reserve;
-      this.gunOtherGain(slot, mag, reserve);   // Codex pass r3: the gun's reload of it landed (or a chain's shell)
+      this.leverUndoGain(slot, mag, reserve);   // Codex pass r3: the gun's reload of it landed (or a chain's shell)
       this.host.log(`the gun's lever reloaded slot ${slot}; the phone reloads slot ${this.reloading.slot}`, 'li');
       this.host.changed();
       return;
@@ -500,7 +503,7 @@ export class Ammo {
     if (lastFiredReload) {
       this.prevAmmo[slot] = mag;
       if (reserve != null && !Number.isNaN(reserve)) this.prevReserve[slot] = reserve;
-      this.gunOtherGain(slot, mag, reserve);   // review 2026-11-06: the gun's reload of it landed (Codex pass r3: or a chain's shell); after the books, so an undo (Tony 2026-11-08) wins
+      this.leverUndoGain(slot, mag, reserve);   // review 2026-11-06: the gun's reload of it landed (Codex pass r3: or a chain's shell); after the books, so an undo (Tony 2026-11-08) wins
       const soft = !!(this.reloading && this.reloading.soft);   // F650: the phone is reloading the weapon in hand; no hint
       if (!soft && !ownLeverRefill && this.leverAt != null && this.host.now() - this.leverAt < GUN_WAS_LEVER_MS) this.fireFirst = { slot, at: this.host.now(), life: this.host.lifeSeq };
       this.host.log(soft ? `the gun's lever also reloaded slot ${slot}, the slot fired last; the phone reloads slot ${this.host.activeSlot}`
@@ -703,7 +706,7 @@ export class Ammo {
    *  release before it lets that shell land first (`reloadTick`). */
   reloadReleased(now) {
     // review r2 (Codex): the gun's own held chain loads on until the lever lets go; its wait ends one shell hold after that
-    { const g = this.gunReload; if (g && g.chain && g.leverHeld) { g.leverHeld = false; g.until = Math.min(g.capUntil, Math.max(g.until, now + g.shellMs));
+    { const g = this.leverPart('wait'); if (g && g.chain && g.leverHeld) { g.leverHeld = false; g.until = Math.min(g.capUntil, Math.max(g.until, now + g.shellMs));
         const b = this.bindDue; if (b && b.reloadWait) { b.at = g.until; this.bindWake(b); } } }
     const r = this.reloading; if (!r) return;
     r.releasedAt = now;
@@ -713,7 +716,7 @@ export class Ammo {
   }
   /** Polish r1 (brx4): the lever's last release was contact bounce (engine.js `_onButton`), so the lever is still held. */
   reloadUnreleased() {
-    if (this.gunReload && this.gunReload.chain) this.gunReload.leverHeld = true;   // review r3: the gun's own chain still loads
+    { const g = this.leverPart('wait'); if (g && g.chain) g.leverHeld = true; }   // review r3: the gun's own chain still loads
     const r = this.reloading; if (r) r.releasedAt = null;
   }
   /** The engine's BUTTON_BOUNCE_MS (40 when no host gives it). PURE. */
@@ -737,8 +740,7 @@ export class Ammo {
     // window, so a takeover started here could never be reconciled: it would run to its deadline and book
     // `ok:false` on a reload the player never asked the gun for. Refuse the pull instead.
     if (this.host.stunned) { this.host.log('reload pull ignored — the gun is stunned', 'li'); return; }
-    this.noteGunOther();   // Tony 2026-11-08: note the counts, so a gun refill of a slot not in hand is put back
-    this.noteGunReload();   // bench 2026-11-29: while the gun reloads, a bind to another slot waits (`bindIfDue`)
+    this.noteGunLever();   // the counts, so a gun refill of a slot not in hand is put back; and while the gun reloads, a bind waits
     // Polish r3 (Codex): a press while the phone's own reload of the weapon in hand runs keeps that reload. Each press started
     // a new one and moved its deadline, so pressing faster than the reload time never reloaded (Easy Reload's lever included).
     // The gun's own reload ignores a press while it loads. A LEVER press on a chain holds it again; polish r4 (Codex): an ALT
@@ -819,16 +821,30 @@ export class Ammo {
     if (rm > 0 && rm !== 1 && slot === 0 && !(row && row.reload_type === 'bolt')) secs *= rm;
     return Math.max(300, Math.round(secs * 1000));
   }
+  /** At a lever pull, note what the gun's own reload may do (`gunLever`), one record with two halves. A lever while a half
+   *  is pending keeps that half (the gun ignores the lever while it reloads). */
+  noteGunLever() {
+    const now = this.host.now(), life = this.host.lifeSeq, g = this.gunLever && this.gunLever.life === life ? this.gunLever : null;
+    const undo = g && g.undo && now < g.undo.until ? g.undo : this.leverUndoNote(now);
+    const wait = g && g.wait && now < g.wait.until ? g.wait : this.leverWaitNote(now);
+    this.gunLever = undo || wait ? { life, undo, wait } : null;
+  }
+  /** One half of the lever note (`undo` or `wait`), or null. PURE. */
+  leverPart(part) { const g = this.gunLever; return (g && g[part]) || null; }
+  /** End one half of the lever note; the note goes once neither half is left. */
+  endLever(part) {
+    const g = this.gunLever; if (!g) return;
+    g[part] = null;
+    if (!g.undo && !g.wait) this.gunLever = null;
+  }
   /** Tony 2026-11-08 (bench lv1-8, brx1): the lever cannot be unbound, and the gun's own reload may refill a slot the trigger
    *  is not bound to (the slot fired last, or an empty bound slot: F668 has two readings). So at every lever pull the phone
    *  notes both loadout slots' counts and the slot in hand, and any refill of ANOTHER slot that lands in the reload's time
-   *  is put back (`gunOtherGain`). The slot is the one the refill's `$ALCD` names, never a guess from the last round. A
-   *  refill of the slot in hand is the gun's own right reload and stays. A lever while one is pending keeps it. */
-  noteGunOther(why = 'lever') {
-    const a = this.host.activeSlot, now = this.host.now();
-    if (this.gunOther && this.gunOther.life === this.host.lifeSeq && now < this.gunOther.until) return;
-    this.gunOther = null;
-    if (!(a === 0 || a === 1) || this.host.slotCount() < 2) return;
+   *  is put back (`leverUndoGain`). The slot is the one the refill's `$ALCD` names, never a guess from the last round. A
+   *  refill of the slot in hand is the gun's own right reload and stays. The note's `undo` half, or null. PURE. */
+  leverUndoNote(now) {
+    const a = this.host.activeSlot;
+    if (!(a === 0 || a === 1) || this.host.slotCount() < 2) return null;
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons;
     const snap = {}; let ms = 0, energy = false;
     for (const k of [0, 1]) {
@@ -839,21 +855,20 @@ export class Ammo {
       // Round 3: an energy weapon's recharge lands late (pl4: 3.5 to 3.9 s against a 2.4 s catalogue reload)
       energy = energy || !!(w && isEnergyClass(row && row.weapon_class, w.weapon_id));
     }
-    if (!Object.keys(snap).length) return;
-    this.gunOther = { bound: a, snap, until: now + gunHoldMs(ms, energy), life: this.host.lifeSeq, energy, why };
+    return Object.keys(snap).length ? { bound: a, snap, until: now + gunHoldMs(ms, energy), energy } : null;
   }
-  /** A rise the gun reported on `slot` while a lever's note is open: a slot other than the one in hand at the lever gets
+  /** A rise the gun reported on `slot` while the lever's undo is open: a slot other than the one in hand at the lever gets
    *  its noted counts back, one `$AMMO` per refill (a chain's every shell). PURE of the gun: it writes only through the host. */
-  gunOtherGain(slot, mag, reserve) {
-    const g = this.gunOther;
-    if (!g || g.life !== this.host.lifeSeq || slot === g.bound || !g.snap[slot]) return;
+  leverUndoGain(slot, mag, reserve) {
+    const g = this.leverPart('undo');
+    if (!g || this.gunLever.life !== this.host.lifeSeq || slot === g.bound || !g.snap[slot]) return;
     const n = g.snap[slot];
     if (!(mag > n.mag)) return;
     this.host.undoGunReload(slot, n.mag, n.res);
-    this.host.log(`${g.why || 'lever'} on slot ${g.bound}: the gun refilled slot ${slot} (${n.mag} → ${mag}); put back to ${n.mag}`, 'li');   // bench 2026-11-14: logged when it happens
+    this.host.log(`lever on slot ${g.bound}: the gun refilled slot ${slot} (${n.mag} → ${mag}); put back to ${n.mag}`, 'li');   // bench 2026-11-14: logged when it happens
     // A magazine refills once, so its undo is done; a chain (the Shotgun) loads shell by shell, so its note stays
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons, w = ws && ws[slot], row = w && this.host.weaponRow(w.weapon_id);
-    if (!(row && row.reload_type === 'chain')) { delete g.snap[slot]; if (!Object.keys(g.snap).length) this.gunOther = null; }
+    if (!(row && row.reload_type === 'chain')) { delete g.snap[slot]; if (!Object.keys(g.snap).length) this.endLever('undo'); }
     void reserve;
   }
 
@@ -990,7 +1005,7 @@ export class Ammo {
    *  and a later loadout round is no ALT evidence (F379 r2): a phone equip moves the trigger, not ALT. */
   equipped(slot, mag, res) {
     if (this.reloading) this.endReload('swapped');
-    this.gunOther = null;   // review 2026-11-06 r2: a phone equip moves the trigger; the ALT hold has nothing left to guard
+    this.endLever('undo');   // review 2026-11-06 r2: a phone equip moves the trigger; the undo has nothing left to guard
     // F542 review: after a phone equip the gun's last-fired latch is unknown, so the last-fired reload rule waits for a fresh
     // round. A switch-back from a heavy then an ALT the gun ignores (F436) must still snap back with GUN WAS ON on the lever.
     // The round itself stays: the shot-ready cue and the ALT gate still read it (golden trace `ammo-heavy-alt`).
@@ -1112,13 +1127,10 @@ export class Ammo {
   // reload of A may run, a bind to another slot waits, with the trigger held, for its refill or its time (`gunReloadEnded`).
   // The gun fires nothing while it reloads anyway, so the wait costs the player no round.
   /** At a lever pull: the gun reloads the slot that fired last (slot 0 after a spawn, F542), when that slot has room and
-   *  reserve on the phone's counts. A lever while one runs keeps it (the gun ignores the lever while it reloads). */
-  noteGunReload() {
-    const now = this.host.now(), g = this.gunReload;
-    if (g && g.life === this.host.lifeSeq && now < g.until) return;
-    this.gunReload = null;
+   *  reserve on the phone's counts. The note's `wait` half, or null. PURE. */
+  leverWaitNote(now) {
     const a = this.host.activeSlot;
-    if (this.host.slotCount() < 2 || !(a === 0 || a === 1)) return;
+    if (this.host.slotCount() < 2 || !(a === 0 || a === 1)) return null;
     // the slot fired last, or pulled dry last (the gun's latch moves on both), else slot 0 (after a spawn or an equip)
     const life = this.host.lifeSeq, ls = this.lastShot, d = this.lastDry;
     const shot = ls && !ls.afterEquip && ls.life === life && ls.slot < 2 ? ls : null, dry = d && d.life === life && d.slot < 2 ? d : null;
@@ -1126,23 +1138,23 @@ export class Ammo {
     // review r3 (Codex): a round the trigger asked for whose `$ALCD` has not come yet already left the magazine
     const owed = this.pressedRounds(s), cap = this.ammoBySlot()[s], seen = this.prevAmmo[s], mag = seen == null ? null : seen - owed, res = this.prevReserve[s];
     // the gun reloads nothing (full, dry reserve, or counts the phone has not seen), so it answers nothing; nor in a heat lock
-    if (cap == null || mag == null || res == null || mag >= cap || !(res > 0) || (this.heatLock && this.heatLock.slot === s)) return;
+    if (cap == null || mag == null || res == null || mag >= cap || !(res > 0) || (this.heatLock && this.heatLock.slot === s)) return null;
     const ws = this.host.player && this.host.player.loadout && this.host.player.loadout.weapons, w = ws && ws[s], row = w && this.host.weaponRow(w.weapon_id);
     const shellMs = gunHoldMs(this.reloadMsOf(s), !!(w && isEnergyClass(row && row.weapon_class, w.weapon_id)));
     // a bind that waits wakes at `until` (`waitForGunReload`)
     const chain = !!(row && row.reload_type === 'chain');
     // a held chain may load every missing shell (SR16), so its wait holds while the lever does, up to one hold a shell
-    this.gunReload = { slot: s, bound: a, until: now + shellMs, life, chain, cap, shellMs, leverHeld: chain, capUntil: now + shellMs * (cap - mag), owed };
+    return { slot: s, bound: a, until: now + shellMs, chain, cap, shellMs, leverHeld: chain, capUntil: now + shellMs * (cap - mag), owed };
   }
   /** Does the gun's own reload hold a bind: it may still run. A bind to the reloading slot itself is safe on the emulator,
    *  but the phone's guess of that slot can be wrong, and the gun fires nothing while it reloads, so every bind waits. PURE. */
   gunReloadHolds(now = this.host.now()) {
-    const g = this.gunReload;
-    return !!(g && g.life === this.host.lifeSeq && (now < g.until || (g.leverHeld && now < g.capUntil)) && this.host.alive);
+    const g = this.leverPart('wait');
+    return !!(g && this.gunLever.life === this.host.lifeSeq && (now < g.until || (g.leverHeld && now < g.capUntil)) && this.host.alive);
   }
   /** Keep the trigger held for a due bind until the gun's reload ends: the SWITCHING card follows `due.at`. */
   waitForGunReload(due) {
-    const g = this.gunReload;
+    const g = this.leverPart('wait'); if (!g) return;
     due.at = Math.max(due.at, g.leverHeld ? g.capUntil : g.until);
     if (!due.reloadWait) { due.reloadWait = true; due.waitFrom = this.host.now(); this.host.log(`the bind of slot ${due.slot} waits for the gun's own reload of slot ${g.slot} (bench 2026-11-29)`, 'li'); }
     this.bindWake(due);
@@ -1150,8 +1162,8 @@ export class Ammo {
   /** The gun's reload is over (its refill or a round): a bind that waited for it goes out now. At `until` the
    *  bind's own wake binds it (`gunReloadHolds` is false from then). */
   gunReloadEnded(why) {
-    if (!this.gunReload) return;
-    this.gunReload = null;
+    if (!this.leverPart('wait')) return;
+    this.endLever('wait');
     const b = this.bindDue;
     if (b && b.reloadWait) { this.host.log(`the gun's reload ended (${why}); bind slot ${b.slot}`, 'li'); b.at = this.host.now(); this.bindIfDue(b.at); }
   }

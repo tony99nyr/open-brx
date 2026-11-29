@@ -637,7 +637,7 @@ function reconcileHost(e) {
     liveAmmo: () => e.am.liveAmmo(), protectsSpawn: () => e._protectsSpawn(), respawnProfile: () => e._respawnProfile(),
     // the engine state the module changes, each through one named door
     clearResync: () => { e.resync = null; },   // a rejoin never runs the infer-death machine
-    clearGunOther: () => { e.am.gunOther = null; },   // review 2026-11-06 r2: the disarm cuts the gun's own reload; ALT is no longer held
+    clearLeverUndo: () => e.am.endLever('undo'),   // review 2026-11-06 r2: the disarm cuts the gun's own reload; nothing to put back
     stunRestore: why => e._stunRestore(why),
     acctWrote: (slot, mag, res, weap, resetMag) => e.am.acctWrote(slot, mag, res, weap, resetMag),   // F259: an echo of this write is bookkeeping, never a shot
     setPrev: (slot, mag, res) => e.am.setPrev(slot, mag, res),   // what the slot holds now
@@ -1715,7 +1715,7 @@ export class Engine {
     this._bindTickAt = 0; this._bindTick(this.now());
   }
   /** Tony 2026-11-08 (bench lv1-8): the gun's lever refilled the last-fired slot, which the trigger is not bound to. Write
-   *  back the counts it held at the lever (ammo.js `gunOtherGain`); the echo is bookkeeping (`acctWrote`). */
+   *  back the counts it held at the lever (ammo.js `leverUndoGain`); the echo is bookkeeping (`acctWrote`). */
   _undoGunReload(slot, mag, res) {
     if (this.phase !== 'live' || !this.alive || !this.bleUp || this.stunned || this.rc.disarmed) return;
     const life = this._lifeSeq, had = [this.am.prevAmmo[slot], this.am.prevReserve[slot]];   // the gun's refilled counts
@@ -2566,7 +2566,7 @@ export class Engine {
     if (this._rebootQ) { if (this._rebootQ.down) this._rebootDownProven(this._rebootQ); this._rebootQ = null; this.rc.clear(); this._rcAgain = true; }   // F532 down review: the next relink's check decides again
     this.bleUp = false; this.lastGunFrameAt = 0; this._gunProbe = null; this._gunProbeRetryAt = 0; this._gunRecovery = null; this._cure = null; this._queryAt = 0; this._magQuery = null; this._operatorResyncPending = null; this.configQuery = null; this._configReadback = null;   // F264/F287: no link, no answer -- an ask in flight can never resolve, and it must not act on the relink
     if (pendingResync) this._operatorResult('resync', 'gun link down (RELINK first)', pendingResync);
-    const am = /** @type {import('./ammo.js').Ammo} */ (this.am); am.endReload('dropped'); am.gunOther = null; am.gunReload = null; am.cancelSwap(); this._bmapSent = null; this._equipSent = null; this.held = {}; this._buttonUp = {}; this.lastButton = null; this._lightGen = (this._lightGen || 0) + 1; this._ann.clear(); this._gun.clear(); this.log('gun link lost', 'le'); this._changed();
+    const am = /** @type {import('./ammo.js').Ammo} */ (this.am); am.endReload('dropped'); am.gunLever = null; am.cancelSwap(); this._bmapSent = null; this._equipSent = null; this.held = {}; this._buttonUp = {}; this.lastButton = null; this._lightGen = (this._lightGen || 0) + 1; this._ann.clear(); this._gun.clear(); this.log('gun link lost', 'le'); this._changed();
   }   // no link, no reload echo: the takeover would be fiction (pass-2 UX review 2026-09-03); the gen bump means a stray delayed write can't reach a gun that relinks mid-flight either. `held` goes with it: `_onButton` keeps the FIRST edge, so a press whose release never arrived before the drop would read as held forever — and `lastButton` with it, for the same reason: the last thing the gun said would otherwise sit on the diag panel as a live edge the link can no longer complete (review 2026-09-12). `lastGunFrameAt` resets too (B4): a dead watchdog clock must not immediately re-fire the instant the next relink's first frame is still pending
   setWsState(s, info) { this.wsState = s; this.wsReason = s === 'rejected' && info ? `${info.reason || 'refused'} (${info.code})` : null; if (s !== 'bound' && this._life) this._life.wsEverDown = true; this._changed(); }   // S56: dealtPartial reads this for the running life
 
@@ -4850,7 +4850,7 @@ export class Engine {
       this._changed(); return;
     }
     const live = this.am.liveAmmo();
-    this.am.gunOther = null;   // review 2026-11-06 r2: the disarm cuts the gun's own reload, so ALT is no longer held
+    this.am.endLever('undo');   // review 2026-11-06 r2: the disarm cuts the gun's own reload, so nothing is put back
     if (this.am.reloading) this.am.reloading.cut = true;   // Codex 2026-11-08: and the phone's takeover of it holds no ALT, in the stun or after
     this.stunned = { at: now, until: now + ms, ammo: live };
     // F15 (Tony, 2026-09-18): one cue on the gun that just went dark, with the disarm -- never repeated on an extend above,
