@@ -124,9 +124,10 @@ export const DESYNC = /gun was on slot \d|gun fired slot \d+, bound \d/;
 
 /** Run the real engine through one life with the model as its gun: start a match, let the phone spawn, then play the
  *  fixture's button edges from `from` to `to` (fixture ms) at their own spacing. `weapons`: the loadout's weapon ids, whose
- *  `$WEAP` rows the fixture's seed must carry. `onEdge(t, model)` runs before each edge (a test puts the model in a state). Returns the engine's log lines (with
+ *  `$WEAP` rows the fixture's seed must carry. `onEdge(t, model)` runs before each edge (a test puts the model in a state). `catalog`: the weapon
+ *  catalogue MC sends with the assignment (the phone's reload times); none by default. Returns the engine's log lines (with
  *  the fixture time), every write (and `timed`: each with its fixture time), and the model. */
-export async function runPhone(fx, { from, to, weapons = ['assault_rifle', 'usp'], onEdge = null }) {
+export async function runPhone(fx, { from, to, weapons = ['assault_rifle', 'usp'], onEdge = null, catalog = null }) {
   const model = new GunModel({ auto: 'timed' });
   let clock = base.clock0_ms;
   const timers = [], logs = [], writes = [], timed = [];
@@ -149,7 +150,7 @@ export async function runPhone(fx, { from, to, weapons = ['assault_rifle', 'usp'
   const team = config.teams.find(t => t.team_id === base.player.team_id);
   const player = { ...base.player, loadout: { weapons: weapons.map(weapon_id => ({ weapon_id })) } };
   eng.onBleConnected({ ...base.gun_name });
-  eng.onMcMessage({ kind: 'assign', body: { player, team, roster: base.roster } });
+  eng.onMcMessage({ kind: 'assign', body: { player, team, roster: base.roster, ...(catalog ? { catalog } : {}) } });
   eng.onMcMessage({ kind: 'config', body: { config, frames, roster: base.roster } });
   await flush(); pump();
   eng.onMcMessage({ kind: 'start', body: { match_id: 'm1', go_live_t: clock, config_id: config.config_id, seq: 1, countdown_s: 0 } });

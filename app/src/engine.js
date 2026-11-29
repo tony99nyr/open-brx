@@ -491,7 +491,7 @@ const STAND_DOWN = [
   ['reconciling', e => e.rc.active],
   ['resync',      e => !!e.resync],
   ['tutorial',    e => !!e.tutorial],
-  ['switching',   e => e.am.swapOpen],
+  ['switching',   (e, now = e.now()) => e.am.swapOpen || e.am.bindDue?.waitFrom < now],   // bench 2026-11-29: a bind that waits for the gun's reload holds the trigger (not the pull that started the wait)
   ['reloading',   e => e.am.reloadOpen],
   ['stunned',     e => !!e.stunned],
   ['heat',        (e, now) => e.am.heatBlocksFire(now)],
@@ -637,7 +637,7 @@ function reconcileHost(e) {
     liveAmmo: () => e.am.liveAmmo(), protectsSpawn: () => e._protectsSpawn(), respawnProfile: () => e._respawnProfile(),
     // the engine state the module changes, each through one named door
     clearResync: () => { e.resync = null; },   // a rejoin never runs the infer-death machine
-    clearGunOther: () => { e.am.gunOther = null; e.am.gunReloadEnded('a disarm'); },   // review 2026-11-06 r2: the disarm cuts the gun's own reload; ALT is no longer held. Bench 2026-11-29: a bind that waited for it goes out
+    clearGunOther: () => { e.am.gunOther = null; },   // review 2026-11-06 r2: the disarm cuts the gun's own reload; ALT is no longer held
     stunRestore: why => e._stunRestore(why),
     acctWrote: (slot, mag, res, weap, resetMag) => e.am.acctWrote(slot, mag, res, weap, resetMag),   // F259: an echo of this write is bookkeeping, never a shot
     setPrev: (slot, mag, res) => e.am.setPrev(slot, mag, res),   // what the slot holds now
@@ -4851,7 +4851,6 @@ export class Engine {
     }
     const live = this.am.liveAmmo();
     this.am.gunOther = null;   // review 2026-11-06 r2: the disarm cuts the gun's own reload, so ALT is no longer held
-    this.am.gunReloadEnded('the stun disarm');   // bench 2026-11-29: and a bind that waited for it goes out
     if (this.am.reloading) this.am.reloading.cut = true;   // Codex 2026-11-08: and the phone's takeover of it holds no ALT, in the stun or after
     this.stunned = { at: now, until: now + ms, ammo: live };
     // F15 (Tony, 2026-09-18): one cue on the gun that just went dark, with the disarm -- never repeated on an extend above,

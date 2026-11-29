@@ -1724,6 +1724,8 @@ def test_alt_during_reload_swaps_at_once_and_ends_the_takeover():
         st._on_rx("$BUT,1,1,*")
         assert st.switching["to"] == 0 and st.active_slot == 0
         clock.advance(st._swap_window_s() + 0.1); st.poll(); await settle(st)
+        assert st.switching and st._bind_due and st._bind_due.get("reload_wait"), "bench 2026-11-29: the bind waits for the gun's reload"
+        st.alcd(mag=11, reserve=19); await settle(st)   # the gun's refill of slot 0 ends the wait, and the bind goes
         clock.advance(S.GUN_SPAWN_AIR_S + 0.01); st.poll(); await settle(st)   # Tony 2026-11-09: the gun reads the bind one air time after it leaves
         assert st.switching is None and st.active_slot == 0
     asyncio.run(go())

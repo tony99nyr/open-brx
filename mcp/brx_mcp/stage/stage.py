@@ -1131,6 +1131,7 @@ class GunStage:
         self._lever_at: float | None = None        # ammo.js `leverAt`: the last lever pull while live and alive, refused or not
         self._gun_other: dict | None = None        # ammo.js `gunOther` (review 2026-11-06): a refused lever the gun spends on the last-fired slot
         self._rebound: dict | None = None          # ammo.js `rebound` (bench 2026-11-29): {life, bound, fired} of the last re-bind
+        self._last_dry: dict | None = None         # ammo.js `lastDry`: {slot, at, life} of the last dry pull
         self._gun_reload: dict | None = None       # ammo.js `gunReload` (bench 2026-11-29): {slot, bound, until, life} while the gun's own reload may run
         self._pull_at: float | None = None         # engine.js `_pull.at`: the last trigger press (review 2026-11-06 M1)
         self._fire_first: dict | None = None       # ammo.js `fireFirst` (F542): {slot, at, life} behind PULL THE TRIGGER, THEN RELOAD
@@ -1885,9 +1886,12 @@ class GunStage:
         if fired in (0, 1) and s in (0, 1) and fired != s and self.connected and not self._trigger_pending:
             self._weap_out, self._gun_sel = fired, s   # the gun's weapon is the slot that fired; its selection is the bind it took
 
+            life = self._life_queued
+
             async def hold_then_bind() -> None:
                 await self.write([TRIGGER_HOLD], f"re-bind: {why}: hold the trigger")
-                self._bind_trigger(s, f"re-bind: {why}")
+                if self._life_queued == life and self.active_slot == s:   # an ALT or a new life in the await binds for itself
+                    self._bind_trigger(s, f"re-bind: {why}")
             self._spawn_task(hold_then_bind())
             return
         self._bind_trigger(s, f"re-bind: {why}")
@@ -2640,7 +2644,7 @@ class GunStage:
         ("spawned", lambda s: not s.spawned),
         ("ble", lambda s: not s.connected),
         ("alive", lambda s: not s.alive),
-        ("switching", lambda s: bool(s.switching)),
+        ("switching", lambda s: bool(s.switching) or (s._bind_due or {}).get("wait_from", math.inf) < s.now()),   # engine.js (bench 2026-11-29): a waiting bind holds the trigger
         ("reloading", lambda s: bool(s.reloading)),
         ("stunned", lambda s: bool(s.stunned)),
         ("heat", lambda s: s._heat_blocks_fire()),
@@ -3329,6 +3333,7 @@ class GunStage:
         the 5th pull of one dry spell, then every 3rd after it. A dry reserve stays SILENT -- "Reload" said to
         a player with nothing to reload to is a lie -- and a reserve the gun has never reported counts as
         none, the same rule `reload()` uses to refuse a reload it cannot prove is possible."""
+        self._last_dry = {"slot": self.active_slot, "at": self.now(), "life": self._life_queued}   # ammo.js `dryPull`: the lever's slot now
         reserve = self._prev_reserve.get(self.active_slot)
         if not (reserve and reserve > 0):
             return
@@ -6439,8 +6444,12 @@ class GunStage:
         # ammo.js `onAmmo` (bench 2026-11-29, step 25): the gun's own reload is over at its refill or at a round. A refill of the
         # slot in hand at the lever is that lever's own reload, so it gets no F542 hint below.
         own_lever_refill = bool(self._gun_reload and self._gun_reload["bound"] == slot and prev is not None and mag > prev and not own_echo and not lcd)
-        if self._gun_reload and not own_echo and not lcd and prev is not None and mag != prev and slot in (0, 1):
-            self._gun_reload_ended(f"a round from slot {slot}" if mag < prev else f"slot {slot} refilled")
+        g_r = self._gun_reload
+        if g_r and not own_echo and not lcd and prev is not None and mag != prev and slot in (0, 1):
+            if g_r["chain"] and mag > prev and slot == g_r["slot"] and not (g_r["cap"] is not None and mag >= g_r["cap"]):
+                g_r["until"] = self.now() + g_r["shell_s"]   # ammo.js `onAmmo`: a held chain loads on (SR16)
+            else:
+                self._gun_reload_ended(f"a round from slot {slot}" if mag < prev else f"slot {slot} refilled")
         if self._arm_pending is not None and self._arm_pending["shot_ends"] and slot in (0, 1) and prev is not None and mag < prev:
             self._arm_life("first shot")   # 2026-09-19: a profile life never ends on a shot
         # F123 (ammo.js `onAmmo`): the takeover is reconciled against the REAL magazine, one $ALCD at a time.
@@ -6726,7 +6735,7 @@ class GunStage:
         b = self._bind_due
         if not b or round(now * 1000) < round(b["at"] * 1000):
             return
-        if b["life"] == self._life_queued and self._gun_reload_holds(b["slot"], now):
+        if b["life"] == self._life_queued and self._gun_reload_holds(now):
             self._wait_for_gun_reload(b)
             return
         self._bind_due = None
@@ -6735,7 +6744,7 @@ class GunStage:
 
     def _bind_when_gun_ready(self, slot: int, why: str) -> None:
         """ammo.js `bindWhenGunReady`: bind now, or hold the trigger until the gun's own reload of another slot ends."""
-        if not self._gun_reload_holds(slot):
+        if not self._gun_reload_holds():
             self._bind_trigger(slot, why)
             return
         due = self._bind_due = {"slot": slot, "at": self.now(), "life": self._life_queued, "why": why}
@@ -6751,21 +6760,26 @@ class GunStage:
         a = self.active_slot
         if self._slot_count() < 2 or a not in (0, 1):
             return
-        ls = self._last_shot_slot
-        s = ls if ls is not None and ls < 2 and self._last_shot_life == self._life_queued else 0
+        # the slot fired last, or pulled dry last (the gun's latch moves on both), else slot 0
+        ls, d = self._last_shot_slot, self._last_dry
+        shot_at = self._last_shot_at if ls is not None and ls < 2 and self._last_shot_life == self._life_queued else None
+        dry = d if d and d["life"] == self._life_queued and d["slot"] < 2 else None
+        s = dry["slot"] if dry and (shot_at is None or dry["at"] > shot_at) else (ls if shot_at is not None and ls is not None else 0)
         cap, mag, res = self._ammo_by_slot().get(s), self._prev_ammo.get(s), self._prev_reserve.get(s)
-        if (cap is not None and mag is not None and mag >= cap) or res == 0:
-            return   # the gun reloads nothing, so it answers nothing
+        if cap is None or mag is None or res is None or mag >= cap or not res > 0:
+            return   # the gun reloads nothing, or the phone has not seen the counts (the stage has no heat lock, F226)
         ws = ((self.player or {}).get("loadout") or {}).get("weapons") or []
         w = (ws[s] if s < len(ws) else None) or {}
-        energy = bool(w) and is_energy_class((self._catalog_row("weapon_catalog", "weapon_id", w.get("weapon_id")) or {}).get("weapon_class"), w.get("weapon_id"))
-        until = now + self._gun_hold_s(self._reload_s(s), energy)
-        self._gun_reload = {"slot": s, "bound": a, "until": until, "life": self._life_queued}   # a bind that waits wakes at `until`
+        row = self._catalog_row("weapon_catalog", "weapon_id", w.get("weapon_id")) or {}
+        energy = bool(w) and is_energy_class(row.get("weapon_class"), w.get("weapon_id"))
+        shell_s = self._gun_hold_s(self._reload_s(s), energy)
+        self._gun_reload = {"slot": s, "bound": a, "until": now + shell_s, "life": self._life_queued,   # a bind that waits wakes at `until`
+                            "chain": row.get("reload_type") == "chain", "cap": cap, "shell_s": shell_s}
 
-    def _gun_reload_holds(self, slot: int, now: float | None = None) -> bool:
-        """ammo.js `gunReloadHolds`: the gun's own reload may still run, and it reloads another slot. PURE."""
+    def _gun_reload_holds(self, now: float | None = None) -> bool:
+        """ammo.js `gunReloadHolds`: the gun's own reload may still run, so every bind waits. PURE."""
         g, now = self._gun_reload, self.now() if now is None else now
-        return bool(g and g["life"] == self._life_queued and now < g["until"] and slot != g["slot"] and self.alive)
+        return bool(g and g["life"] == self._life_queued and now < g["until"] and self.alive)
 
     def _wait_for_gun_reload(self, due: dict) -> None:
         """ammo.js `waitForGunReload`: keep the trigger held for a due bind until the gun's reload ends."""
@@ -6774,6 +6788,7 @@ class GunStage:
         due["at"] = max(due["at"], g["until"])
         if not due.get("reload_wait"):
             due["reload_wait"] = True
+            due["wait_from"] = self.now()
             self._log(f"the bind of slot {due['slot']} waits for the gun's own reload of slot {g['slot']} (bench 2026-11-29)", "info")
         self._spawn_task(self._bind_wake(due))
 
@@ -7022,7 +7037,6 @@ class GunStage:
             return
         live = self._live_ammo()
         self._gun_other = None   # engine.js `_stun` (review 2026-11-06 r2): the disarm cuts the gun's own reload
-        self._gun_reload_ended("the stun disarm")   # engine.js `_stun` (bench 2026-11-29): and a bind that waited for it goes out
         if self.reloading:
             self.reloading["cut"] = True   # engine.js `_stun` (Codex 2026-11-08): the takeover of a cut reload holds no ALT
         self.stunned = {"at": now, "until": now + s, "ammo": live}

@@ -8,6 +8,8 @@
 // with the trigger held, for the refill. These tests drive the REAL engine against the gun model; each breaks when the
 // rule is reverted (the model then logs `gun fired slot 0, bound 1`).
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { GunModel } from '../src/gunmodel.js';
 import { runPhone } from './bench-gun-drive.mjs';
@@ -27,7 +29,11 @@ function fixture(seed, presses) {
 /** An `$ALCD` as `slot S: M` (the slot it names, its magazine). */
 const slotMag = f => { const k = f.split(','); return `slot ${k[3]}: ${k[1]}`; };
 const pulls = (from, every, n) => Array.from({ length: n }, (_, i) => [0, from + i * every]);
-const run = async (fx, weapons, onEdge = null) => runPhone(fx, { from: -1, to: Math.max(...fx.frames.map(f => f[0])), weapons, onEdge });
+/** MC's catalogue rows for the loadout (mcp/brx_mcp/mc/weapons.json), so the phone times reloads as on a real match. */
+const CATALOG = { perks: [], weapons: JSON.parse(readFileSync(fileURLToPath(new URL('../../mcp/brx_mcp/mc/weapons.json', import.meta.url)))).weapons
+  .filter(w => ['assault_rifle', 'usp', 'energy_rifle'].includes(w.weapon_id))
+  .map(w => ({ weapon_id: w.weapon_id, name: w.name, weapon_class: w.weapon_class, reload_s: w.reload_ms / 1000, reload_type: w.reload_type })) };
+const run = async (fx, weapons, onEdge = null) => runPhone(fx, { from: -1, to: Math.max(...fx.frames.map(f => f[0])), weapons, onEdge, catalog: CATALOG });
 
 test('gun model: a pull during the reload takes a pending bind, and the gun then fires the reloading slot (emulator 2026-11-29)', () => {
   const play = (bindAt, pullsAt) => {
@@ -81,15 +87,26 @@ test('step 25, Energy Rifle: a phone reload of the weapon in hand binds only aft
   assert.equal(r.model.bound, 1);
 });
 
-test('a bind to the slot the gun reloads does not wait (emulator `target_is_G`)', async () => {
+test('a bind to the slot the gun reloads waits too, and the gun stays right (emulator `target_is_G`)', async () => {
   // swap to the USP-S, no round from it, the lever (the gun reloads the AR, fired last), ALT back to the AR at once
   const fx = fixture([AR, USP], [[0, 0], [0, 200], [1, 1000, 200], [2, 1800, 200], [1, 2300, 200], ...pulls(4600, 250, 3)]);
   const r = await run(fx, ['assault_rifle', 'usp']);
   assert.deepEqual(r.desyncs, []);
-  assert.equal(r.logs.some(([, l]) => /waits for the gun's own reload/.test(l)), false);
+  assert.ok(r.logs.some(([, l]) => /the bind of slot 0 waits for the gun's own reload of slot 0/.test(l)));
   assert.equal(r.model.bound, 0);
+  assert.equal(r.model.mag[0], 30 - 3, 'the three pulls fired the AR (its refill is put back: the lever was on slot 1, SR19)');
 });
 
+test('a dry pull moves the slot the gun reloads: the bind waits for that reload (review: Codex and Opus)', async () => {
+  // empty the USP-S, ALT to the AR, fire 2 and refill it (full, fired last), ALT to the empty USP-S, one dry pull, the lever:
+  // the gun reloads the USP-S (the slot pulled dry), not the full AR. ALT back to the AR at once, then pulls.
+  const fx = fixture([AR, USP], [[1, 0, 200], ...pulls(800, 250, 12), [1, 4000, 200], [0, 5200], [0, 5450], [2, 6000, 200],
+    [1, 8500, 200], [0, 9300], [2, 9800, 200], [1, 10000, 200], ...pulls(11000, 200, 8), ...pulls(13000, 300, 4)]);
+  const r = await run(fx, ['assault_rifle', 'usp']);
+  assert.equal(r.model.mag[1], 12, 'setup: the gun refilled the USP-S');
+  assert.deepEqual(r.desyncs, [], 'the gun fired the slot the phone bound');
+  assert.equal(r.model.mag[0], 32 - 4, 'the four pulls after the refill fired the AR');
+});
 
 test('a gun already in the state: a plain re-bind fails, the next re-bind re-equips the slot in hand, and it fires (emulator `cure_at_once`)', async () => {
   // AR rounds, ALT to the USP-S and two of its rounds, then the gun is put in the step 25 state (selection on slot 0, the
