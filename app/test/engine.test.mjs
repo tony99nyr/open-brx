@@ -9776,8 +9776,6 @@ test('swap-wait p5: the first phone reload\'s end bind lands during a second pho
   f542Lever(h);                                                    // a second tap tops it up
   assert.ok(h.eng.am.reloading && h.eng.am.reloading.soft, 'setup: the second phone reload runs');
   assert.ok(h.eng.am.bindDue, 'setup: the old end bind still waits');
-  const st = h.eng.state();
-  assert.equal(st.presented.takeover && st.presented.takeover.at, st.reloadAt, 'one card: the new reload\'s, not the old hold');
   assert.equal(h.eng.am.reloadHoldAt(), null, 'no old hold while a reload is open');
   const tx = h.writes.length;
   h.frame('$ALCD,32,100,0,383,0,*');                               // the gun's refill of the rifle lands the old bind

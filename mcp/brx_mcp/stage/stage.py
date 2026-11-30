@@ -8039,7 +8039,7 @@ class GunStage:
 
     def _reload_hold_at(self) -> float | None:
         """ammo.js `reloadHoldAt` (follow-up 3): the RELOADING card's identity while the bind that ends a phone reload waits
-        for the gun's own reload, else None. PURE."""
+        for the gun's own reload, else None (None while a reload is open). PURE."""
         b = self._bind_due
         if self.reloading or not b or b.get("reload_card") is None or b["life"] != self._life_queued:
             return None   # a reload still open shows its own card, never an older hold
