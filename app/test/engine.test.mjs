@@ -9809,3 +9809,31 @@ test('follow-up 3: the RELOADING card stays up while the phone reload\'s end bin
   assert.equal(st2.presented.takeover, null, 'the card ends with the bind');
   assert.equal(st2.reloadAt, null);
 });
+// swap-wait wrap-up: every other end of the hold. Each one clears or replaces the waiting bind, so the card goes with it.
+const holdCardUp = () => {
+  const h = liveSwapHarness();
+  f542TonySequence(h); f542Lever(h);
+  const r = h.eng.am.reloading;
+  for (let t = 0; t < r.ms + 100 && h.eng.am.reloading; t += 50) { h.adv(50); h.eng.tick(); }
+  assert.equal(h.eng.state().presented.takeover && h.eng.state().presented.takeover.kind, 'reload', 'setup: the hold card is up');
+  return h;
+};
+for (const [end, act] of [
+  ['an ALT swap', h => { h.frame('$BUT,1,1,*'); h.frame('$BUT,1,0,*'); }],
+  ['a death', h => { h.frame('$HIR,4,0,19,2,9,0,3,*'); h.frame('$HP,0,0,0,*'); }],
+  ['a lost link', h => { h.eng.onBleDropped(); }],
+]) test(`swap-wait: ${end} ends the RELOADING hold card`, () => {
+  const h = holdCardUp();
+  act(h);
+  const st = h.eng.state();
+  assert.notEqual(st.presented.takeover && st.presented.takeover.kind, 'reload', 'no RELOADING card');
+  assert.equal(st.reloadAt, null, 'no hold identity');
+});
+test('swap-wait: the end of one gunLever half keeps the other', () => {
+  const h = liveSwapHarness();
+  h.eng.am.gunLever = { life: h.eng._lifeSeq, undo: { until: h.eng.now() + 1000 }, wait: { until: h.eng.now() + 1000 } };
+  h.eng.am.endLever('undo');
+  assert.ok(h.eng.am.leverPart('wait') && !h.eng.am.leverPart('undo'), 'the wait half stays');
+  h.eng.am.endLever('wait');
+  assert.equal(h.eng.am.gunLever, null, 'the record goes with its last half');
+});
