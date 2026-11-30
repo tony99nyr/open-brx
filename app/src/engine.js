@@ -8635,7 +8635,7 @@ export class Engine {
       // The four move together: between the deadline and the tick that books the timeout `am.reloading` is
       // still set while `reloadingMs()` is already null, and a reader saw `reloading:false` beside a live
       // total and gain. `ms == null` is the single gate for all of them.
-      ...(ms => ({ reloading: ms != null, reloadMs: ms, reloadTotalMs: ms != null ? this.am.reloading.ms : null,
+      ...((ms, hold) => ({ reloading: ms != null, reloadMs: ms, reloadTotalMs: ms != null ? this.am.reloading.ms : null,
                    // BOLT: the small cue under the ammo block (hud/live.js), only under the slot it is about (review: a bolt pull
                    // inside an ALT swap reloads the old slot while the HUD has moved on)
                    bolt: ms != null && !!this.am.reloading.bolt && this.am.reloading.slot === this.activeSlot,
@@ -8644,9 +8644,9 @@ export class Engine {
                    // a $BUT,2,1 in ONE BLE batch end and re-open the takeover between two renders, and the new
                    // one opened already pulsing on the old one's latch (review 2026-09-12).
                    // bench 2026-11-14: one card for a whole chain. Follow-up 3: the same card while the end bind waits for the gun
-                   reloadAt: (r => (ms != null && r ? (r.t0 ?? r.at) : this.am.reloadHoldAt()))(this.am.reloading),
-                   reloadOverrun: ms != null ? ms > this.am.reloading.ms : this.am.reloadHoldAt() != null,   // the wait has no known end: no countdown
-                   reloadGained: ms != null ? Math.max(0, this.am.reloading.mag - this.am.reloading.from) : null }))(this.am.reloadingMs()),
+                   reloadAt: (r => (ms != null && r ? (r.t0 ?? r.at) : hold))(this.am.reloading),
+                   reloadOverrun: ms != null ? ms > this.am.reloading.ms : hold != null,   // the wait has no known end: no countdown
+                   reloadGained: ms != null ? Math.max(0, this.am.reloading.mag - this.am.reloading.from) : null }))(this.am.reloadingMs(), this.am.reloadHoldAt()),
       reloadOutcome: this.am.reloadOutcome,
       // F277 (field 2026-10-17): a reload that timed out with no gain is said on the ammo block for RELOAD_FAILED_SHOW_MS
       // review: only on the slot it was about, and a shot since retires it (the player has moved on)

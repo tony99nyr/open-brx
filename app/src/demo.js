@@ -191,7 +191,9 @@ export function startDemo({ engine, log }) {
   const DEMO_DOT = { 11: { weapon_id: 'toxin_rifle', per_tick: 4, tick_ms: 1000, duration_ms: 5000 } };
   const gunWriter = engine.writer;
   let failRe = null, failLeft = 0;   // F416: the next `failLeft` writes carrying a frame that matches `failRe` resolve false, as BrxLink's do
-  let silent = false;   // F416: a gun that lost a write answers no liveness probe after it, as a silent gun does
+  // F416: a gun that lost a write answers no liveness probe after it, as a silent gun does. It stays silent for the rest of
+  // the page, so only a stage that wants a silent gun calls `failWrites` (today `live-spawn-lost`)
+  let silent = false;
   engine.writer = fr => {
     if (failLeft > 0 && fr.some(f => failRe.test(f))) { failLeft--; silent = true; return false; }
     gunWriter(fr);
@@ -223,7 +225,8 @@ export function startDemo({ engine, log }) {
       if (misread && (f === '$LIFE,0,0,0,*' || /^\$LIFE,\d+,\d+,\d+,1,\*$/.test(f))) { reply(() => engine.feedFrame(`$HP,${hp},${armor},${shield},*`), 40); continue; }
       // A healthy gun answers the liveness probe (`$LIFE,0,0,0`): without it every live stage read GUN HAS STOPPED after
       // about 30 s. It answers the engine's own pools: a gate that feeds hits as frames leaves this demo's `hp` behind, and
-      // its stale pools then read as a pool change (moments.mjs "a KILL is not clobbered")
+      // its stale pools then read as a pool change (moments.mjs "a KILL is not clobbered"). So this reply never shows a gun-side
+      // mismatch: a stage that needs one seeds it through `misread` or a frame
       if (f === '$LIFE,0,0,0,*' && !silent) { reply(() => engine.feedFrame(`$HP,${engine.hp},${engine.armor},${engine.shield},*`), 40); continue; }
       // HUD QA R2-21: the demo gun arms the pools of the last `$PSET` it took (t3 hp, t4 armour), as a real gun does. It kept
       // 45/70 under a 100/0 preset, so the overshield grant's echo read as a "+55 HEALTH" pickup: a stage artefact.

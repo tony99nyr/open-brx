@@ -130,7 +130,7 @@ export function _moments(st) {
       // its countdown already gone, at a magazine that had only just started moving (review 2026-09-12).
       const fresh = this._moment !== 'reload' || this._rlAt !== st.reloadAt;
       const over = !!st.reloadOverrun || (!fresh && this._rlOver === true);
-      const fill = over ? 100 : pct(st.reloadMs, st.reloadTotalMs), left = Math.max(0, ((st.reloadTotalMs || 0) - (st.reloadMs || 0)) / 1000);   // follow-up 3: the end bind's wait has no reload time
+      const fill = over ? 100 : pct(st.reloadMs, st.reloadTotalMs), left = Math.max(0, ((st.reloadTotalMs || 0) - (st.reloadMs || 0)) / 1000);   // follow-up 3: the end bind's wait has no reload time (the guard keeps NaN out of the hidden count)
       if (fresh) {
         this._moment = 'reload'; this._rlOver = null; this._rlAt = st.reloadAt;
         this.overlay.innerHTML = `<div class="mo reloading"><div class="c"><span class="t" id="rlt">RELOADING</span><span class="s">${esc(st.weapon)}</span>
