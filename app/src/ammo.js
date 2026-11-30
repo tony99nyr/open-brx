@@ -24,7 +24,7 @@ import { RELOAD_NAG_FIRST, RELOAD_NAG_EVERY } from './transport/contract.gen.js'
 //     gun lever   noteGunLever() · leverPart(part) · leverUndoNote(now) · leverWaitNote(now) · endLever(part) · leverUndoGain(slot, mag) ·
 //                 gunReloadHolds(now) · waitForGunReload(due) · gunReloadEnded(why) · bindWhenGunReady(slot, why)
 //     a report    onAmmo(mag, reserve, slot, heat, lcd) · dryPull() · endDrySpell()
-//     ALT         altPressed() · switchTick(now) · bindIfDue(now) · bindWake(due) · switchingMs() · switchWindowMs() · altCycle() · nextAltSlot() ·
+//     ALT         altPressed() · switchTick(now) · bindIfDue(now) · bindWake(due) · reloadHoldAt() · switchingMs() · switchWindowMs() · altCycle() · nextAltSlot() ·
 //                 swapOpen · altSwap() · swapFrom · swapTo · setSwitching(card) · cancelSwap() · swapWindowMs() ·
 //                 equipped(slot, mag, res)
 //     state       acct · prevAmmo · prevReserve · magBySlot · heatBySlot · heatAt · everHeated · heatLock · ventLock · ventLockAt · reloading ·
@@ -904,7 +904,12 @@ export class Ammo {
     this.reloading = null;
     // Tony 2026-11-08: the phone's reload held the trigger (engine.js `_boundSlot`); it binds the slot in hand again. A swap
     // that ends it holds the trigger itself and binds when its own time is up.
-    if (r.soft && why !== 'swapped' && why !== 'dropped') this.bindWhenGunReady(this.host.activeSlot, 'the phone reload ended');
+    if (r.soft && why !== 'swapped' && why !== 'dropped') {
+      this.bindWhenGunReady(this.host.activeSlot, 'the phone reload ended');
+      // brx-desk-swap follow-up 3: while that bind waits for the gun's own reload, the trigger is held, so the RELOADING card
+      // stays up (`reloadHoldAt`) and the HUD does not show the weapon ready
+      const b = this.bindDue; if (b && b.reloadWait) b.reloadCard = r.t0 ?? r.at;
+    }
     // Codex (chain review): a shell still queued for the link is not sent. A release ends the chain after its last shell, so
     // that shell still goes (bench 2026-11-14, SR16: a tap loads one shell).
     if (r.chain && why !== 'filled' && why !== 'released') r.stopped = true;
@@ -999,6 +1004,9 @@ export class Ammo {
   setSwitching(card) { this.switching = card; }
   /** A death, a revive or a lost link: no swap indicator outlives the life or the link. */
   cancelSwap() { this.switching = null; this.bindDue = null; }   // the next spawn burst or relink binds the trigger (engine.js `_bindRows`)
+  /** The RELOADING card's identity (`state().reloadAt`) while the bind that ends a phone reload waits for the gun's own
+   *  reload with the trigger held, else null. PURE. */
+  reloadHoldAt() { const b = this.bindDue; return b && b.reloadCard != null && b.life === this.host.lifeSeq ? b.reloadCard : null; }
   /** A phone equip put `slot` on the trigger (powerup-player.js): it ends a reload, closes a swap, moves the trigger
    *  and shows the new counts before the gun's first `$ALCD`. A pull before it cannot prove the new count was spent,
    *  and a later loadout round is no ALT evidence (F379 r2): a phone equip moves the trigger, not ALT. */

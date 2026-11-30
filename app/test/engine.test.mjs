@@ -9760,3 +9760,28 @@ test('phone swap: a station revive after a death on slot 1 binds slot 0 in its b
   assert.deepEqual([...new Set(binds)], ['$BMAP,0,0,,,,,*'], 'only slot 0');
   assert.equal(h.eng.activeSlot, 0);
 });
+// brx-desk-swap follow-up 3: the phone's reload of the weapon in hand ends while the gun's own reload of the slot fired last
+// still runs, so its bind waits with the trigger held. The RELOADING card stays up (the same card, no countdown) until the
+// bind; before, the HUD went back to the ammo block and showed the weapon ready while the trigger was held.
+test('follow-up 3: the RELOADING card stays up while the phone reload\'s end bind waits for the gun\'s reload', () => {
+  const h = liveSwapHarness();
+  f542TonySequence(h);                                             // slot 1 fired last; the phone reloads slot 0
+  f542Lever(h);
+  const r = h.eng.am.reloading, at = r.t0 ?? r.at;
+  assert.ok(r.soft && h.eng.am.leverPart('wait'), 'setup: the phone reloads slot 0, the gun reloads slot 1');
+  const tx = h.writes.length;
+  for (let t = 0; t < r.ms + 100 && h.eng.am.reloading; t += 50) { h.adv(50); h.eng.tick(); }
+  assert.equal(h.eng.am.reloading, null, 'setup: the phone reload ended');
+  assert.ok(h.eng.am.bindDue && h.eng.am.bindDue.reloadWait, 'setup: its bind waits for the gun');
+  assert.ok(!h.writes.slice(tx).some(f => f.startsWith('$BMAP,0,0,')), 'setup: the trigger is still held');
+  const st = h.eng.state();
+  assert.equal(st.presented.takeover && st.presented.takeover.kind, 'reload', 'the RELOADING card stays');
+  assert.equal(st.reloadAt, at, 'the same card: no new card and no second haptic');
+  assert.equal(st.reloadOverrun, true, 'no countdown for a wait of unknown length');
+  const cap1 = h.eng.am.ammoBySlot()[1];
+  h.frame(`$ALCD,${cap1},100,1,200,0,*`);                          // the gun's refill of slot 1 ends the wait
+  assert.ok(h.writes.slice(tx).some(f => f.startsWith('$BMAP,0,0,')), 'the bind went');
+  const st2 = h.eng.state();
+  assert.equal(st2.presented.takeover, null, 'the card ends with the bind');
+  assert.equal(st2.reloadAt, null);
+});
