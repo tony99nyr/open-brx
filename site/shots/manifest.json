@@ -1,7 +1,7 @@
 {
-  "taken": "2026-11-29T22:54:22.306Z",
+  "taken": "2026-11-30T00:06:53.566Z",
   "mc_src": "ce286139115a40f7ce9d5d37e6a84e8934f5f8c7",
-  "hud_src": "3c9143afc35a8ca0e0fe7aad103ff320bd4db7d2",
+  "hud_src": "924079b3628a966e9f589c05d8852721cbc32d76",
   "mc_shell": "9ea5c65bbafd244cb934229dd67dd1de33c5c2a6",
   "hud_shell": "4da89fe7b1b53245a62fe57b2c89b8448aa88a4a",
   "files": {
@@ -38,12 +38,12 @@
     "hud-hit.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 94956
+      "bytes": 94404
     },
     "hud-down.jpg": {
       "w": 891,
       "h": 411,
-      "bytes": 57248
+      "bytes": 58457
     },
     "hud-kitted.jpg": {
       "w": 891,
