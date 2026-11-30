@@ -1004,9 +1004,10 @@ export class Ammo {
   setSwitching(card) { this.switching = card; }
   /** A death, a revive or a lost link: no swap indicator outlives the life or the link. */
   cancelSwap() { this.switching = null; this.bindDue = null; }   // the next spawn burst or relink binds the trigger (engine.js `_bindRows`)
-  /** The RELOADING card's identity (`state().reloadAt`) while the bind that ends a phone reload waits for the gun's own
-   *  reload with the trigger held, else null. PURE. */
-  reloadHoldAt() { const b = this.bindDue; return b && b.reloadCard != null && b.life === this.host.lifeSeq ? b.reloadCard : null; }
+  /** The RELOADING card's identity (`state().reloadAt`, `_takeover`) while the bind that ends a phone reload waits for the
+   *  gun's own reload with the trigger held, else null. A reload still open (one past its deadline, not booked yet
+   *  included) shows its own card, never an older hold. PURE. */
+  reloadHoldAt() { const b = this.bindDue; return !this.reloading && b && b.reloadCard != null && b.life === this.host.lifeSeq ? b.reloadCard : null; }
   /** A phone equip put `slot` on the trigger (powerup-player.js): it ends a reload, closes a swap, moves the trigger
    *  and shows the new counts before the gun's first `$ALCD`. A pull before it cannot prove the new count was spent,
    *  and a later loadout round is no ALT evidence (F379 r2): a phone equip moves the trigger, not ALT. */

@@ -8644,10 +8644,9 @@ export class Engine {
                    // a $BUT,2,1 in ONE BLE batch end and re-open the takeover between two renders, and the new
                    // one opened already pulsing on the old one's latch (review 2026-09-12).
                    // bench 2026-11-14: one card for a whole chain. Follow-up 3: the same card while the end bind waits for the gun
-                   // The hold shows only with no reload open: a reload past its deadline, not yet booked, shows no older card
                    reloadAt: (r => (ms != null && r ? (r.t0 ?? r.at) : hold))(this.am.reloading),
                    reloadOverrun: ms != null ? ms > this.am.reloading.ms : hold != null,   // the wait has no known end: no countdown
-                   reloadGained: ms != null ? Math.max(0, this.am.reloading.mag - this.am.reloading.from) : null }))(this.am.reloadingMs(), this.am.reloading ? null : this.am.reloadHoldAt()),
+                   reloadGained: ms != null ? Math.max(0, this.am.reloading.mag - this.am.reloading.from) : null }))(this.am.reloadingMs(), this.am.reloadHoldAt()),
       reloadOutcome: this.am.reloadOutcome,
       // F277 (field 2026-10-17): a reload that timed out with no gain is said on the ammo block for RELOAD_FAILED_SHOW_MS
       // review: only on the slot it was about, and a shot since retires it (the player has moved on)

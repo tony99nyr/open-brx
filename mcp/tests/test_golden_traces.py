@@ -193,7 +193,7 @@ def _reload(st):
     """engine.js `state()` reloadMs/reloadTotalMs/reloadAt/reloadOverrun/reloadGained (gated on one view) and reloadOutcome."""
     v = st._reloading_view()
     o = st.reload_outcome
-    hold = None if st.reloading else st._reload_hold_at()   # the hold shows only with no reload open (engine.js `state()`)
+    hold = st._reload_hold_at()
     out = ({"ms": round((st.now() - v["at"]) * 1000), "total": round(v["s"] * 1000), "at": _ms(v.get("t0", v["at"])),
             "overrun": (st.now() - v["at"]) > v["s"], "gained": max(0, (v.get("mag") or 0) - v["from"])} if v else
            {"ms": None, "total": None, "at": None if hold is None else _ms(hold), "overrun": hold is not None, "gained": None})

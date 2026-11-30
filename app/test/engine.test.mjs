@@ -9776,6 +9776,9 @@ test('swap-wait p5: the first phone reload\'s end bind lands during a second pho
   f542Lever(h);                                                    // a second tap tops it up
   assert.ok(h.eng.am.reloading && h.eng.am.reloading.soft, 'setup: the second phone reload runs');
   assert.ok(h.eng.am.bindDue, 'setup: the old end bind still waits');
+  const st = h.eng.state();
+  assert.equal(st.presented.takeover && st.presented.takeover.at, st.reloadAt, 'one card: the new reload\'s, not the old hold');
+  assert.equal(h.eng.am.reloadHoldAt(), null, 'no old hold while a reload is open');
   const tx = h.writes.length;
   h.frame('$ALCD,32,100,0,383,0,*');                               // the gun's refill of the rifle lands the old bind
   assert.equal(h.eng.am.bindDue, null, 'setup: the old bind landed');
@@ -9815,7 +9818,11 @@ const holdCardUp = () => {
   f542TonySequence(h); f542Lever(h);
   const r = h.eng.am.reloading;
   for (let t = 0; t < r.ms + 100 && h.eng.am.reloading; t += 50) { h.adv(50); h.eng.tick(); }
-  assert.equal(h.eng.state().presented.takeover && h.eng.state().presented.takeover.kind, 'reload', 'setup: the hold card is up');
+  const st = h.eng.state();
+  assert.equal(h.eng.am.reloading, null, 'setup: the phone reload ended');
+  assert.ok(h.eng.am.bindDue && h.eng.am.bindDue.reloadWait, 'setup: its bind waits for the gun');
+  assert.equal(st.presented.takeover && st.presented.takeover.kind, 'reload', 'setup: the hold card is up');
+  assert.equal(st.reloadOverrun, true, 'setup: it is the hold, not the reload');
   return h;
 };
 for (const [end, act] of [
@@ -9828,6 +9835,7 @@ for (const [end, act] of [
   const st = h.eng.state();
   assert.notEqual(st.presented.takeover && st.presented.takeover.kind, 'reload', 'no RELOADING card');
   assert.equal(st.reloadAt, null, 'no hold identity');
+  assert.ok(!h.eng.am.bindDue || h.eng.am.bindDue.reloadCard == null, 'the waiting end bind went with it (ALT puts its own bind)');
 });
 test('swap-wait: the end of one gunLever half keeps the other', () => {
   const h = liveSwapHarness();

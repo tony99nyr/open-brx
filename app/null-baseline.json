@@ -159,7 +159,7 @@
   "TS2367 This comparison appears to be unintentional because the types 'void | Promise<void>' and 'boolean' have no overlap.": 1,
   "TS2367 This comparison appears to be unintentional because the types 'void' and 'boolean' have no overlap.": 1,
   "TS2531 Object is possibly 'null'.": 10,
-  "TS2532 Object is possibly 'undefined'.": 321,
+  "TS2532 Object is possibly 'undefined'.": 320,
   "TS2533 Object is possibly 'null' or 'undefined'.": 4,
   "TS2538 Type 'undefined' cannot be used as an index type.": 3,
   "TS2554 Expected 1 arguments, but got 3.": 1,

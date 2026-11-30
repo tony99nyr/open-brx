@@ -8041,7 +8041,9 @@ class GunStage:
         """ammo.js `reloadHoldAt` (follow-up 3): the RELOADING card's identity while the bind that ends a phone reload waits
         for the gun's own reload, else None. PURE."""
         b = self._bind_due
-        return b["reload_card"] if b and b.get("reload_card") is not None and b["life"] == self._life_queued else None
+        if self.reloading or not b or b.get("reload_card") is None or b["life"] != self._life_queued:
+            return None   # a reload still open shows its own card, never an older hold
+        return b["reload_card"]
 
     def _end_reload(self, why: str) -> None:
         """Book the end of a takeover and record WHAT THE GUN DID (ammo.js `endReload`), so a reload the gun
