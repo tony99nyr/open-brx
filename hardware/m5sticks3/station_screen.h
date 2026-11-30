@@ -80,11 +80,13 @@ class HomeNav {
 // status strip's own battery glyph already turns BAD (draw_battery_glyph: OK > 30, WARN > 12, else
 // BAD). The reading is battery_gauge.h's (the PMIC voltage on a LiPo curve, UNPROVEN: bench P24).
 constexpr int LOW_BATTERY_PCT = 12;
+// The low-battery screen shows: a known percentage at or below LOW_BATTERY_PCT (-1 = unknown never shows it).
+inline bool battery_is_low(int battery_pct) { return battery_pct >= 0 && battery_pct <= LOW_BATTERY_PCT; }
 
 // F365: the RANGE editor must close (never edit invisibly) when no station is assigned any more (a
 // release_utility, a re-assignment to none) or when the low-battery screen takes over.
 inline bool range_must_close(bool assignment_present, int battery_pct) {
-  return !assignment_present || (battery_pct >= 0 && battery_pct <= LOW_BATTERY_PCT);
+  return !assignment_present || battery_is_low(battery_pct);
 }
 
 // The hint bar's default copy, ported verbatim from render.py's DEFAULT_HINT.
@@ -417,7 +419,7 @@ inline ScreenSpec compute_screen(const StickState& s, const PlayerNameLookup& na
     return spec;
   }
 
-  if (s.battery_pct >= 0 && s.battery_pct <= LOW_BATTERY_PCT) {
+  if (battery_is_low(s.battery_pct)) {
     spec.kind = ScreenKind::SCR_LOW_BATTERY;
     return spec;
   }

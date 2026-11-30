@@ -706,7 +706,7 @@ at boot cannot show the low-battery screen. Then a running mean and a 3-point st
 flickering. Three failed reads in a row make it unknown (-1), and the next value again waits for 4 reads. M5's own `getBatteryLevel()` is not used: on the StickS3 it maps
 3.3 V to 4.1 V in a straight line, which reads a nearly flat cell (3.6 V) as about 37 %. The percentage shows in
 the status strip's battery glyph and on the STATS page, rides on the status heartbeat as `battery` (MC shows
-BATTERY LOW under 30 %), and the full low-battery screen takes over at 12 % or less. A charging Stick reads high,
+BATTERY LOW under 30 %), and the full low-battery screen takes over at 12 % or less (it also wakes a dimmed backlight, once until the battery shows above 18 %). A charging Stick reads high,
 because the charger lifts the cell voltage. `STATUS` prints `battery=` (as shown) and `battery_mv=` (the raw read).
 
 ### Range, edited on the station (F365, contract A67)
