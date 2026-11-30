@@ -9760,6 +9760,30 @@ test('phone swap: a station revive after a death on slot 1 binds slot 0 in its b
   assert.deepEqual([...new Set(binds)], ['$BMAP,0,0,,,,,*'], 'only slot 0');
   assert.equal(h.eng.activeSlot, 0);
 });
+test('swap-wait p5: the first phone reload\'s end bind lands during a second phone reload, and the trigger stays held', async () => {
+  // A chain lever tap loads one shell and ends `released` with the tube short, while the gun's own lever still reloads the
+  // rifle (fired last), so the end bind waits. A second tap tops the tube up, and the gun's refill then lands the old bind.
+  // `_bindTrigger` reads `_boundSlot`, which holds the trigger (98) while a phone reload runs, so that bind is harmless.
+  const h = liveSwapHarness();
+  chainInHand(h);
+  f542Lever(h);                                                    // a tap: one shell
+  assert.ok(h.eng.am.reloading && h.eng.am.reloading.soft && h.eng.am.reloading.chain, 'setup: the phone loads the chain');
+  for (let t = 0; t < 5000 && h.eng.am.reloading; t += 100) await shellTick(h, 100);
+  assert.equal(h.eng.am.reloadOutcome && h.eng.am.reloadOutcome.why, 'released', 'setup: the tap ended the chain');
+  const cap1 = h.eng.am.ammoBySlot()[1];
+  assert.ok(h.eng.ammo < cap1 && h.eng.am.prevAmmo[1] < cap1, `setup: the tube is short (${h.eng.ammo} of ${cap1})`);
+  assert.ok(h.eng.am.bindDue && h.eng.am.bindDue.reloadWait, 'setup: the end bind waits for the gun');
+  f542Lever(h);                                                    // a second tap tops it up
+  assert.ok(h.eng.am.reloading && h.eng.am.reloading.soft, 'setup: the second phone reload runs');
+  assert.ok(h.eng.am.bindDue, 'setup: the old end bind still waits');
+  const tx = h.writes.length;
+  h.frame('$ALCD,32,100,0,383,0,*');                               // the gun's refill of the rifle lands the old bind
+  assert.equal(h.eng.am.bindDue, null, 'setup: the old bind landed');
+  const binds = h.writes.slice(tx).filter(f => f.startsWith('$BMAP,0,'));
+  assert.ok(binds.length && binds.every(f => f.startsWith('$BMAP,0,98,')), `the trigger stays held mid-reload: ${binds}`);
+  assert.ok(h.eng.am.reloading, 'the second reload still runs');
+});
+
 // brx-desk-swap follow-up 3: the phone's reload of the weapon in hand ends while the gun's own reload of the slot fired last
 // still runs, so its bind waits with the trigger held. The RELOADING card stays up (the same card, no countdown) until the
 // bind; before, the HUD went back to the ammo block and showed the weapon ready while the trigger was held.
