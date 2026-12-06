@@ -658,6 +658,14 @@ def test_a_station_armed_for_an_older_game_is_flagged_on_the_items_panel():
 
 
 
+def _phones_on_old_app(s):
+    """Pin every joined phone to an app older than LIVE_BIT_MIN_APP. The fake phones report the shipped release,
+    so a test that needs an old app must not depend on which version is current."""
+    for p in s.players.values():
+        if p.get("node_id"):
+            s.nodes[p["node_id"]]["app_ver"] = "0.4.33+abc"
+
+
 def test_f658_a_following_hill_gets_a_note_not_a_re_arm_line_and_an_amber_when_its_pace_is_old():
     """F658 (the static hill): a hill that reports `follows` plays the players' live game with no arming, so ITEMS says so
     instead of ARMED FOR AN OLDER GAME / BRING IT BACK. Its pace still comes only from an arming, so a pace that is not
@@ -672,16 +680,17 @@ def test_f658_a_following_hill_gets_a_note_not_a_re_arm_line_and_an_amber_when_i
     s.push_config(force=True)
     common = {"node_id": "util-1", "arm_state": "connected", "synced": False, "role": "utility", "kind": "control",
               "station_id": 3, "armed": True}
+    _phones_on_old_app(s)
     s.net.simulate_status("util-1", {**common, "control": {"owner": 255, "game": 1, "capture_s": 10, "net_cap": 3}}, s.now_ms())
     v = s._station_view("util-1")
-    # A86: the release app (0.4.33) sends no scope, so no control station counts those phones, following or not
+    # A86: a 0.4.33 app sends no scope, so no control station counts those phones, following or not
     assert st_lines(v) == [T.STATION_BRING_BACK, T.STATION_ARMED_OLDER, "2 PHONES ON AN OLD APP: THIS HILL CANNOT COUNT THEM"], v["attention"]
     s.net.simulate_status("util-1", {**common, "control": {"owner": 255, "game": 2, "capture_s": 10, "net_cap": 3, "follows": True,
                                                          "own_ms": {"0": 1500, "1": True},
                                                          "games": {"1": {"hold_ms": {"0": 9000}, "own_ms": {"0": 12000}, "owner": 0, "last_ms": 60000},
                                                                    "2": {"hold_ms": {}, "owner": 255, "last_ms": 0}, "x": {}}}}, s.now_ms())
     v = s._station_view("util-1")
-    # review: the two fake phones report the release app (0.4.33), which sends no live bit, so this hill cannot count them
+    # review: the two phones run 0.4.33, which sends no live bit, so this hill cannot count them
     assert st_lines(v) == [T.STATION_FOLLOWS, "HILL SET FOR 10 S CAPTURE, THIS GAME USES 15 S: BRING IT INTO WI-FI TO UPDATE",
                            "2 PHONES ON AN OLD APP: THIS HILL CANNOT COUNT THEM"], v["attention"]
     nid = next(p["node_id"] for p in s.players.values() if p.get("node_id"))
@@ -714,6 +723,7 @@ def test_f658_a_following_powerup_gets_a_note_not_a_re_arm_line():
     s.push_config(force=True)
     common = {"node_id": "util-1", "arm_state": "connected", "synced": False, "role": "utility", "kind": "powerup",
               "station_id": 4, "armed": True}
+    _phones_on_old_app(s)
     s.net.simulate_status("util-1", common, s.now_ms())
     v = s._station_view("util-1")
     assert T.STATION_ARMED_OLDER in v["attention"] and T.STATION_FOLLOWS not in v["attention"], v["attention"]
@@ -721,7 +731,7 @@ def test_f658_a_following_powerup_gets_a_note_not_a_re_arm_line():
         "2": {"available": False, "taker": 7, "next_ms": 41000, "since_ms": 90000, "last_ms": 500},
         "3": {"available": "yes", "taker": 0, "since_ms": 1, "last_ms": 1}, "x": {}}}}, s.now_ms())
     v = s._station_view("util-1")
-    # review round 1: the fake phones report the release app (0.4.33), which sends no scope, so they cannot take the pickup
+    # review round 1: the phones run 0.4.33, which sends no scope, so they cannot take the pickup
     assert st_lines(v) == [T.STATION_FOLLOWS, "2 PHONES ON AN OLD APP: THEY CANNOT TAKE THIS PICKUP"], v["attention"]
     nid = next(p["node_id"] for p in s.players.values() if p.get("node_id"))
     s.nodes[nid]["app_ver"] = T.LIVE_BIT_MIN_APP + "+abc"
