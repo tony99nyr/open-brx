@@ -63,14 +63,6 @@ A keyboard is enough. Highest value first.
 
 - **F700 🟡 KIT ROWS DO NOT SHOW THE GUN'S STICKER ID.** Field 2026-12-06. Guns rotated between players, and the host could not find a gun to rename its player. Fix: KIT player rows show the gun sticker id beside the callsign. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
 
-- **F694 🟠 THE HUD SAYS "YOUR GUN HAS STOPPED" WHILE THE PHONE RE-ARMS A REBOOTED GUN.** Field 2026-12-06 (app 0.4.49), brx-field-1206. After a power cycle the app relinks, then the F293 headset probe waits about 15 s; the HUD still asks for a power cycle, so players force-closed the app (4 locks). Fix: `_gunRecoveryPhase()` returns `rearming` while the gun is locked, the link is down and the headset join runs. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
-
-- **F695 🟠 KEEP THE EVIDENCE OF A GUN LOCK.** Field 2026-12-06, brx-field-1206. Every app log line before the four locks was lost to a force close, so the cause is unknown. Fix: on the lock verdict save the last log lines and BLE frames with the saved lock, and send them with the next log upload. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
-
-- **F696 🟠 PHONES DO NOT FIND MC ON THE TRAVEL ROUTER'S 192.168.8.x.** Field 2026-12-06, brx-field-1206. The sweep has no 192.168.8, never knows the phone's own address, and runs once. Fix: add the subnet, read the held Wi-Fi address natively and sweep the phone's own /24 first, sweep again when the network comes back while unbound. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
-
-- **F697 🟠 MC'S NEW IDENTITY AND A STALE mDNS ADDRESS ARE SILENT.** Field 2026-12-06, brx-field-1206. A missing install secret made a NEW MC IDENTITY (every phone needed a QR scan) with only a log line; the mDNS advert kept the start-up address after the Mac changed networks. Fix: a loud start.sh and console warning; re-register mDNS on an address change. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
-
 - **F698 🟠 THE PHONE PREFLIGHT IS NOT HONEST ABOUT WI-FI.** Field 2026-12-06, brx-field-1206. `auto_join_ok` and `cellular_off` are hard-coded true and `ssid_ok` means only "on some Wi-Fi", so MC cannot see a phone off the field Wi-Fi. Fix: report the held network's SSID and real values; MC shows a phone that is off the field Wi-Fi. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
 
 - **F699 🟠 PHONES DO NOT REJOIN THE FIELD WI-FI BETWEEN MATCHES.** Field 2026-12-06, brx-field-1206. Android blocklists the router after each range drop, doubling from 300 s; only a Settings tap clears it. Fix: a REJOIN WI-FI control (the Internet connectivity panel, one tap), then a native WifiNetworkSpecifier rejoin and a bench of whether it beats the blocklist. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
