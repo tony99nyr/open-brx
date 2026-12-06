@@ -23,7 +23,8 @@ import { LogSync, chunkByBytes, DEFAULT_CHUNK_BYTES } from './logsync.js';   // 
 import { PHONE_STATION_THRESHOLD_DBM, PRESENCE_DWELL_MS, STATION_TEAM_ANY } from './transport/contract.gen.js';   // review #4
 import { APP_VER, platformName, setDeviceModel } from './build.js';                  // the REAL build id (contracts A29)
 import { applyResult, appendEntry, HISTORY_KEY } from './history.js';             // per-match history + the A24 result patch
-import { LogRing } from './logring.js';                              // T1-B: a match's own lines must survive to the recap pull
+import { LogRing } from './logring.js';
+import { saveLockEvidence, lockEvidenceBlock, clearLockEvidence } from './lockevidence.js';   // F695: a lock's lines survive a force close                              // T1-B: a match's own lines must survive to the recap pull
 import { installTapHoldDoor } from './tapgate.js';                   // T2-B: taps AND a hold on the last, for the hidden utility-mode door
 import { WebDebug } from './webdebug.js';                             // B21: the WebView debugging switch
 import { locationCheck, locationTickDue, afterLocationOn } from './location.js';   // F340: Android 11 and older scan nothing with Location off
@@ -171,6 +172,8 @@ engine.onResult = (r) => { try {
 // ring (brxlink keeps the last FRAME_RING in/out frames) is the only record of what the gun actually said, and
 // without it a field fault on the phone side is undebuggable — so it rides along with the log tail.
 let _framesSynced = null, _framesPending = null;   // F650: the newest frame MC holds, and the newest in the upload in flight
+let _evidencePending = null;   // F695: the newest saved lock evidence in the upload in flight
+engine.onGunLock = lock => { try { saveLockEvidence(engine.storage, { lock, lines: logRing.lines, frames: (link && link.frames) || [] }); } catch (_) { /* best-effort */ } };
 function logSnapshot(from = 0) {
   const { tail, lost } = logRing.tail(from);             // lines the ring dropped before MC ever saw them
   let frames = [];
@@ -182,7 +185,12 @@ function logSnapshot(from = 0) {
     _framesPending = pick.length ? pick[pick.length - 1] : _framesSynced;
     frames = pick.map(f => `${f.t} ${f.dir} ${f.f}`);
   } catch (_) { /* ignore */ }
+  // F695: a gun lock's saved lines ride every upload until MC holds one (`onUploaded`): the ring lost them on a force close
+  let evidence = { text: null, through: null };
+  try { evidence = lockEvidenceBlock(engine.storage); } catch (_) { /* ignore */ }
+  _evidencePending = evidence.through;
   const text = [
+    evidence.text,
     lost ? `--- ${lost} earlier line(s) rolled out of the ring before upload ---` : null,
     tail.join('\n'),
     '--- ble frames (last ' + frames.length + ') ---',
@@ -201,7 +209,7 @@ const logsync = new LogSync({
   log,
   // F-4: the ring keeps the PREVIOUS match's lines until MC actually holds them. Only a completed
   // upload can say that, and this is the one place that knows an upload completed.
-  onUploaded: through => { logRing.pulled(through); _framesSynced = _framesPending; },
+  onUploaded: through => { logRing.pulled(through); _framesSynced = _framesPending; if (_evidencePending != null) clearLockEvidence(engine.storage, _evidencePending); },
 });
 
 // ---------- utility items: watch for stations during a match, and advertise ourselves as a player ----------

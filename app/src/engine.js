@@ -730,7 +730,7 @@ export const PERSIST_TRANSIENT = Object.freeze({
   writer: 'injected BLE writer', emitFact: 'injected fact sink', report: 'injected uplink', now: 'injected synced clock',
   isSynced: 'injected sync probe', storage: 'injected storage', log: 'injected logger', onChange: 'injected render hook',
   delay: 'injected timer', rng: 'injected random source', sessionOf: 'app.js wires the transport', persistedSessionOf: 'app.js wires the transport',
-  onEnd: 'app.js hook', onResult: 'app.js hook', onRelink: 'app.js hook', onGunStale: 'app.js hook',
+  onEnd: 'app.js hook', onResult: 'app.js hook', onGunLock: 'app.js hook', onRelink: 'app.js hook', onGunStale: 'app.js hook',
   linkWatchdog: 'a build flag, set per instance',
   // modules that rebuild themselves (`am` and `pu` persist through PERSIST_AS)
   _ann: 'the announcer queue: presentation, starts empty', _gun: 'the gun audio model and its play queue (play-queue.js): starts empty, as after a relink; in-flight writes die with the process, and a queued cue is stale after a restart (PLAY_QUEUE_STALE_MS)',
@@ -1109,6 +1109,7 @@ export class Engine {
     this.endAck = false;            // result screen shown until the player taps OK (then the 'over' screen)
     this.onEnd = null;              // app hook: called once per ended match with a stats summary (history)
     this.onResult = null;           // A24 app hook: the result landed — PATCH the history entry for that match_id
+    this.onGunLock = null;          // F695 app hook: the lock verdict, so app.js saves the log and link frames before a force close
     this.onRelink = null;           // A47 app hook: MC's operator RELINK GUN -- app.js wires it to `link.relink()` (the HUD's RELINK GUN)
     this.onGunStale = null;         // B4 app hook: the gun link watchdog fired — BrxLink should force-cycle the radio (falls back to onBleDropped() if unset, e.g. demo/tests)
     this.endedAt = 0;               // when this node saw the match end (the results screen's 30 s settle window)
@@ -4437,6 +4438,7 @@ export class Engine {
     this.gunLocked = { at: now, match_id: this.matchId };
     this.moment = { kind: 'gun_locked', at: now };
     this.log('*** gun locked: two all-zero LIFE probes went unanswered — player must power-cycle ***', 'le');
+    if (this.onGunLock) { try { this.onGunLock(this.gunLocked); } catch (_) { /* evidence is best-effort, never the verdict's problem */ } }   // F695
     this._changed();
   }
 
