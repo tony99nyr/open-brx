@@ -1,6 +1,6 @@
 # Followups: open MVP work only
 
-Updated: 2026-11-29. See [`experiment-log/2026-11.md`](experiment-log/2026-11.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
+Updated: 2026-12-06. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
 
 **What's done:** [`archive/followups-closed.md`](archive/followups-closed.md), one dated line per closed row, newest last.
 **Not for MVP:** [`post-mvp.md`](post-mvp.md), the ideas and roadmap list (ids unchanged, not scheduled for MVP).
@@ -33,7 +33,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 **Ids.** One capital letter + number, unique across this file, `post-mvp.md` and the archive. **Claim an id by
 writing its row first, before doing the work:** a stub row and the bumped "next free" below, committed, then the
 investigation. Ids collided four times on 2026-09-18, each time because two sessions read
-"next free" at the same moment. **Next free: B32 · D6 · E8 · F694 · G11 · H10 · K9 · P20 · Q26 · R6 · S61.** The id
+"next free" at the same moment. **Next free: B32 · D6 · E8 · F701 · G11 · H10 · K9 · P20 · Q26 · R6 · S61.** The id
 history (every collision, renumber and range agreement) is in
 [`archive/followups-closed.md`](archive/followups-closed.md) → *Id history*. Old aliases still in use: F15/F16 are
 **F26/F27**, the 2026-09-01 field findings G1–G7 are **F28–F32**, and main's F254 is **F275**. The old bench-sheet
@@ -48,6 +48,34 @@ aliases (1.4, 4.4, A10a …) are in `post-mvp.md` → *Old bench rungs*.
 ## MVP DESK
 
 A keyboard is enough. Highest value first.
+
+- **F694 🔴 THE HUD SAYS "YOUR GUN HAS STOPPED" WHILE THE PHONE ALREADY RE-ARMS IT.** Field 2026-12-06 (0.4.49), four gun locks in two matches. After each power cycle the phone relinked in 0.5 to 2.5 s, then the F293 headset probe released the link for 15 s, and the HUD still asked for a power cycle, so the player force-closed the app. Fix: `_gunRecoveryPhase()` returns `rearming` while the gun is locked, the link is down and the headset join runs; the stage mirrors it. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F695 🔴 A GUN LOCK KEEPS NO EVIDENCE.** Field 2026-12-06. Every app log line before each of the four locks was lost: the log ring lives in memory and each force close wiped it, and MC could not pull it (the phones were off the MC Wi-Fi). Fix: on the lock verdict save the last log lines and link frames with the saved lock, and send them with the next log upload. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F696 🟠 PHONES DO NOT FIND MC ON A 192.168.8.x NETWORK.** Field 2026-12-06. The subnet sweep has no `192.168.8` (the travel router's default), the phone's own address is always null, so the sweep never tries its own /24, and the sweep runs once, so a phone that joins Wi-Fi after it never sweeps again. No mDNS sighting all day. Fix: add the subnet, a native Wi-Fi address from the held network, own /24 first, and a new sweep when the network comes back while unbound. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F697 🟠 MC MADE A NEW IDENTITY AT THE FIELD AND SAID SO ONLY IN ITS LOG.** Field 2026-12-06. The match Mac had no `mc-install-secret`, so MC made a NEW MC IDENTITY and every phone needed a QR scan. Later the Mac changed networks and the mDNS advert broke (`Can't assign requested address`): MC pins its start-up address. Fix: a missing secret at start is loud in `start.sh` and the console; mDNS registers again when the Mac's address changes. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F698 🟠 THE PHONE PREFLIGHT REPORTS WI-FI CHECKS IT NEVER MADE.** Field 2026-12-06. `auto_join_ok` and `cellular_off` are hard-coded true and `ssid_ok` means only "on some Wi-Fi" (`app.js`), so MC could not see phones off the field Wi-Fi. Fix: report the held network's SSID and real values; MC shows a phone that is off the field Wi-Fi. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F699 🟠 PHONES DO NOT REJOIN THE FIELD WI-FI BETWEEN MATCHES.** Field 2026-12-06. Each range drop mid-match made Android block the router's BSSID, doubling (300 s, 600 s, 1200 s ...); from about the fourth match the block outlasted the break, and only a Settings tap (which clears the block) brought a phone back. Fix: a REJOIN WI-FI control that opens the Internet panel (one tap); then try a native rejoin with `WifiNetworkSpecifier` and bench whether it beats the block. Host note: router in the field centre, raised. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F700 🟡 KIT ROWS DO NOT SHOW THE GUN'S STICKER ID.** Field 2026-12-06. Guns rotated between players, and the host could not find a gun to rename its player. Fix: KIT player rows show the gun sticker id beside the callsign. Owner brx-field-1206. `build`. [log 2026-12-06](experiment-log/2026-12.md).
+
+- **F694 🟠 THE HUD SAYS "YOUR GUN HAS STOPPED" WHILE THE PHONE RE-ARMS A REBOOTED GUN.** Field 2026-12-06 (app 0.4.49), brx-field-1206. After a power cycle the app relinks, then the F293 headset probe waits about 15 s; the HUD still asks for a power cycle, so players force-closed the app (4 locks). Fix: `_gunRecoveryPhase()` returns `rearming` while the gun is locked, the link is down and the headset join runs. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
+
+- **F695 🟠 KEEP THE EVIDENCE OF A GUN LOCK.** Field 2026-12-06, brx-field-1206. Every app log line before the four locks was lost to a force close, so the cause is unknown. Fix: on the lock verdict save the last log lines and BLE frames with the saved lock, and send them with the next log upload. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
+
+- **F696 🟠 PHONES DO NOT FIND MC ON THE TRAVEL ROUTER'S 192.168.8.x.** Field 2026-12-06, brx-field-1206. The sweep has no 192.168.8, never knows the phone's own address, and runs once. Fix: add the subnet, read the held Wi-Fi address natively and sweep the phone's own /24 first, sweep again when the network comes back while unbound. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
+
+- **F697 🟠 MC'S NEW IDENTITY AND A STALE mDNS ADDRESS ARE SILENT.** Field 2026-12-06, brx-field-1206. A missing install secret made a NEW MC IDENTITY (every phone needed a QR scan) with only a log line; the mDNS advert kept the start-up address after the Mac changed networks. Fix: a loud start.sh and console warning; re-register mDNS on an address change. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
+
+- **F698 🟠 THE PHONE PREFLIGHT IS NOT HONEST ABOUT WI-FI.** Field 2026-12-06, brx-field-1206. `auto_join_ok` and `cellular_off` are hard-coded true and `ssid_ok` means only "on some Wi-Fi", so MC cannot see a phone off the field Wi-Fi. Fix: report the held network's SSID and real values; MC shows a phone that is off the field Wi-Fi. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
+
+- **F699 🟠 PHONES DO NOT REJOIN THE FIELD WI-FI BETWEEN MATCHES.** Field 2026-12-06, brx-field-1206. Android blocklists the router after each range drop, doubling from 300 s; only a Settings tap clears it. Fix: a REJOIN WI-FI control (the Internet connectivity panel, one tap), then a native WifiNetworkSpecifier rejoin and a bench of whether it beats the blocklist. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
+
+- **F700 🟡 KIT ROWS DO NOT SHOW WHICH GUN A PLAYER HOLDS.** Field 2026-12-06, brx-field-1206. A host rotating guns cannot find a gun by its sticker on the KIT screen. Fix: show the gun sticker id beside the callsign. Owner brx-field-1206. `desk`. [log 2026-12-06](experiment-log/2026-12.md)
 
 - **F676 🟡 DOMINATION'S PRESENTATION LEFTOVERS (FROM F666).** brx-desk-reds 2026-11-16, split from F666 items (2), (3) and (4). (1) The Stick's station screen shows no hill letter: MC sets `config.stations[].letter`, but the station config does not carry it, and `station_render.h` shows only RED HOLDS, CAPTURING and CONTESTED. It needs a contract field, the firmware parse, and a screen layout that Tony picks. (2) Domination mode art for both asset folders (`test_ui_contract.py` `mode_gaps`). (3) A voice line with the hill letter needs clips. Owner: brx1 routes it. `desk`. [log 2026-11-16](experiment-log/2026-11.md).
 
