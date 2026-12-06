@@ -1,14 +1,14 @@
 {
- "file": "brx-companion-0.4.33-android-release.apk",
- "version": "0.4.33",
+ "file": "brx-companion-0.4.49-android-release.apk",
+ "version": "0.4.49",
  "variant": "release",
  "minSdk": 24,
  "targetSdk": 36,
- "built": "2026-11-01T21:53:24.398Z",
- "bytes": 5094241,
- "sha256": "ecc6787b72173ad83a00099f1f155a88ace05690910e3969af4b397a3e1dce4e",
- "git": "7bcc76932",
+ "built": "2026-12-06T11:05:09.276Z",
+ "bytes": 5162505,
+ "sha256": "8301a8902e3db7c5716b57a4efc8e4b548e496f3ba3042d66a06d2f16887d1c9",
+ "git": "fe472beb0",
  "dirty": false,
- "url": "https://github.com/tony99nyr/open-brx/releases/download/app-v0.4.33/brx-companion-0.4.33-android-release.apk",
- "release": "app-v0.4.33"
+ "url": "https://github.com/tony99nyr/open-brx/releases/download/app-v0.4.49/brx-companion-0.4.49-android-release.apk",
+ "release": "app-v0.4.49"
 }
