@@ -295,3 +295,29 @@ test('F272: END/RECALL retires an idle persisted-live lock before relink and sta
     assert.equal(again.state().gunLocked, false, `${cmd} persisted the retired verdict`);
   }
 });
+
+test('F694: a locked gun whose relink waits for the headset reads rearming, and MC sees no gun_locked in that wait', () => {
+  const h = rig();
+  h.advance(GUN_SILENT_MS); h.advance(GUN_PROBE_GAP_MS); h.advance(GUN_PROBE_REPLY_MS);
+  h.eng.onBleDropped();
+  assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'control: locked and no link is the power-cycle ask');
+  assert.equal(h.eng.statusBody().gun_locked, true);
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock() });   // the power-cycled gun answered `$VERSION ?`: the link waits
+  assert.equal(h.eng.state().gunLocked, true, 'the verdict stays until the recovery head lands');
+  assert.equal(h.eng.state().gunRecovery, 'rearming', 'the HUD says KEEP POWER ON, not power-cycle again');
+  assert.equal(h.eng.statusBody().gun_locked, undefined, 'MC clears its POWER-CYCLE claim while the phone recovers');
+  h.eng.setHeadsetJoin({ state: 'not_joined', since: h.clock() });   // past the join cap: the player must act again
+  assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle');
+  h.eng.setHeadsetJoin({ state: 'joined', since: h.clock() });
+  h.eng.onBleConnected({ name: 'GUN-A-3D4F', basename: 'GUN-A', tail: '3D4F' });
+  assert.equal(h.eng.state().gunLocked, false, 'the relink still runs the recovery head');
+});
+
+test('F694: a joining reading with the link up, or with no lock, changes nothing', () => {
+  const h = rig();
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock() });
+  assert.equal(h.eng._gunRecoveryPhase(), null, 'no lock, no recovery');
+  h.advance(GUN_SILENT_MS); h.advance(GUN_PROBE_GAP_MS); h.advance(GUN_PROBE_REPLY_MS);
+  assert.equal(h.eng.bleUp, true);
+  assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'a silent gun on a live link still needs the power cycle');
+});

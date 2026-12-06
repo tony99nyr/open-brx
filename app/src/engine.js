@@ -8460,11 +8460,16 @@ export class Engine {
   // ---------- status body (contracts §4) ----------
   /** Locked-gun recovery (F272), derived once for statusBody().gun_locked and state().gunRecovery:
    *  null (no lock, no recovery) | 'rearming' (a head write is out or a retry is due) | 'retry_exhausted' (budget spent)
-   *  | 'power_cycle' (locked, no recovery running: the player must power-cycle). */
+   *  | 'power_cycle' (locked, no recovery running: the player must power-cycle).
+   *  F694 (field 2026-12-06): a locked gun whose link is down while BrxLink's headset probe reads `joining` has been
+   *  power-cycled already: the gun answered the probe, and the phone waits for the headset before it re-arms. That
+   *  is 'rearming' (KEEP POWER ON), not 'power_cycle': four players force-closed the app on the power-cycle text in
+   *  that wait. MC sees no `gun_locked` in this phase, as for any recovery that runs (statusBody). */
   _gunRecoveryPhase() {
     const r = this._gunRecovery;
     if (r) return r.nextAt == null && !r.writing ? 'retry_exhausted' : 'rearming';
-    return this.gunLocked ? 'power_cycle' : null;
+    if (!this.gunLocked) return null;
+    return !this.bleUp && this.headsetJoin && this.headsetJoin.state === 'joining' ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
   _tMinusMs(now) { return this.phase === 'armed' && this.goLiveT ? Math.max(0, this.goLiveT - now) : null; }

@@ -721,6 +721,7 @@ export function startDemo({ engine, log }) {
       'live-gun-no-answer': [...live, [2300, 'gunNoAnswer']],             // F288: phone-visible, actionable health verdict
       'live-pool-wrong':   [...live, [2300, 'poolsDoubled']],             // F341 x HUD QA R2-02: two repairs do not hold, the engine says pool_wrong
       'live-gun-locked':   [...live, [2300, 'gunLocked']],               // F272: power-cycle takeover + real drop/relink recovery
+      'live-gun-locked-headset': [...live, [2300, 'gunLocked'], [2600, () => ev.headsetJoin('joining')]],   // F694: power-cycled, the headset joins: RE-ARMING, not the power-cycle text
       'live-fired':        [...live, [2300, () => ev.fire(7)]],
       'live-hit':          [...live, [2300, () => { ev.hit(); ev.hit(); ev.hit(); }]],
       // S57: one IR callout word from a victim's gun, as this gun reports it ($HIR, protocol 15; see docs/ir-callouts.md)
