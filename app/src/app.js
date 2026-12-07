@@ -15,7 +15,7 @@ import { syncUrgent } from './hud/synctrack.js';                   // F595: the 
 import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from './mcurl.js';
 import { McLink, HUD_POLICY } from './transport/mclink.js';
 import { makeWsFactory, nativeWifiInfo, openWifiPanel } from './transport/netsocket.js';
-import { sweepOnNetworkUp } from './transport/discover.js';
+import { sweepOnNetworkUp, wifiPreflight } from './transport/discover.js';
 /** F696: a network-up sweep waits this long for DHCP, so the phone's own address is known. */
 const NETWORK_UP_SWEEP_MS = 2000;
 import { Presence, stationView, AdvertGate, configGameByte } from './beacon.js';   // utility items (docs/spec/utility.md)
@@ -309,7 +309,10 @@ async function syncPlayerAdvert() {
 
 // preflight (contracts A4.9). `bluetooth_on` (F211) is optional on the wire — an older MC that has never
 // heard of it simply ignores an extra field, so this never needs a contract bump to ship.
-const preflight = { ssid_ok: true, mc_reachable: false, auto_join_ok: true, cellular_off: true, dnd_on: false, phone_batt: null, screen_on: true, foreground: true, gun_linked: false, headset_ok: false, bluetooth_on: true };
+// F698 (field 2026-12-06): `auto_join_ok` and `cellular_off` were hard-coded true, and `ssid_ok` meant only "on some Wi-Fi", so
+// MC could not see a phone off the field Wi-Fi. Now `ssid` is the held Wi-Fi's name (BrxNet; null when Android will not say),
+// `cellular_off` is read on Android and absent elsewhere, and `auto_join_ok` is never sent: no API reads it.
+const preflight = { ssid_ok: true, ssid: null, mc_reachable: false, dnd_on: false, phone_batt: null, screen_on: true, foreground: true, gun_linked: false, headset_ok: false, bluetooth_on: true };
 async function refreshPreflight() {
   try { if (plugins.device) { const b = await plugins.device.getBatteryInfo(); if (b && b.batteryLevel != null) preflight.phone_batt = Math.round(b.batteryLevel * 100); } } catch (_) { /* ignore */ }
   // Report ssid_ok truthfully (contracts A28.3: MC itself downgrades this to a warning, not a red, for
@@ -322,6 +325,7 @@ async function refreshPreflight() {
       if (transport) transport.setConnectionType(s.connectionType);   // F309: what MC counts as coverage
     }
   } catch (_) { /* ignore */ }
+  Object.assign(preflight, wifiPreflight(await nativeWifiInfo(), preflight.ssid_ok));   // F698
   preflight.mc_reachable = !!(transport && transport.state === 'bound');
   preflight.gun_linked = engine.bleUp; preflight.headset_ok = engine.headsetOk();   // F550: the headset, not the config echo
   preflight.foreground = document.visibilityState !== 'hidden'; preflight.screen_on = preflight.foreground;

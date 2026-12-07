@@ -17,6 +17,8 @@ export const SERVER_ALERTS: Record<string, AlertDef> = {
   'armory-blocker-reach-reason': { sev: 'red', text: 'NOT REACHED FOR {AGE}, TUNNEL DOWN: TURN THE TUNNEL ON IN REACH' },
   'server-not-reached': { sev: 'amber', text: 'NOT REACHED FOR {AGE}' },
   'armory-blocker-wrong-wifi': { sev: 'amber', text: 'WRONG WI-FI OR MC UNREACHABLE: JOIN THE PHONE TO THE FIELD WI-FI' },
+  // F698 (field 2026-12-06): the phone names a Wi-Fi that is not MC's (a hotspot it auto-joined). Advisory: it may reach MC.
+  'server-off-field-wifi': { sev: 'amber', text: 'OFF THE FIELD WI-FI (ON "{SSID}", MC ON "{SSID}"): JOIN THE PHONE TO "{SSID}"' },
   'armory-guncard-link-lost': {
     sev: 'amber', text: GUN_LINK_LOST,
     also: ['armory-blocker-not-powered', 'games-gun-not-powered', 'lobby-fault-row-waiting'],
@@ -148,6 +150,7 @@ export const SERVER_LINES: { head: string; id: string; re?: RegExp }[] = [
   { head: 'NOT REACHED FOR', id: 'armory-blocker-reach-reason', re: /^NOT REACHED FOR .*TUNNEL DOWN/ },
   { head: 'NOT REACHED FOR', id: 'server-not-reached' },
   { head: 'WRONG WI-FI', id: 'armory-blocker-wrong-wifi' },
+  { head: 'OFF THE FIELD WI-FI', id: 'server-off-field-wifi' },
   { head: 'GUN LINK LOST', id: 'armory-guncard-link-lost' },
   { head: 'IDENTITY REVERTED', id: 'armory-blocker-identity-reverted' },
   { head: 'GUN DID NOT ANSWER CONFIG', id: 'armory-blocker-gun-did-not-answer' },

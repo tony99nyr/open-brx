@@ -1636,6 +1636,9 @@ export interface Preflight {
   /** Bench 2026-09-17: true while the gun keeps dropping the link seconds after each connect (2+ quick
    *  drops in a row, BrxLink.flapping), which is what a headset that is off looks like. Optional. */
   gun_flapping?: boolean;
+  /** F698 (A92): the Wi-Fi the phone holds, by name; null when Android will not say (no location permission, location
+   *  off) or off Wi-Fi. MC compares it with its own network (`lan.ssid`). Optional: an older app sends none. */
+  ssid?: string | null;
 }
 
 /** One player or utility node in `State.snapshot()`.

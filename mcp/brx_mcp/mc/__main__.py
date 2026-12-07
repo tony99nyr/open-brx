@@ -55,6 +55,9 @@ async def _follow_lan_address(net, session, ip: str, port: int, *, lan_ip=None, 
                 continue
             current = new
             url = f"ws://{new}:{port}/ws"
+            with contextlib.suppress(Exception):   # F698: the phones' OFF THE FIELD WI-FI line compares against this name
+                from .netinfo import detect_ssid
+                session.lan["ssid"] = await asyncio.get_running_loop().run_in_executor(None, detect_ssid)
             loop = asyncio.get_running_loop()
             ok = await asyncio.wait_for(loop.run_in_executor(None, net.readvertise, new), timeout=6)
             session.refresh_join_info(net, url)

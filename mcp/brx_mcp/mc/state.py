@@ -365,6 +365,14 @@ def cured_by_push(blocker: str) -> bool:
 WAITING_FOR_PHONE = "WAITING FOR THE PHONE: OPEN THE APP AND SET THE GUN"
 CLOCK_NOT_SYNCED = "CLOCK NOT SYNCED: WAIT FOR THE PHONE TO SYNC"
 WRONG_WIFI = "WRONG WI-FI OR MC UNREACHABLE: JOIN THE PHONE TO THE FIELD WI-FI"
+
+
+def off_field_wifi_line(phone_ssid: object, mc_ssid: object) -> str | None:
+    """F698 (A92, field 2026-12-06): the phone names a Wi-Fi that is not MC's. A phone that joined a hotspot reached MC
+    over backhaul and looked fine, but it would never sync on the field Wi-Fi. None when either name is unknown."""
+    if not (isinstance(phone_ssid, str) and phone_ssid and isinstance(mc_ssid, str) and mc_ssid) or phone_ssid == mc_ssid:
+        return None
+    return f'OFF THE FIELD WI-FI (ON "{phone_ssid}", MC ON "{mc_ssid}"): JOIN THE PHONE TO "{mc_ssid}"'
 TUNNEL_DOWN_ACT = "TUNNEL DOWN: TURN THE TUNNEL ON IN REACH"
 IDENTITY_REVERTED = "IDENTITY REVERTED: RE-STAMP $NAME"
 GUN_DID_NOT_ANSWER = "GUN DID NOT ANSWER CONFIG: CHECK THE HEADSET IS ON, THEN RE-PUSH"
@@ -6473,6 +6481,8 @@ class Session:
                     blockers.append(not_reached_line(self._human_age(max(0, age)).upper(), pub == "error"))
                 else:
                     blockers.append(WRONG_WIFI)
+            if off := off_field_wifi_line(pf.get("ssid"), self.lan.get("ssid")):
+                ambers.append(off)   # F698: amber, never a gate: the phone may well reach MC, as a backhaul phone does
             # Bench 2026-09-17: the config-push ack, read early so the flapping amber below can tell
             # an UNPROVEN headset from one that already answered THIS push. `self.acks` survives a
             # link drop (only `_on_status`'s `nv["headset"]` gets popped), so it is the one fact this

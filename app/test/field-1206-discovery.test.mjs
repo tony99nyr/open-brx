@@ -54,3 +54,10 @@ test('F699: openWifiPanel calls the plugin on Android and reports false elsewher
   assert.equal(await openWifiPanel({ capacitor: android, plugin: { openWifiPanel: async () => { throw new Error('no'); } } }), false);
   assert.equal(calls, 1);
 });
+
+test('F698: the preflight reports the held Wi-Fi by name, cellular as read, and keeps Capacitor\'s reading with no native one', async () => {
+  const { wifiPreflight } = await import('../src/transport/discover.js');
+  assert.deepEqual(wifiPreflight({ wifi: true, ssid: 'FieldNet', cellular: false }, false), { ssid: 'FieldNet', ssid_ok: true, cellular_off: true });
+  assert.deepEqual(wifiPreflight({ wifi: false, ssid: 'Old', cellular: true }, true), { ssid: null, ssid_ok: false, cellular_off: false });
+  assert.deepEqual(wifiPreflight(null, true), { ssid: null, ssid_ok: true }, 'unknown cellular is left out, never true');
+});

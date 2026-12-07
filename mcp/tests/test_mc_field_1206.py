@@ -108,3 +108,35 @@ def test_f697_the_watcher_refreshes_the_join_url_when_the_address_moves():
     answers = iter(["192.168.0.233", "127.0.0.1", "192.168.8.20", "192.168.8.20"])
     asyncio.run(_follow_lan_address(Net(), Sess(), "192.168.0.233", 8766, lan_ip=lambda: next(answers), interval=0, rounds=4))
     assert calls == [("adv", "192.168.8.20"), ("url", "ws://192.168.8.20:8766/ws")], calls
+
+
+def _phone_row(ssid, mc_ssid, *, via="lan", ssid_ok=True):
+    from brx_mcp.mc import envelope as E  # noqa: F401  (the fakes need the envelope module loaded)
+    from brx_mcp.mc.fakes import FakeArmory, FakeCompiler, FakeNet, demo_armory
+    from brx_mcp.mc.state import Session
+    net = FakeNet()
+    net.start("10.0.0.5", 8766, "/ws")
+    s = Session(FakeCompiler(), net, FakeArmory(demo_armory()))
+    s.set_ws_url(net.join_info()["url"])
+    s.lan["ssid"] = mc_ssid
+    s.set_config({"mode": "tdm", "time_limit_s": 600})
+    p = s.add_player("reaper", gun_id="GUN-A")
+    s.net.simulate_hello("n1", "GUN-A", via=via)
+    pf = {"ssid_ok": ssid_ok, "mc_reachable": True, "gun_linked": True, "ssid": ssid}
+    s.net.simulate_status("n1", {"node_id": "n1", "arm_state": "kitted", "synced": True, "preflight": pf}, s.now_ms())
+    return next(r for r in s.readiness()["board"] if r["player_id"] == p["player_id"])
+
+
+def test_f698_a_phone_on_another_wifi_is_an_amber_line_that_names_both_networks():
+    row = _phone_row("Tactixel", "FieldNet")
+    lines = [a for a in row["ambers"] if a.startswith("OFF THE FIELD WI-FI")]
+    assert lines == ['OFF THE FIELD WI-FI (ON "Tactixel", MC ON "FieldNet"): JOIN THE PHONE TO "FieldNet"'], row
+    assert not any("OFF THE FIELD" in b for b in row["blockers"]), "advisory only: it never gates START"
+    backhaul = _phone_row("Tactixel", "FieldNet", via="backhaul")
+    assert any(a.startswith("OFF THE FIELD WI-FI") for a in backhaul["ambers"]), "the hotspot phone on backhaul is the field case"
+
+
+def test_f698_no_line_when_a_name_is_unknown_or_the_same():
+    for ssid, mc in (("FieldNet", "FieldNet"), (None, "FieldNet"), ("Tactixel", None), ("", "FieldNet")):
+        row = _phone_row(ssid, mc)
+        assert not any(a.startswith("OFF THE FIELD WI-FI") for a in row["ambers"]), (ssid, mc, row)
