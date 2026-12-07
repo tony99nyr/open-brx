@@ -11,10 +11,11 @@ import { GunPicker, ScanPacer, PAINT_MS, COALESCE_MS, PICKER_SCAN_MS, isHeadset 
 import { Transport, PRIOR_UTILITY_KEY, ROLE_KEY, clearConsumedPriorUtilityHandoff, holdsTrustKey, priorUtilityReconnectUrl, debounceBound } from './transport/transport.js';
 import { offerText, hostOf, urlKey } from './transport/autojoin.js';   // A60: join with no tap where it is safe
 import { Hud } from './hud/hud.js';
-import { syncUrgent } from './hud/synctrack.js';                   // F595: the transport is urgent from the end until the result, bounded
+import { syncUrgent, syncTrack } from './hud/synctrack.js';                   // F595: the transport is urgent from the end until the result, bounded
 import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from './mcurl.js';
 import { McLink, HUD_POLICY } from './transport/mclink.js';
-import { makeWsFactory, nativeWifiInfo, openWifiPanel } from './transport/netsocket.js';
+import { makeWsFactory, nativeWifiInfo, openWifiPanel, joinFieldWifi } from './transport/netsocket.js';
+import { connectAndSync } from './connectsync.js';
 import { sweepOnNetworkUp, wifiPreflight } from './transport/discover.js';
 import { Presence, stationView, AdvertGate, configGameByte } from './beacon.js';   // utility items (docs/spec/utility.md)
 import { directAdvert, settleAdvert, advertFailLog, advertSnapshotNeeded, newAdvertDirector } from './advert-director.js';   // architecture round 2 item 8: the advert decisions (pure)
@@ -747,7 +748,7 @@ Object.assign(hud.h, {
     connectMc(url, !!settings.mcUrl);
   },
   // F699: Android's Internet panel; a tap on the field Wi-Fi there clears the block a weak-signal drop set
-  onRejoinWifi: () => { openWifiPanel().then(ok => log(ok ? 'opened the Wi-Fi panel: tap the field Wi-Fi to rejoin' : 'could not open the Wi-Fi panel: open Settings, Wi-Fi', ok ? 'li' : 'le')); },
+  onConnectSync: () => { runConnectSync(); },
   onScanQr: () => { scanQrForMc().catch(e => log('QR scan failed: ' + e.message, 'le')); },
   // The LAN sweep's hit is a SUGGESTION, never a join (review pass 1, security): any host on the subnet
   // can accept a websocket upgrade on the node port, and a phone that dials one on its own has handed a
@@ -1050,6 +1051,36 @@ async function scanQrForMc() {
 // Content from the app's https origin — every request, every time, so the sweep had never worked on a
 // phone. It also took its subnet from the REMEMBERED address. Both live in transport/discover.js now,
 // where they are testable; this is the app's half: where the inputs come from, and what to do with a hit.
+// CONNECT AND SYNC (field 2026-12-06): the post-game button. One run at a time; a tap while it runs does nothing. The
+// end state (SYNCED, or the failed step) stays on the button for CS_SHOW_MS, then the button follows the sync track.
+const CS_SHOW_MS = 6000;
+let _csRunning = false, _csClear = null;
+function setCs(cs) { hud.cs = cs; hud.sig = null; scheduleRender(); }
+async function runConnectSync() {
+  if (_csRunning) return;
+  _csRunning = true;
+  if (_csClear) { clearTimeout(_csClear); _csClear = null; }
+  try {
+    const end = await connectAndSync({
+      android: platformName() === 'android',
+      fieldWifi: () => (transport && transport.fieldWifi) || null,
+      wifiInfo: () => nativeWifiInfo(),
+      joinWifi: fw => joinFieldWifi({ ssid: fw.ssid, password: fw.password, timeoutMs: 30000 }),
+      openPanel: () => openWifiPanel(),
+      isBound: () => !!transport && transport.state === 'bound',
+      sweep: () => { refreshPreflight().catch(() => {}); sweepForMc().catch(() => {}); },
+      pending: () => (transport && transport.ring ? transport.ring.size : 0),
+      synced: () => { const t = syncTrack(hud.sync, engine.state(), Date.now()); return !t || t.stage === 'received'; },
+      now: () => Date.now(),
+      sleep: ms => new Promise(r => setTimeout(r, ms)),
+      log: line => log(line, 'li'),   // never the Wi-Fi password: connectsync.js logs steps and reasons only
+    }, setCs);
+    _csClear = setTimeout(() => { _csClear = null; setCs(null); }, end.stage === 'synced' ? CS_SHOW_MS : CS_SHOW_MS * 5);
+  } catch (e) {
+    log(`connect and sync: ${e && e.message || e}`, 'le'); setCs(null);
+  } finally { _csRunning = false; }
+}
+
 async function sweepForMc() {
   await mcLink.runSweep({ isBound: () => !!(transport && transport.state === 'bound'),
     // F696: a field Wi-Fi has no internet, and a WebView may then say offline: a held Wi-Fi still counts for a LAN sweep

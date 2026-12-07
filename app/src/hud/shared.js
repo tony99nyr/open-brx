@@ -22,11 +22,6 @@ export const TEAM_TID = { ...Object.fromEntries(TEAM_KEYS.map((key, tid) => [key
 /** DRY-5 (Tony, 2026-10-11): the HUD's LOW tag, red vignette and low bar read the engine's one low-health rule, published as
  *  `state().lowHealth` (engine.js `isLowHealth`: below 15 HP, any pool size). The old 25% rule is gone. The shield meter's own
  *  `low` state (a quarter of the SHIELD) is a different pool and stays in shieldmeter.js. */
-/** F699 (field 2026-12-06): back from the field, Android had blocked the field Wi-Fi after a weak-signal drop, and only a
- *  tap on the network in Settings clears that block. On Android with no MC link, a button that opens the Internet
- *  panel, where one tap rejoins. Empty otherwise. */
-export const rejoinWifiButton = (platform, st) => platform === 'android' && st.wsState !== 'bound' && st.wsState !== 'rejected'
-  ? '<button class="briefbtn wifibtn" data-act="onRejoinWifi"><span class="unskew">⟲ REJOIN WI-FI</span></button>' : '';
 export const hpLow = st => !!st.lowHealth;
 export const engineNow = st => Date.now() + ((st && Number(st.clockSkew)) || 0);
 export const pad2 = n => String(Math.max(0, Math.floor(n))).padStart(2, '0');

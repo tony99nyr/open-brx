@@ -141,3 +141,15 @@ export async function openWifiPanel({ capacitor = Capacitor, plugin = BrxNet } =
   if (capacitor.getPlatform() !== 'android' || !capacitor.isPluginAvailable('BrxNet') || !plugin.openWifiPanel) return false;
   try { await plugin.openWifiPanel(); return true; } catch (_) { return false; }
 }
+
+/** CONNECT AND SYNC: asks Android to join the field Wi-Fi (WifiNetworkSpecifier, Android 10+; Android shows its own
+ *  approval sheet). `{ok: false, reason: 'unsupported'}` off Android, with no plugin, or on an APK without joinWifi.
+ *  @param {{ssid: string, password: string, timeoutMs?: number}} req @param {{capacitor?:typeof Capacitor, plugin?:any}} [options]
+ *  @returns {Promise<{ok: boolean, reason?: string}>} */
+export async function joinFieldWifi(req, { capacitor = Capacitor, plugin = BrxNet } = {}) {
+  if (capacitor.getPlatform() !== 'android' || !capacitor.isPluginAvailable('BrxNet') || !plugin.joinWifi) return { ok: false, reason: 'unsupported' };
+  try {
+    const r = await plugin.joinWifi(req);
+    return r && r.ok === true ? { ok: true } : { ok: false, reason: (r && typeof r.reason === 'string' && r.reason) || 'error' };
+  } catch (_) { return { ok: false, reason: 'error' }; }
+}

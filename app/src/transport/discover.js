@@ -54,7 +54,7 @@ export const DEFAULT_SUBNETS = ['192.168.0', '192.168.1', '192.168.8', '192.168.
  *  @returns {{ssid:string|null, wifi_ip:string|null, ssid_ok:boolean, cellular_off?:boolean}} */
 export function wifiPreflight(info, ssidOk) {
   if (!info) return { ssid: null, wifi_ip: null, ssid_ok: ssidOk };
-  return { ssid: info.wifi ? info.ssid : null, wifi_ip: info.wifi ? info.ipv4 : null, ssid_ok: !!info.wifi, cellular_off: !info.cellular };
+  return { ssid: info.wifi ? info.ssid : null, wifi_ip: info.wifi ? info.ipv4 || null : null, ssid_ok: !!info.wifi, cellular_off: !info.cellular };
 }
 
 /** F696 (field 2026-12-06): the sweep ran once, before the phone was on Wi-Fi, and never again. A network that comes

@@ -320,7 +320,8 @@ export function startDemo({ engine, log }) {
       scanOther: () => { const h = hud(); if (!h) return; h.setScanOther(!h.scanOther); h.render(engine.state()); },
       // F211: the picker with Bluetooth off (docs/archive/game-test-2026-09-13.md C2). `platform` defaults to 'web'
       // (no enable/settings buttons — iOS has neither); pass 'android' for the button variant.
-      androidPhone: () => { const h = hud(); if (h) { h.platform = 'android'; h.sig = null; h.render(engine.state()); } },   // F699: the Android-only controls
+      // CONNECT AND SYNC: the button's step, as app.js's flow sets it (connectsync.js)
+      connectSync: cs => { const h = hud(); if (h) { h.cs = cs; h.render(engine.state()); } },
       bluetoothOff: (platform) => { const h = hud(); if (h) { h.bluetoothOn = false; if (platform) h.platform = platform; h.setScan([]); h.render(engine.state()); } },
       // F340: Android 11 with Location services off. The phone's own `locationCheck` runs with a plugin that answers
       // off (then on), so the stage shows what that check writes, not a hand-set flag.
@@ -871,11 +872,16 @@ export function startDemo({ engine, log }) {
       'mc-rejected':       [...kitted, [400, 'mcRejected']],
       'result':            [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end']],
       'over':              [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2600, 'endOk']],
-      // F699: back from the field with the Wi-Fi blocked: MC lost on an Android phone, so REJOIN WI-FI shows
-      'over-wifi-lost':    [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2600, 'endOk'], [2700, 'mcLost'], [2750, 'androidPhone']],
-      'kitted-wifi-lost':  [...kitted, [600, 'mcLost'], [650, 'androidPhone']],
       // ---- A24 FINAL RESULTS. `ended` is the local fact; the OUTCOME only ever arrives as a `result` push. ----
-      'result-wifi-lost':  [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2500, () => ev.result('win')], [2600, 'mcLost'], [2650, 'androidPhone']],   // F699: the result screen, before OK
+      // CONNECT AND SYNC (field 2026-12-06): the post-game screen of a phone off MC's link with scores unsent, then each step
+      'result-cs-pending': [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2600, 'mcLost']],   // no result yet: RESULT PENDING
+      'result-cs':         [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2500, () => ev.result('win')], [2600, 'mcLost']],
+      'result-cs-wifi':    [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2500, () => ev.result('win')], [2600, 'mcLost'], [2700, () => ev.connectSync({ stage: 'wifi' })]],
+      'result-cs-mc':      [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2500, () => ev.result('win')], [2600, 'mcLost'], [2700, () => ev.connectSync({ stage: 'mc' })]],
+      'result-cs-sync':    [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: true, pending: 3, drainedAt: 0, connType: 'wifi' })], [2500, () => ev.result('win')], [2700, () => ev.connectSync({ stage: 'sync', n: 3 })]],
+      'result-cs-synced':  [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: true, pending: 0, drainedAt: Date.now() + 60000, connType: 'wifi' })], [2500, () => ev.result('win')], [2700, () => ev.connectSync({ stage: 'synced' })]],
+      'result-cs-failed':  [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2500, () => ev.result('win')], [2600, 'mcLost'], [2700, () => ev.connectSync({ stage: 'failed', step: 'mc', msg: 'NO MISSION CONTROL · TELL THE HOST' })]],
+      'result-cs-backhaul': [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: true, pending: 3, drainedAt: 0, connType: 'cellular', reach: 'backhaul' })], [2500, () => ev.result('win')]],   // syncing over the internet: no button
       'result-pending':    [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2500, 'mcLost']],            // ended, no result, MC gone: PENDING — never "lost"
       'result-unreached':  [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2350, () => syncAs({ bound: false, pending: 0, drainedAt: 0 })], [2400, 'end'], [2500, 'unreached']],         // ... and still nothing 30 s later: MC NOT REACHED
       // Phone sync track (hud/synctrack.js): the result with each sync state app.js's poll can report (window.brxDemoSync)

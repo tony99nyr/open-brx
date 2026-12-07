@@ -2522,6 +2522,19 @@ class State(TypedDict):
 
 
 # ---- §5 envelope ----
+class FieldWifi(TypedDict):
+    ssid: str
+    password: str
+
+
+class Welcome(TypedDict):
+    session_id: str
+    server_t: int
+    seq_hi: int
+    node_key: str
+    field_wifi: NotRequired[FieldWifi]  # A93: LAN phone only; never in a snapshot or backhaul welcome
+
+
 class Envelope(TypedDict):
     v: int
     kind: str

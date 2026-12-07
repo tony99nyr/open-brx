@@ -11,7 +11,10 @@ a gun, a network or a machine is replaced before anything is written:
   * private IPs -> `LAN-IP-1`, other IPs -> `IP-1`       * Wi-Fi names -> `WIFI-1`, ...
   * local host names (`.local`, `.lan`, `.home.arpa`, `*.ts.net`) -> `HOST-1`, ...
   * `*.trycloudflare.com` -> `TUNNEL-HOST`               * the home folder -> `~`, the user name -> `USER`
-  * operator token, join secret, node keys, MC trust keys and install secret (A60) -> `[REDACTED]`
+  * operator token, join secret, node keys, MC trust keys, install secret (A60) and field Wi-Fi password -> `[REDACTED]`
+
+`field_wifi.json` is never a report member. Its saved name and password are added to the scrub's
+known values so a stray copy in evidence is removed or refused by the guard.
 
 The same raw value always gets the same alias inside one report, so a reader can still follow
 "TAGGER-2 dropped out" from the log to the database. The alias map itself never goes in the zip.
@@ -213,7 +216,9 @@ class Aliaser:
     def literal_pattern(self) -> re.Pattern[str] | None:
         if self._literal is None:
             raws = sorted(self.raws.values(), key=len, reverse=True)
-            raws = [r for r in raws if not r.isdigit()
+            # A WPA passphrase may be eight digits. It must be scrubbed even in free text.
+            raws = [r for r in raws if (not r.isdigit() or
+                    (len(r) >= 8 and self.by_raw.get(r.lower(), ("",))[0] == SECRET))
                     and (len(r) >= MIN_GUARD_LEN or self.by_raw.get(r.lower(), ("",))[0] in (PIN, SECRET, BLE))]
             if not raws:
                 return None
@@ -223,7 +228,8 @@ class Aliaser:
 
     def guard_values(self) -> list[str]:
         return [raw for key, raw in self.raws.items()
-                if len(raw) >= MIN_GUARD_LEN and not raw.isdigit() and key not in _ALIAS_WORDS
+                if len(raw) >= MIN_GUARD_LEN and (not raw.isdigit() or
+                   (len(raw) >= 8 and self.by_raw.get(key, ("",))[0] == SECRET)) and key not in _ALIAS_WORDS
                 and not _ALIAS_SHAPE.fullmatch(key)]
 
 
@@ -785,7 +791,8 @@ def _safe_id(value: Any) -> str:
 def build_report(evidence_dir: Path, out_dir: Path | None = None, *, armory_path: Path | None = None,
                  repo: Path | None = None, sqlite_path: Path | None = None, launch_id: str | None = None,
                  roster_path: Path | None = None, secrets: Iterable[str] = (),
-                 known: Mapping[str, Iterable[str]] | None = None) -> ReportResult:
+                 known: Mapping[str, Iterable[str]] | None = None,
+                 field_wifi_path: Path | None = None) -> ReportResult:
     """Build `open-brx-report-<launch-id>.zip` in `out_dir` (default: the evidence dir).
 
     `sqlite_path` defaults to `<evidence_dir>/session.sqlite` (a manual run keeps its store under
@@ -830,6 +837,11 @@ def build_report(evidence_dir: Path, out_dir: Path | None = None, *, armory_path
                     al.add(cat, v)
         _collect_armory(al, armory_path)
         _collect_roster(al, roster_path)
+        from . import fieldwifi
+        saved_wifi = fieldwifi.load(field_wifi_path)
+        if saved_wifi:
+            al.add(WIFI, saved_wifi["ssid"])
+            al.add(SECRET, saved_wifi["password"])
         db = sqlite3.connect(str(work))
         try:
             _collect_install_identity(al, db)

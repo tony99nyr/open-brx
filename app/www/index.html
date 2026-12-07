@@ -1231,6 +1231,11 @@ button.pill{font-family:inherit;cursor:pointer;min-height:44px;pointer-events:au
 .result .rfoot .fl{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 auto}   /* the blinking RETURN line sat a pixel off the sync line under it (design-result-pending.png) */
 .result .rfoot .ready{flex:0 0 auto;width:auto;min-width:180px;height:44px;font-size:21px;margin:0}
 .result .rfoot .ready.ghost{background:transparent;color:var(--mut);border:1px solid var(--edge);box-shadow:none}
+.result .rfoot .ready.csbtn{min-width:300px;background:var(--glow);color:#04121e;box-shadow:0 0 40px -8px var(--glow)}   /* CONNECT AND SYNC: the forward look (READY UP, BUILD MY KIT), the screen's main action */
+.result .rfoot .ready.csbtn[aria-busy="true"]{animation:csbusy 1.4s ease-in-out infinite}
+.result .rfoot .ready.csbtn[data-cs="synced"]{background:var(--ok);color:#04120a;box-shadow:0 0 40px -8px var(--ok)}
+.result .rfoot .ready.csbtn[data-cs="failed"]{background:transparent;color:var(--warn);border:2px solid var(--warn);box-shadow:none;font-size:16px;letter-spacing:.12em}   /* the failed step and what to do; a tap tries again */
+@keyframes csbusy{0%,100%{opacity:1}50%{opacity:.72}}
 /* Phone sync track (hud/synctrack.js, gallery option A): MC's own stages, NOT LINKED/LINKED, SENDING, RECEIVED, and one
    sentence-case reason with one action. The current step glows; a done step is green. */
 .sy{display:flex;flex-direction:column;gap:5px;min-width:0}
@@ -1546,7 +1551,6 @@ button.pill{font-family:inherit;cursor:pointer;min-height:44px;pointer-events:au
 @keyframes setupdot{0%,100%{opacity:.2}30%{opacity:1}}
 .briefbtn{position:relative;margin-top:2px;border:1px solid var(--edge);color:var(--mut);font-family:var(--fd);font-weight:700;font-size:14px;letter-spacing:.2em;padding:0 14px;min-height:36px;transform:skewX(-10deg);pointer-events:auto}
 .briefbtn .unskew{display:inline-block;transform:skewX(10deg)}
-.briefbtn.wifibtn{border-color:var(--warn);color:var(--warn)}
 /* QA-11: 44 px on screen after the SE's 0.79 scale is 56 frame px. The kit, loadout and result controls keep
    their drawn size (the 390 px frame has no height to give) and take an invisible 56 px hit box, the same trick
    `.infobtn`/`.qrbtn`/`.linfo` already use. A list row is a real 56 px box instead: a hit box that spilled
@@ -1619,7 +1623,6 @@ button.pill{font-family:inherit;cursor:pointer;min-height:44px;pointer-events:au
 [data-env="night"] .bf .r,[data-env="night"] .bf .bfart{animation:none}
 [data-env="night"] .lobby .setup .pulse i{background:var(--num)}
 [data-env="night"] .briefbtn{border-color:var(--mut);color:var(--num)}
-[data-env="night"] .briefbtn.wifibtn{border-color:#ef6868;color:#ef6868}
 #info{min-width:36px;min-height:36px;font-size:15px}   /* the 44px ::after is the tap target; the visual sits in the corner gutter */
 /* the player's day/night skin (bench 2026-09-17): its own box under the ⓘ, on every screen, so it is never behind the diag panel */
 #skin{top:66px}#skin svg{display:block;pointer-events:none}

@@ -6,6 +6,7 @@ import { clearNotice, useNotice } from '../notice';
 import { F, T } from '../tokens';
 import { HazardButton, GhostButton, InfoIcon } from '../ui';
 import { ReportPanel } from '../ui/ReportPanel';
+import { FieldWifiPanel } from '../ui/FieldWifiPanel';
 import { ServerFailures } from '../ui/ServerFailures';
 import { panicReceipt, splitWarning } from './frameText';
 import { MC_OLDER, OPERATOR_TOKEN, colourOf, glyphed, operatorTokenLine, tokenRefusedLine } from '../alerts';
@@ -44,6 +45,7 @@ export function CommandBar() {
   const [panic, setPanic] = useState(false);
   const [panicked, setPanicked] = useState<ReturnType<typeof panicReceipt> | null>(null);
   const [report, setReport] = useState(false);
+  const [fieldWifi, setFieldWifi] = useState(false);
   const menuBtnRef = useRef<HTMLButtonElement | null>(null);
   const offline = (!mock && !connected && !authRequired) || galleryHas('offline');   // the token prompt owns the copy while auth is pending
   // F644: MC refuses the token this tab HOLDS (an MC restart mints a new one). No snapshot arrives, so the board is as
@@ -220,6 +222,7 @@ export function CommandBar() {
                     lives beside PANIC in the one part of the shell an operator can always reach — even
                     when the SCREEN under it has crashed (App.tsx's error boundary wraps only <main>). */}
                 <MenuItem onClick={() => { setReport(true); setMenu(false); }} label="Report a problem" hint="Session evidence, ready for a GitHub issue" />
+                <MenuItem onClick={() => { setFieldWifi(true); setMenu(false); }} label="Field Wi-Fi" hint="Name and password for CONNECT AND SYNC" />
                 <div style={{ borderTop: `1px solid ${T.line}` }} />
                 {panic ? (
                   <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -290,6 +293,7 @@ export function CommandBar() {
         )}
       </div>
       {report && <ReportPanel onClose={() => { setReport(false); menuBtnRef.current?.focus(); }} />}
+      {fieldWifi && <FieldWifiPanel onClose={() => { setFieldWifi(false); menuBtnRef.current?.focus(); }} />}
     </header>
   );
 }

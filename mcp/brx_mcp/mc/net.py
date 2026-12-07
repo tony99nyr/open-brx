@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import envelope as E
+from . import fieldwifi
 from .mcid import TrustRegistry, valid_challenge
 from .seen_nodes import SeenNodes
 from .types import PROTOCOL_V, STALE_AFTER_MS, STATUS_HEARTBEAT_MS
@@ -221,6 +222,7 @@ class NetServer:
         self.session_id = session_id or uuid.uuid4().hex[:8]
         # A60: MC's install identity. In memory unless the caller hands in a persisted one (`__main__`).
         self.trust = trust if trust is not None else TrustRegistry(None)
+        self.field_wifi_path = None   # demo/ephemeral builds inject their throwaway path
         # F659: two MCs on one LAN. Phones prefer the one they last joined, else the newer `started_at`.
         self.started_at = E.now_ms()
         self.server_name = clean_server_name(socket.gethostname())
@@ -920,6 +922,10 @@ class NetServer:
                    # A28.2: every welcome hands over both, so a phone that joined over the LAN before the
                    # tunnel existed — or typed the address — learns them without rescanning the QR.
                    "join": self.join_body()}
+        if rec.via == "lan" and rec.node_type != "utility":
+            saved_wifi = fieldwifi.load(self.field_wifi_path)
+            if saved_wifi is not None:
+                welcome["field_wifi"] = saved_wifi
         if prior_utility_node_id:
             welcome["prior_utility_consumed"] = True
         if node_ctx:

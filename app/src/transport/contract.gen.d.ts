@@ -2915,6 +2915,20 @@ export interface State {
   perk_effects?: Record<string, PerkEffectsResolved>;
 }
 
+export interface FieldWifi {
+  ssid: string;
+  password: string;
+}
+
+export interface Welcome {
+  session_id: string;
+  server_t: number;
+  seq_hi: number;
+  node_key: string;
+  /** A93: LAN phone only; never in a snapshot or backhaul welcome */
+  field_wifi?: FieldWifi;
+}
+
 export interface Envelope {
   v: number;
   kind: string;

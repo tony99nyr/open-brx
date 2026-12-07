@@ -1,8 +1,9 @@
 // Result rendering for the phone HUD.
 import { AWARDS, MEDALS } from '../transport/contract.gen.js';
 import { medalChip, medalIcon } from './medalicons.js';
-import { syncTrack, trackHtml } from './synctrack.js';
-import { TEAM_COLOR, TEAM_INK, TEAM_TID, teamChip, pad2, mmss, num, esc, accShown, OUTCOME_WORD, MEDAL_LABEL, rejoinWifiButton } from './shared.js';
+import { syncTrack, trackHtml, connectSyncShown } from './synctrack.js';
+import { csLabel } from '../connectsync.js';
+import { TEAM_COLOR, TEAM_INK, TEAM_TID, teamChip, pad2, mmss, num, esc, accShown, OUTCOME_WORD, MEDAL_LABEL } from './shared.js';
 import { OWNERSHIP_SCORED_MODES } from '../transport/contract.gen.js';
 const mmssS = s => mmss(Math.max(0, Number(s) || 0) * 1000);   // the wire carries possession in SECONDS
 // Domination (types.py OWNERSHIP_SCORED_MODES) scores POINTS, one per owned hill per second, in the same `held_s` and
@@ -231,7 +232,12 @@ export function _result(st) {
     // Phone sync track (Tony 2026-10-25, gallery option A): MC's own stages, so a player can see why MC says not synced.
     // It replaces the one-line SCORES SENT / SENDING / OUT OF RANGE line and, while unlinked, RETURN TO MISSION CONTROL
     // (the track's own action says where to go).
-    const track = trackHtml(syncTrack(this.sync, st, Date.now()), { blink: !R });
+    const t = syncTrack(this.sync, st, Date.now());
+    const track = trackHtml(t, { blink: !R });
+    // CONNECT AND SYNC (field 2026-12-06): the screen's main action while this phone must walk back to MC; OK steps
+    // back to a ghost plate beside it. The button shows the flow's step on itself (connectsync.js).
+    const csOn = connectSyncShown(t, this.sync, this.cs);
+    const cs = csOn ? `<button class="ready csbtn" data-act="onConnectSync" data-cs="${esc(this.cs ? this.cs.stage : 'idle')}"${this.cs && !['failed', 'synced'].includes(this.cs.stage) ? ' aria-busy="true"' : ''}><span class="unskew">${esc(csLabel(this.cs))}</span></button>` : '';
     // The sheet's ask (D3): blink it while the result is not in — that is exactly when walking back matters.
     // It sat a pixel off the OUT OF RANGE line under it, a stack too tight to read (design-result-pending.png);
     // the room comes from `.fl`'s gap, so no line has to lose its own wording to make space.
@@ -249,8 +255,8 @@ export function _result(st) {
       <div class="rbody">${body}</div>
       ${tab === 'awards' ? '' : holdStrip + honorStrip + afterStrip}
       <div class="rstats"${tilesHidden ? ' hidden' : ''} style="grid-template-columns:repeat(${tiles.n},minmax(0,1fr))">${tiles.html}</div>
-      <div class="rfoot foot"><div class="fl">${track || ret}${pass}${mcv}${sess}</div>${rejoinWifiButton(this.platform, st)}
-        <button class="ready ${reopened ? 'ghost' : ''}" data-act="${reopened ? 'onCloseView' : 'onEndOk'}"><span class="unskew">${reopened ? 'CLOSE' : 'OK'}</span></button></div></div>`;
+      <div class="rfoot foot"><div class="fl">${track || ret}${pass}${mcv}${sess}</div>${cs}
+        <button class="ready ${reopened || cs ? 'ghost' : ''}" data-act="${reopened ? 'onCloseView' : 'onEndOk'}"><span class="unskew">${reopened ? 'CLOSE' : 'OK'}</span></button></div></div>`;
   }
 
   /** This player's own line as tiles. A LIST, not five fixed cells (game test D3): BEST STREAK appears only once

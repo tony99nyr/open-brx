@@ -1,6 +1,6 @@
 // In-browser mock of the MC server (mcp/brx_mcp/mc/API.md). Stateful enough for every UI interaction.
 import type {
-  Api, ConfigView, PowerupPreset, PowerupsView, Coverage, FeedEntry, Favourite, GameConfig, GamePick, GamePiece, LanPublic, LastMatch, LiveRow, LiveView, Loadout, LoadoutPolicy, LogView,
+  Api, FieldWifiStatus, ConfigView, PowerupPreset, PowerupsView, Coverage, FeedEntry, Favourite, GameConfig, GamePick, GamePiece, LanPublic, LastMatch, LiveRow, LiveView, Loadout, LoadoutPolicy, LogView,
   HillSettings, MatchHistoryRow, MatchSettings, ModeInfo, NodeView, OperatorActionResult, OperatorCmd, PerkView, Phase, PieceKind, Player,
   ReadinessRow, ReadinessSnapshot, RecapStationRow, RecapView, ReportResult, Respawn, ScanRow, ScoreRow, SlotRule, StartView, State, StationAssignment, StationDeparture, StationItem, StationKind,
   StationView, TeamColour, TunnelProvider, TunnelStatus, TxPower, WeaponView,
@@ -147,6 +147,23 @@ const DEMO_READBACK_LINE = `${GUN_CONFIG_FAULT} (TEAM 99 READ BACK, 1 PUSHED): R
 type Sub = { snap: (s: State) => void; feed: (e: FeedEntry, edit?: boolean) => void };
 
 export class MockBackend implements Api {
+  private fieldWifi: { ssid: string; password: string } | null = null;
+  async getFieldWifi(): Promise<FieldWifiStatus> {
+    return { ssid: this.fieldWifi?.ssid ?? null, set: this.fieldWifi !== null, open: this.fieldWifi?.password === '' };
+  }
+  async putFieldWifi(ssid: string, password?: string): Promise<FieldWifiStatus> {
+    if (password === undefined) password = this.fieldWifi?.password ?? '\u0000';   // the server keeps the saved password; none saved fails validation
+    if (new TextEncoder().encode(ssid).length < 1 || new TextEncoder().encode(ssid).length > 32 || /[\x00-\x1f\x7f]/.test(ssid))
+      throw new Error('Wi-Fi name must be 1 to 32 UTF-8 bytes with no control characters');
+    if (password !== '' && (password.length < 8 || password.length > 63 || /[^\x20-\x7e]/.test(password)))
+      throw new Error('Wi-Fi password must be empty for an open network or 8 to 63 printable ASCII characters');
+    this.fieldWifi = { ssid, password };
+    return this.getFieldWifi();
+  }
+  async clearFieldWifi(): Promise<FieldWifiStatus> {
+    this.fieldWifi = null;
+    return this.getFieldWifi();
+  }
   private subs = new Set<Sub>();
   private phase: Phase = 'muster';
   // The public setPhase method implements Api, so the field funnel needs a distinct name.

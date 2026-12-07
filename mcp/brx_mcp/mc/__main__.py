@@ -257,6 +257,11 @@ def build(args):
                        lan=_netinfo.lan_info(ip, args.port, ws_url,
                                               advertise_overridden=bool(advertise_override),
                                               public_url=bool(public_url)))
+    if args.demo or getattr(args, "ephemeral", False):
+        wifi_path = _scratch("field_wifi") / "field_wifi.json"
+        session.field_wifi_path = wifi_path
+        if not fake_net:
+            net.field_wifi_path = wifi_path
     # T3-A / field 2026-09-12: WSL2's own NAT address advertised in the QR/mDNS looked identical to a
     # real LAN address, so no phone could connect and MC never said why. LOUD on purpose -- this is the
     # one line an operator glancing at a scrolling boot log must not be able to miss.

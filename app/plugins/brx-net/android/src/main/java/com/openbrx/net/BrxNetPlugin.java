@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.net.wifi.WifiNetworkSpecifier;
 import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
@@ -51,6 +52,7 @@ public class BrxNetPlugin extends Plugin {
     // the name is usually null, and MC judges the network by `wifiInfo`'s IPv4 instead).
     private volatile String heldSsid = null;
     private ConnectivityManager.NetworkCallback wifiCallback = null;
+    private ConnectivityManager.NetworkCallback joinCallback = null;   // CONNECT AND SYNC: held while the app runs
 
     @Override
     public void load() {
@@ -357,6 +359,53 @@ public class BrxNetPlugin extends Plugin {
         }
     }
 
+    /** CONNECT AND SYNC (field 2026-12-06): ask Android to join the field Wi-Fi with a WifiNetworkSpecifier (Android
+     *  10+), which also works while Android blocks that network after weak-signal drops. Android shows its own approval
+     *  sheet. Resolves `{ok: true}` when the network is up (it becomes the held Wi-Fi that the sockets use), else
+     *  `{ok: false, reason}`: `unsupported` (Android 9 or older), `no_ssid`, `unavailable` (refused, not in range, or
+     *  the timeout ran out) or `error`. Never rejects. The request stays registered: releasing it drops the network. */
+    @PluginMethod
+    public void joinWifi(PluginCall call) {
+        JSObject out = new JSObject();
+        String ssid = call.getString("ssid");
+        String password = call.getString("password", "");
+        int timeoutMs = Math.max(5000, Math.min(120000, call.getInt("timeoutMs", 30000)));
+        ConnectivityManager manager = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || manager == null) { out.put("ok", false); out.put("reason", "unsupported"); call.resolve(out); return; }
+        if (ssid == null || ssid.isEmpty()) { out.put("ok", false); out.put("reason", "no_ssid"); call.resolve(out); return; }
+        try {
+            WifiNetworkSpecifier.Builder spec = new WifiNetworkSpecifier.Builder().setSsid(ssid);
+            if (password != null && !password.isEmpty()) spec.setWpa2Passphrase(password);
+            NetworkRequest request = new NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)   // the field Wi-Fi has none
+                .setNetworkSpecifier(spec.build())
+                .build();
+            releaseJoin(manager);
+            AtomicBoolean answered = new AtomicBoolean(false);
+            ConnectivityManager.NetworkCallback cb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network network) {
+                    heldWifi = network; heldSsid = ssid;
+                    if (answered.compareAndSet(false, true)) { JSObject ok = new JSObject(); ok.put("ok", true); call.resolve(ok); }
+                }
+                @Override public void onUnavailable() {
+                    if (answered.compareAndSet(false, true)) { JSObject no = new JSObject(); no.put("ok", false); no.put("reason", "unavailable"); call.resolve(no); }
+                }
+                @Override public void onLost(Network network) { if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; } }
+            };
+            joinCallback = cb;
+            manager.requestNetwork(request, cb, timeoutMs);
+        } catch (RuntimeException e) {
+            out.put("ok", false); out.put("reason", "error"); call.resolve(out);
+        }
+    }
+
+    private void releaseJoin(ConnectivityManager manager) {
+        ConnectivityManager.NetworkCallback old = joinCallback;
+        joinCallback = null;
+        if (old != null) { try { manager.unregisterNetworkCallback(old); } catch (RuntimeException ignored) { } }
+    }
+
     @Override
     protected void handleOnDestroy() {
         destroyed = true;
@@ -364,6 +413,7 @@ public class BrxNetPlugin extends Plugin {
         if (manager != null && wifiCallback != null) {
             try { manager.unregisterNetworkCallback(wifiCallback); } catch (RuntimeException ignored) { }
         }
+        if (manager != null) releaseJoin(manager);
         for (SocketRecord record : sockets.values()) {
             record.closed.set(true);
             if (record.socket != null) record.socket.cancel();

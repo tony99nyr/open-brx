@@ -28,6 +28,11 @@ def routes(ctx) -> list[BaseRoute]:
             _report.PIN: [str(p.get("gun_id") or "") for p in players],
             _report.WIFI: [str(s.lan.get("ssid") or "")],
             _report.TAGGER: [], _report.BLE: []}
+        from .. import fieldwifi
+        saved_wifi = fieldwifi.load(getattr(s, "field_wifi_path", None))
+        if saved_wifi:
+            known[_report.WIFI].append(saved_wifi["ssid"])
+            known[_report.SECRET] = [saved_wifi["password"]]
         try:
             for rec in s.armory.list() or []:
                 known[_report.TAGGER].append(str(rec.get("sticker") or ""))
@@ -64,7 +69,8 @@ def routes(ctx) -> list[BaseRoute]:
         try:
             loop = asyncio.get_running_loop()
             res = await loop.run_in_executor(None, lambda: _report.build_report(
-                evidence, out_dir, sqlite_path=store_path, launch_id=launch_id, secrets=secrets, known=known))
+                evidence, out_dir, sqlite_path=store_path, launch_id=launch_id, secrets=secrets, known=known,
+                field_wifi_path=getattr(s, "field_wifi_path", None)))
         except _report.ReportLeak as e:
             return _err(str(e), 500)
         except Exception:
