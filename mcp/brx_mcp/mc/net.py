@@ -253,6 +253,7 @@ class NetServer:
         self._port = 0
         self._ws_path = "/ws"
         self._zeroconf = None
+        self.addr_watch: asyncio.Task | None = None   # F697: __main__'s LAN address watcher (`_follow_lan_address`)
         # `advertise_mdns()` runs in a worker thread behind a 6 s `wait_for` (see `__main__`), and a
         # timeout abandons the AWAIT, not the thread. These two guard the late finisher.
         self._mdns_lock = threading.Lock()
@@ -362,6 +363,9 @@ class NetServer:
             self._server.close()
             await self._server.wait_closed()
             self._server = None
+        if self.addr_watch is not None:
+            self.addr_watch.cancel()
+            self.addr_watch = None
         self.abort_mdns()               # a still-running advertise thread must not re-arm after stop
         with self._mdns_lock:
             zc, self._zeroconf = self._zeroconf, None
@@ -491,6 +495,27 @@ class NetServer:
                 zc_late.close()
             return False
         return True
+
+    def readvertise(self, host: str) -> bool:
+        """F697 (field 2026-12-06): the Mac changed networks and MC kept handing out its start-up address, so the mDNS
+        advert failed (`Can't assign requested address`) and the QR pointed at the old network. Hand out `host` from now
+        on (`join_info`, so the QR) and publish the advert again on it. Blocking (zeroconf): run it in a worker thread,
+        as `advertise_mdns`. False when the advert is not up (no zeroconf, a stopped server, a failed register); the
+        address still moves."""
+        self._advertised_host = host
+        with self._mdns_lock:
+            zc, self._zeroconf = self._zeroconf, None
+        if zc is not None:
+            with contextlib.suppress(Exception):
+                zc.close()
+        if self._server is None:
+            return False                    # stopped: `stop()` owns the latch, never re-arm it here
+        self.resume_mdns()                  # a start-up advert that timed out must not block this one
+        try:
+            return self.advertise_mdns()
+        except Exception as e:
+            log.warning("mDNS re-advertise on %s failed (%s: %s): QR and typed join still work", host, type(e).__name__, e)
+            return False
 
     def abort_mdns(self) -> None:
         """Give up on an in-flight `advertise_mdns()`: it unpublishes itself if it finishes late."""

@@ -43,6 +43,12 @@ export function ServerFailures() {
     rows.push({ id: 'server-join-info-failed', testid: 'join-info-failed',
       short: ws_url ? 'Join address out of date' : 'Join QR has no address', why: `${ws_url ? 'The QR may be out of date.' : 'The QR holds no address.'} ${error}`, fix: 'Check the laptop network, then restart MC.' });
   }
+  if (state.notices?.new_identity) {
+    // F697: stands from MC's start until a match arms (state.py `_notices`); a first install shows it too, which is true
+    rows.push({ id: 'server-new-identity', testid: 'new-identity',
+      short: 'New MC identity', why: 'MC found no install secret and made a new one, so every phone needs one tap on JOIN or the QR.',
+      fix: 'On a match laptop, copy ~/.brx-mcp/mc-install-secret from the laptop you used before, then restart MC. On a first install, carry on.' });
+  }
   if (!rows.length) return null;
   return (
     <div data-testid="server-failures" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 8, padding: '8px 20px' }}>

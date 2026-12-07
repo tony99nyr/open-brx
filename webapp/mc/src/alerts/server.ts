@@ -116,6 +116,9 @@ export const SERVER_ALERTS: Record<string, AlertDef> = {
   // the same fact while a match is ARMED or LIVE: a restart now resumes from that file, so it is RED (ServerFailures.tsx)
   'server-not-saving-snapshot-live': { sev: 'red', text: 'NOT SAVING THE SESSION, A RESTART CANNOT RESUME THIS MATCH: CHECK THE DISK AND THE MC LOG' },
   'server-ticker-failing': { sev: 'red', text: 'MATCH CLOCK FAILING, A MATCH WILL NOT GO LIVE OR END: RESTART MC | CHECK THE MC LOG (DO NOT RESTART WHILE IT IS NOT SAVING)' },
+  // F697 (field 2026-12-06): MC made a new install identity at start (`State.notices.new_identity`). Every phone needs a tap or
+  // the QR. RED: on a match laptop it is a stop (copy the secret back, restart), and one log line was missed in the field.
+  'server-new-identity': { sev: 'red', text: 'NEW MC IDENTITY, EVERY PHONE NEEDS ONE TAP OR THE QR: COPY THE INSTALL SECRET FROM THE LAPTOP YOU USED BEFORE, THEN RESTART MC' },
   'server-join-info-failed': { sev: 'amber', text: 'JOIN QR HAS NO ADDRESS | JOIN ADDRESS NOT REFRESHED: CHECK THE LAPTOP NETWORK, THEN RESTART MC' },
   // O6: MC words it (state.py `outbox_lost_line`, in a card's `ambers`); also drawn by the unclaimed phone's node card.
   'armory-nodecard-outbox-lost': { sev: 'amber', text: '{N} FACTS LOST FROM THE PHONE OUTBOX: CHECK THIS PLAYER\'S RECAP BY HAND' },

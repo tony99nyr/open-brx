@@ -738,6 +738,7 @@ class Session:
         # phone stays on the same build. Cleared on `evict_node` so a genuine re-bind can say it again.
         self._app_blocked_alerted: dict[str, tuple[str, ...]] = {}
         self._identity_told = False                 # F552: `note_new_identity` already told this process's operator
+        self._identity_notice = False               # F697: the console's standing NEW IDENTITY notice, until a match arms
         # S16 review 2026-09-19: node_id -> the weapon ids last told to the feed by `_alert_plan_withheld`,
         # deduped for the same reason as the line above. Cleared beside it.
         self._plan_blocked_alerted: dict[str, tuple[str, ...]] = {}
@@ -816,6 +817,8 @@ class Session:
         """The one place Session moves its phase. It sets the field and nothing else (no persist, no notify, no
         log): each caller keeps its own side effects in order, and the console mock's phase copies stay exact (L10)."""
         self.phase = new
+        if new in ("armed", "live"):
+            self._identity_notice = False   # F697: the phones joined a match, so the NEW IDENTITY notice has done its job
         return self.phase
 
     def _promote_phase(self, go: int, now: int) -> Phase:
@@ -1482,6 +1485,9 @@ class Session:
             at, line = self._new_phone
             if 0 <= self.now_ms() - at < NEW_PHONE_NOTICE_MS:
                 out["new_phone"] = line
+        # F697 (field 2026-12-06): the feed line scrolled away and every phone needed the QR. It stands until a match arms.
+        if self._identity_notice:
+            out["new_identity"] = self.NEW_IDENTITY_NOTICE
         return out
 
     def game_brief(self) -> dict:
@@ -7702,6 +7708,8 @@ class Session:
             self._relay_hit_feedback(shooter, victim, dmg, t)
 
     NEW_IDENTITY_LINE = "NEW MC IDENTITY: EVERY PHONE WILL NEED ONE TAP OR THE QR"
+    NEW_IDENTITY_NOTICE = ("NEW MC IDENTITY: EVERY PHONE NEEDS ONE TAP OR THE QR. ON A MATCH LAPTOP, COPY "
+                           "~/.brx-mcp/mc-install-secret FROM THE LAPTOP YOU USED BEFORE, THEN RESTART MC")
 
     def note_new_identity(self) -> None:
         """F552 (field 2026-10-17): MC made a new install identity at launch, so no phone's stored trust key matches
@@ -7711,6 +7719,7 @@ class Session:
         if self._identity_told:
             return
         self._identity_told = True
+        self._identity_notice = True
         self._on_feed(self._feed_alert("ALERT", self.NEW_IDENTITY_LINE))
         self._changed()
 

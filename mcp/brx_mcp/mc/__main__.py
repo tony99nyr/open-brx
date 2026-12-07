@@ -28,6 +28,42 @@ def _lan_ip() -> str:
         return "127.0.0.1"
 
 
+LAN_ADDRESS_POLL_S = 10.0
+
+
+def _moved_lan_address(current: str, found: str) -> str | None:
+    """F697: the address to hand out now, or None to keep `current`. A loopback answer means no network for the
+    moment (Wi-Fi off, between networks): keep the old address rather than publish 127.0.0.1."""
+    if not found or found == current or found.startswith("127."):
+        return None
+    return found
+
+
+async def _follow_lan_address(net, session, ip: str, port: int, *, lan_ip=None, interval: float = LAN_ADDRESS_POLL_S,
+                              rounds: int | None = None) -> None:
+    """F697 (field 2026-12-06): MC pinned its start-up address. The Mac changed networks, the mDNS advert failed and
+    the QR kept the old address. Every `interval` s, read the LAN address again; when it moves, hand out the new one
+    (the QR) and advertise mDNS on it. Only when MC picks its own address (no `--host`, no `--advertise`)."""
+    find = lan_ip or _lan_ip
+    current, n = ip, 0
+    while rounds is None or n < rounds:
+        n += 1
+        await asyncio.sleep(interval)
+        try:
+            new = _moved_lan_address(current, find())
+            if new is None:
+                continue
+            current = new
+            url = f"ws://{new}:{port}/ws"
+            loop = asyncio.get_running_loop()
+            ok = await asyncio.wait_for(loop.run_in_executor(None, net.readvertise, new), timeout=6)
+            session.refresh_join_info(net, url)
+            print(f"  network changed: MC is now at {url}" + ("" if ok else " (mDNS not advertised: QR or typed join)"), flush=True)
+            log.warning("LAN address moved to %s: QR and mDNS follow it (mDNS %s)", new, "up" if ok else "down")
+        except Exception as e:      # never let the watcher die quietly: log, then try again next round
+            log.warning("LAN address watch: %s: %s", type(e).__name__, e)
+
+
 def _check_advertise(value):
     """T3-A: `--advertise <ip>` swaps what the QR and mDNS hand out for a different address than the
     one `_lan_ip()` found -- WITHOUT touching where the socket binds (the bind always follows `--host`
@@ -342,6 +378,10 @@ def build(args):
                 # ever does finish, or MC advertises a service nothing tracks (deferred low)
                 real_net.abort_mdns()
                 print(f"  mDNS advertising failed ({type(e).__name__}: {e!r}) — QR/manual join still work")
+            if not args.host or args.host == "0.0.0.0":
+                if not advertise_override:
+                    real_net.addr_watch = asyncio.get_running_loop().create_task(   # held: a bare task can be collected
+                        _follow_lan_address(real_net, session, ip, real_net.port or args.ws_port))
             log.info("net: listening on %s", session.lan["ws_url"])
             # print the nodes line HERE (not in the pre-loop banner) so the REAL bound port shows —
             # the banner renders before this async bind, when the port is still 0/unbound.
@@ -405,7 +445,8 @@ def build(args):
         print(f"  match resumed: {resumed.upper()} (the snapshot named a match in play)", flush=True)
     if getattr(getattr(net, "trust", None), "identity_created", False):
         session.note_new_identity()      # F552: after the restore, so the line is not replaced by the saved feed
-        print(f"  {Session.NEW_IDENTITY_LINE}", flush=True)
+        from .mcid import new_identity_banner
+        print("\n".join(new_identity_banner(_home())), flush=True)   # F697: a box, not one line in the banner
 
     # F411 BUILD pieces: the real shelf lives next to armory.json; --demo/--ephemeral get a throwaway copy
     # so demo NEW ▸ never lands in (or wipes) the host's real pieces.json

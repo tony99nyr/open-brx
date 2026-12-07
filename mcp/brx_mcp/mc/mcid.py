@@ -126,6 +126,22 @@ def load_install_secret(data_dir: Path | None) -> tuple[bytes, bool]:
     return value, True
 
 
+def new_identity_banner(data_dir: Path | None) -> list[str]:
+    """F697 (field 2026-12-06): the lines MC prints at start when it made a NEW identity. One log line (F552) was not
+    enough: a match Mac without its secret made every phone scan the QR, and nobody saw why. A first install also
+    prints it, which is true and harmless."""
+    path = (Path(data_dir) / SECRET_FILE) if data_dir else Path(SECRET_FILE)
+    bar = "!" * 78
+    return [
+        bar,
+        "!!  NEW MC IDENTITY: EVERY PHONE NEEDS ONE TAP ON JOIN, OR THE QR.",
+        f"!!  MC found no install secret, so it made a new one: {path}",
+        "!!  On a match laptop, stop here and copy the secret from the laptop you used before,",
+        "!!  then start MC again. On a first install, carry on: this is expected.",
+        bar,
+    ]
+
+
 def read_install_secret(data_dir: Path) -> bytes | None:
     """The persisted secret if there is a valid one; never creates it (the bug-report CLI's view)."""
     try:
