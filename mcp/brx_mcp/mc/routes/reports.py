@@ -65,7 +65,7 @@ def routes(ctx) -> list[BaseRoute]:
             loop = asyncio.get_running_loop()
             res = await loop.run_in_executor(None, lambda: _report.build_report(
                 evidence, out_dir, sqlite_path=store_path, launch_id=launch_id, secrets=secrets, known=known,
-                field_wifi_path=getattr(s, "field_wifi_path", None)))
+                field_wifi_path=s.field_wifi_path))
         except _report.ReportLeak as e:
             return _err(str(e), 500)
         except Exception:

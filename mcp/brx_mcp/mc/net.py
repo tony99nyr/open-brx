@@ -25,6 +25,7 @@ import secrets
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
@@ -223,7 +224,7 @@ class NetServer:
         self.session_id = session_id or uuid.uuid4().hex[:8]
         # A60: MC's install identity. In memory unless the caller hands in a persisted one (`__main__`).
         self.trust = trust if trust is not None else TrustRegistry(None)
-        self.field_wifi_path = None   # demo/ephemeral builds inject their throwaway path
+        self.field_wifi_path: Path | None = None   # demo/ephemeral builds inject their throwaway path
         # F659: two MCs on one LAN. Phones prefer the one they last joined, else the newer `started_at`.
         self.started_at = E.now_ms()
         self.server_name = clean_server_name(socket.gethostname())

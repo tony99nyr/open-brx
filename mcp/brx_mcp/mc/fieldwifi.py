@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import unicodedata
 from pathlib import Path
+from typing import cast
 
 from ..storage import atomic_write_text, home_dir
 
@@ -23,7 +24,7 @@ def validate(ssid: object, password: object) -> dict[str, str]:
     if not isinstance(password, str) or (password != "" and
             (not 8 <= len(password) <= 63 or any(not 32 <= ord(c) <= 126 for c in password))):
         raise ValueError("Wi-Fi password must be empty for an open network or 8 to 63 printable ASCII characters")
-    return {"ssid": ssid, "password": password}
+    return {"ssid": cast(str, ssid), "password": password}   # ssid: a str, checked above
 
 
 def load(path: Path | None = None) -> dict[str, str] | None:

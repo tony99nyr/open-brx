@@ -34,7 +34,6 @@
   "TS2339 Property 'message' does not exist on type '{}'.": 1,
   "TS2339 Property 'reason' does not exist on type '{}'.": 1,
   "TS2339 Property 'sessionId' does not exist on type 'Hud'.": 1,
-  "TS2339 Property 'sync' does not exist on type 'Hud'.": 1,
   "TS2339 Property 'tab' does not exist on type 'never'.": 1,
   "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 1,
   "TS2345 Argument of type 'TransportBody' is not assignable to parameter of type '{ kind: any; body: any; t: any; }'.": 1,
@@ -253,7 +252,6 @@
   "TS2339 Property 'key' does not exist on type 'never'.": 1,
   "TS2339 Property 'renderDiag' does not exist on type 'Hud'.": 7,
   "TS2339 Property 'sessionId' does not exist on type 'Hud'.": 1,
-  "TS2339 Property 'sync' does not exist on type 'Hud'.": 5,
   "TS2551 Property '_briefing' does not exist on type 'Hud'. Did you mean '_fitBriefing'?": 1,
   "TS2551 Property '_chips' does not exist on type 'Hud'. Did you mean 'chips'?": 1,
   "TS2551 Property '_moments' does not exist on type 'Hud'. Did you mean '_moment'?": 1

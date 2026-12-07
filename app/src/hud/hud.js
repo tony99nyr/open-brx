@@ -47,6 +47,7 @@ export class Hud {
     // off, where a BLE scan finds nothing (location.js). Android 12+, iOS and the web never set it false.
     this.locationOn = true;
     this.mcFound = null;   // F659: {n, name} when more than one MC was in view at the join ("JOINED name (2 FOUND)")
+    /** @type {any} */ this.sync = null;   // app.js's 1 s sync poll (`hud.sync`): bound, pending, reach, ...
     this.cs = null;           // CONNECT AND SYNC: the flow's step ({stage, n?, msg?}), app.js; null when it is not running
     this.discovered = null;   // {url, at} a LAN-sweep hit MC never auto-joined — null once bound or nothing found
     this._joinConfirm = null; // {act, at} the armed/live two-tap guard on CONNECT / SCAN QR (below)

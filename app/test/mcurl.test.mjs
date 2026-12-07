@@ -104,4 +104,6 @@ test('F563: within 30 s of a cellular kick that dialled, every kick but Wi-Fi wa
   const wifi = { at: 0, why: 'wifi' };
   assert.equal(kickHeld('online', 500, wifi), true, 'the doubled event');
   assert.equal(kickHeld('cellular', 2000, wifi), false, 'Wi-Fi dropping back to cellular dials at once');
+  assert.equal(kickHeld('connect and sync', 10000, cell), false, 'a CONNECT AND SYNC tap is never held');
+  assert.equal(kickHeld('connect and sync', 100, wifi), false);
 });

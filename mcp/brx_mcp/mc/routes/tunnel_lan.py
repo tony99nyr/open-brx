@@ -11,7 +11,6 @@ def routes(ctx) -> list[BaseRoute]:
     s = ctx.s
     body = ctx.body
     _err = ctx.err
-    wifi_path = getattr(s, "field_wifi_path", None)
 
     async def tunnel(req):
         """A28.1: start / stop the public node socket. `lan.public` is the answer in every case."""
@@ -25,7 +24,7 @@ def routes(ctx) -> list[BaseRoute]:
             return _err(str(e), e.status)
 
     def field_wifi_shape():
-        saved = fieldwifi.load(wifi_path)
+        saved = fieldwifi.load(s.field_wifi_path)
         return {"ssid": saved["ssid"] if saved else None, "set": saved is not None,
                 "open": bool(saved is not None and saved["password"] == "")}
 
@@ -36,16 +35,16 @@ def routes(ctx) -> list[BaseRoute]:
         b = await body(req)
         password = b.get("password")
         if password is None:    # no password sent: keep the saved one, so a renamed network keeps its password
-            saved = fieldwifi.load(wifi_path)
+            saved = fieldwifi.load(s.field_wifi_path)
             password = saved["password"] if saved else None
         try:
-            fieldwifi.save(b.get("ssid"), password, wifi_path)
+            fieldwifi.save(b.get("ssid"), password, s.field_wifi_path)
         except ValueError as e:
             return _err(str(e))
         return JSONResponse(field_wifi_shape())
 
     async def field_wifi_delete(req):
-        fieldwifi.clear(wifi_path)
+        fieldwifi.clear(s.field_wifi_path)
         return JSONResponse(field_wifi_shape())
 
 

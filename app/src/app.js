@@ -1069,9 +1069,8 @@ async function runConnectSync() {
       openPanel: () => openWifiPanel(),
       isBound: () => !!transport && transport.state === 'bound',
       // a specifier network is never the default one, so neither `online` nor Capacitor's status fires for it: read
-      // the held Wi-Fi first (sweepForMc's online gate needs it), restart the dial ladder now (not kickDial: its cellular
-      // hold would drop this tap), then sweep
-      sweep: () => { refreshPreflight().catch(() => {}).then(() => { if (transport) transport.dialNow(); return sweepForMc(); }).catch(() => {}); },
+      // the held Wi-Fi first (sweepForMc's online gate needs it), restart the dial ladder now, then sweep
+      sweep: () => { refreshPreflight().catch(() => {}).then(() => { kickDial('connect and sync'); return sweepForMc(); }).catch(() => {}); },
       mcHost: () => { try { return settings.mcUrl ? new URL(settings.mcUrl).hostname : null; } catch (_) { return null; } },
       pending: () => (transport && transport.ring ? transport.ring.size : 0),
       synced: () => { const t = syncTrack(hud.sync, engine.state(), Date.now()); return !!t && t.stage === 'received'; },   // no track yet (no sync poll since a restart) is not proof

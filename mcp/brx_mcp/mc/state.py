@@ -609,6 +609,7 @@ class Session:
                                                       else (lambda: int(time.monotonic() * 1000)))
         self.clock_watch = ClockWatch(self.now_ms)    # F474: phones whose wall clock stepped after their sync
         self.scan_rows: list[ScanRow] = []
+        self.field_wifi_path: Path | None = None   # A93: None = the real home's field_wifi.json; demo/ephemeral builds set a scratch path
         self.lan: LanView = cast(LanView, lan or {"mode": "unknown", "ip": "0.0.0.0", "port": 0, "ws_url": "", "qr": ""})
         # A28.2: 8 url-safe chars, random per session, PERSISTED with the snapshot so an MC restart does
         # not invalidate every QR already printed and taped to a wall. It is readable by anyone on the
