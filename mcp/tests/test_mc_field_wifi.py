@@ -93,6 +93,7 @@ def test_welcome_is_lan_phone_only_and_is_read_fresh():
         fieldwifi.save("Field", "12345678", path)
         net = NetServer()
         net.field_wifi_path = path
+        net._advertised_host = "192.168.1.10"     # the address in MC's QR: its field Wi-Fi /24
         net.set_join(secret="join-secret", armed=True)
         a = asyncio.run(welcome(net, "192.168.1.40", "phone", "lan-1"))
         assert a["field_wifi"] == {"ssid": "Field", "password": "12345678"}
@@ -101,6 +102,12 @@ def test_welcome_is_lan_phone_only_and_is_read_fresh():
         assert b["field_wifi"]["password"] == "87654321"
         assert "field_wifi" not in asyncio.run(welcome(net, "203.0.113.9", "phone", "remote"))
         assert "field_wifi" not in asyncio.run(welcome(net, "192.168.1.42", "utility", "utility"))
+        # a VPN or tailnet peer counts as LAN for the join secret, but it is not on the field Wi-Fi
+        for host in ("100.101.102.103", "10.8.0.2", "fd7a:115c:a1e0::5", "192.168.2.40"):
+            assert "field_wifi" not in asyncio.run(welcome(net, host, "phone", "vpn-" + host)), host
+        assert asyncio.run(welcome(net, "::ffff:192.168.1.43", "phone", "mapped"))["field_wifi"]["ssid"] == "Field2"
+        fieldwifi.clear(path)
+        assert asyncio.run(welcome(net, "192.168.1.44", "phone", "cleared"))["field_wifi"] is None   # the phone drops its copy
 
 
 def test_report_bundle_and_snapshot_keep_password_out():
@@ -110,7 +117,8 @@ def test_report_bundle_and_snapshot_keep_password_out():
     from _report import make_evidence, members
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)
-        fieldwifi.save("Field", "12345678", root / "field_wifi.json")
+        # the name equals the password: the password must still count as a secret (an all-digit name is otherwise noise)
+        fieldwifi.save("12345678", "12345678", root / "field_wifi.json")
         s = Session(FakeCompiler(), FakeNet(), FakeArmory(demo_armory()))
         assert "12345678" not in json.dumps(s.snapshot())
         evidence, armory, _ = make_evidence(root)
@@ -121,3 +129,13 @@ def test_report_bundle_and_snapshot_keep_password_out():
         files = members(result.zip_path)
         assert "field_wifi.json" not in files
         assert all(b"12345678" not in data for data in files.values()), [name for name, data in files.items() if b"12345678" in data]
+
+
+def test_scrub_keeps_every_passphrase_shape():
+    from brx_mcp.mc import report
+    al = report.Aliaser()
+    al.add(report.WIFI, "12345678")
+    al.add(report.SECRET, "12345678")       # registered as a name first: still a secret
+    al.add(report.SECRET, "[abcdefgh")      # starts like an alias: still a secret
+    assert "12345678" in al.guard_values() and "[abcdefgh" in al.guard_values()
+    assert al.literal_pattern().search("pw 12345678 and [abcdefgh") is not None

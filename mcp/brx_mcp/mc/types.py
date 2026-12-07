@@ -2532,7 +2532,7 @@ class Welcome(TypedDict):
     server_t: int
     seq_hi: int
     node_key: str
-    field_wifi: NotRequired[FieldWifi]  # A93: LAN phone only; never in a snapshot or backhaul welcome
+    field_wifi: NotRequired[FieldWifi | None]  # A93: a phone on the field Wi-Fi only; null = none saved (drop the copy); never in a snapshot or backhaul welcome
 
 
 class Envelope(TypedDict):

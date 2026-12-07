@@ -903,9 +903,14 @@ export class Transport {
     this.ring.adoptSeqHi(Number(body.seq_hi));
     this._burstExtra = 0; this.clock.newBurst(); this.clock.seed(Number(body.server_t), this.now());
     this.reach = this._viaCurrent === 'backhaul' ? 'backhaul' : 'lan';   // A28.3: the live socket's path
-    // A93: MC sends the field Wi-Fi only over the LAN; a phone keeps it only from a LAN welcome, never the backhaul's
-    const fw = objectBody(body.field_wifi);
-    if (fw && this.reach === 'lan' && validFieldWifi(fw)) this._store(this._fieldWifiKey, JSON.stringify({ ssid: fw.ssid, password: fw.password }));
+    // A93: MC sends the field Wi-Fi only over the LAN; a phone keeps it only from a LAN welcome, never the backhaul's.
+    // `field_wifi: null` (MC saw this phone on the field Wi-Fi and has none saved) drops the stored one. A welcome without
+    // the key says nothing: MC could not place the phone on the field Wi-Fi (a VPN path, a venue net wider than /24).
+    if (this.reach === 'lan') {
+      const fw = objectBody(body.field_wifi);
+      if (fw && validFieldWifi(fw)) this._store(this._fieldWifiKey, JSON.stringify({ ssid: fw.ssid, password: fw.password }));
+      else if (body.field_wifi === null) this._remove(this._fieldWifiKey);
+    }
     const join = objectBody(body.join);
     if (join) {
       this._adoptSecret(typeof join.secret === 'string' ? join.secret : undefined);

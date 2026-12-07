@@ -63,6 +63,7 @@ from typing import Any, Iterable, Mapping
 from urllib.parse import urlencode
 
 from ..storage import home_dir
+from . import fieldwifi
 
 REPO_SLUG = "tony99nyr/open-brx"
 ISSUE_TEMPLATE = "bug_report.yml"
@@ -169,14 +170,19 @@ class Aliaser:
         self.counts: Counter[str] = Counter()              # category -> aliases handed out
         self.removed: Counter[str] = Counter()             # category -> replacements made
         self._literal: re.Pattern[str] | None = None
+        self.secrets: set[str] = set()                     # lower(raw) of every SECRET, whatever category it got first
 
     def add(self, category: str, raw: Any) -> str | None:
         if raw is None or isinstance(raw, bool):
             return None
+        secret = category == SECRET   # "[abcdefgh" is still a passphrase: the alias-shape skip is not for secrets
         value = str(raw).strip()
-        if not value or value.startswith("[") or value.lower() in ("none", "null", "unknown", "-", "\u2014"):
+        if not value or (not secret and (value.startswith("[") or value.lower() in ("none", "null", "unknown", "-", "\u2014"))):
             return None
         key = value.lower()
+        if secret:
+            self.secrets.update(v.lower() for v in _variants(value))
+            self._literal = None
         if key in self.by_raw:
             return self.by_raw[key][1]
         alias = self._next(category)
@@ -213,12 +219,15 @@ class Aliaser:
             self.removed[category] += 1
         return alias
 
+    def _scrubbable(self, key: str, raw: str) -> bool:
+        """Digit-only values are skipped as noise, except a secret of eight digits or more (a WPA passphrase)."""
+        return not raw.isdigit() or (len(raw) >= 8 and key in self.secrets)
+
     def literal_pattern(self) -> re.Pattern[str] | None:
         if self._literal is None:
             raws = sorted(self.raws.values(), key=len, reverse=True)
             # A WPA passphrase may be eight digits. It must be scrubbed even in free text.
-            raws = [r for r in raws if (not r.isdigit() or
-                    (len(r) >= 8 and self.by_raw.get(r.lower(), ("",))[0] == SECRET))
+            raws = [r for r in raws if self._scrubbable(r.lower(), r)
                     and (len(r) >= MIN_GUARD_LEN or self.by_raw.get(r.lower(), ("",))[0] in (PIN, SECRET, BLE))]
             if not raws:
                 return None
@@ -228,8 +237,7 @@ class Aliaser:
 
     def guard_values(self) -> list[str]:
         return [raw for key, raw in self.raws.items()
-                if len(raw) >= MIN_GUARD_LEN and (not raw.isdigit() or
-                   (len(raw) >= 8 and self.by_raw.get(key, ("",))[0] == SECRET)) and key not in _ALIAS_WORDS
+                if len(raw) >= MIN_GUARD_LEN and self._scrubbable(key, raw) and key not in _ALIAS_WORDS
                 and not _ALIAS_SHAPE.fullmatch(key)]
 
 
@@ -837,7 +845,6 @@ def build_report(evidence_dir: Path, out_dir: Path | None = None, *, armory_path
                     al.add(cat, v)
         _collect_armory(al, armory_path)
         _collect_roster(al, roster_path)
-        from . import fieldwifi
         saved_wifi = fieldwifi.load(field_wifi_path)
         if saved_wifi:
             al.add(WIFI, saved_wifi["ssid"])

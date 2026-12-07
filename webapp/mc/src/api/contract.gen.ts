@@ -2769,8 +2769,8 @@ export interface Welcome {
   server_t: number;
   seq_hi: number;
   node_key: string;
-  /** A93: LAN phone only; never in a snapshot or backhaul welcome */
-  field_wifi?: FieldWifi;
+  /** A93: a phone on the field Wi-Fi only; null = none saved (drop the copy); never in a snapshot or backhaul welcome */
+  field_wifi?: FieldWifi | null;
 }
 
 export interface Envelope {

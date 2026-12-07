@@ -26,6 +26,7 @@ import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from . import envelope as E
 from . import fieldwifi
@@ -386,6 +387,24 @@ class NetServer:
             host = self._host if self._host not in ("", "0.0.0.0", "::") else lan_ip()
         url = f"ws://{host}:{self._port}{self._ws_path}"
         return {"url": url, "session_id": self.session_id, "qr": url}
+
+    def on_field_wifi(self, ws) -> bool:
+        """A93: is this peer on the field Wi-Fi, so it may get the field Wi-Fi password? Its IPv4 address must share the
+        /24 of the address MC hands phones (the QR). A VPN or tailnet peer (private, so LAN for the join secret), an
+        IPv6 peer and an unreadable one get nothing. A venue net wider than /24 then gets nothing either: the phone
+        falls back to Android's Wi-Fi panel."""
+        import ipaddress
+        def v4(h: str | None):
+            h = str(h or "")
+            h = h[7:] if h.lower().startswith("::ffff:") else h
+            try:
+                ip = ipaddress.ip_address(h)
+            except ValueError:
+                return None
+            return ip if ip.version == 4 and not ip.is_loopback else None
+        peer = v4(_peer_host(ws))
+        mine = v4(urlparse(self.join_info()["url"]).hostname)
+        return bool(peer and mine and ipaddress.ip_network(f"{mine}/24", strict=False) == ipaddress.ip_network(f"{peer}/24", strict=False))
 
     # ---------------- A28.2 join (secret + public URL) ----------------
     def set_join(self, *, secret: str | None = None, pub: str | None = None,
@@ -922,10 +941,8 @@ class NetServer:
                    # A28.2: every welcome hands over both, so a phone that joined over the LAN before the
                    # tunnel existed — or typed the address — learns them without rescanning the QR.
                    "join": self.join_body()}
-        if rec.via == "lan" and rec.node_type != "utility":
-            saved_wifi = fieldwifi.load(self.field_wifi_path)
-            if saved_wifi is not None:
-                welcome["field_wifi"] = saved_wifi
+        if rec.via == "lan" and rec.node_type != "utility" and self.on_field_wifi(ws):
+            welcome["field_wifi"] = fieldwifi.load(self.field_wifi_path)   # null: none saved, the phone drops its copy
         if prior_utility_node_id:
             welcome["prior_utility_consumed"] = True
         if node_ctx:

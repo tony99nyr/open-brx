@@ -13,6 +13,10 @@ export const CS_MC_MS = 25_000;
 /** SYNCING fails when the count does not move for this long. */
 export const CS_SYNC_STALL_MS = 30_000;
 const POLL_MS = 500;
+/** `a.b.c` of a dotted IPv4 address, else null. */
+/** A dual-band router names its bands apart (`Field` and `Field-5G`): one network, as MC's `_ssid_base` (state.py). */
+const ssidBase = s => s.trim().replace(/[ _-]?(5|2\.4|2)\s?G(HZ)?$/i, '').toLowerCase() || s.trim().toLowerCase();
+const net24 = ip => (typeof ip === 'string' && /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip.split('.').slice(0, 3).join('.') : null);
 
 /** The button's one line for a step. `n` is the count left to send. */
 export function csLabel(s) {
@@ -39,7 +43,8 @@ const FAIL = {
  * @param {{
  *   android: boolean,
  *   fieldWifi: () => ({ssid: string, password: string}|null),
- *   wifiInfo: () => Promise<{wifi: boolean, ssid: string|null}|null>,
+ *   wifiInfo: () => Promise<{wifi: boolean, ssid: string|null, ipv4?: string|null}|null>,
+ *   mcHost?: () => string|null,
  *   joinWifi: (fw: {ssid: string, password: string}) => Promise<{ok: boolean, reason?: string}>,
  *   openPanel: () => Promise<boolean>,
  *   isBound: () => boolean,
@@ -58,11 +63,15 @@ export async function connectAndSync(d, onStep) {
   const waitFor = async (ok, ms) => { const end = d.now() + ms; while (!ok()) { if (d.now() >= end) return false; await d.sleep(POLL_MS); } return true; };
 
   if (!d.isBound()) {
-    // WI-FI: Android only. A phone already on the field Wi-Fi (or on a Wi-Fi it cannot name) goes straight to MC.
+    // WI-FI: Android only. A phone already on the field Wi-Fi goes straight to MC. Without a saved network or a name
+    // (Android 12+ hides it from the app) the phone's /24 against MC's last address decides; with neither, any Wi-Fi counts.
     if (d.android) {
       onStep({ stage: 'wifi' });
       const fw = d.fieldWifi();
-      const onField = i => !!i && i.wifi && (!fw || !i.ssid || i.ssid === fw.ssid);
+      const mcNet = net24((d.mcHost && d.mcHost()) || null);
+      const sure = i => !!((fw && i.ssid) || (mcNet && net24(i.ipv4)));   // can this reading tell field from not?
+      const onField = i => !!i && i.wifi && (fw && i.ssid ? ssidBase(i.ssid) === ssidBase(fw.ssid)
+        : !sure(i) || net24(i.ipv4) === mcNet);
       let info = await d.wifiInfo();
       if (!onField(info)) {
         const r = fw ? await d.joinWifi(fw) : { ok: false, reason: 'no_saved_wifi' };

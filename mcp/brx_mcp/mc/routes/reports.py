@@ -28,11 +28,6 @@ def routes(ctx) -> list[BaseRoute]:
             _report.PIN: [str(p.get("gun_id") or "") for p in players],
             _report.WIFI: [str(s.lan.get("ssid") or "")],
             _report.TAGGER: [], _report.BLE: []}
-        from .. import fieldwifi
-        saved_wifi = fieldwifi.load(getattr(s, "field_wifi_path", None))
-        if saved_wifi:
-            known[_report.WIFI].append(saved_wifi["ssid"])
-            known[_report.SECRET] = [saved_wifi["password"]]
         try:
             for rec in s.armory.list() or []:
                 known[_report.TAGGER].append(str(rec.get("sticker") or ""))

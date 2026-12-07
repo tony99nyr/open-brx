@@ -52,7 +52,7 @@ public class BrxNetPlugin extends Plugin {
     // the name is usually null, and MC judges the network by `wifiInfo`'s IPv4 instead).
     private volatile String heldSsid = null;
     private ConnectivityManager.NetworkCallback wifiCallback = null;
-    private ConnectivityManager.NetworkCallback joinCallback = null;   // CONNECT AND SYNC: held while the app runs
+    private volatile ConnectivityManager.NetworkCallback joinCallback = null;   // CONNECT AND SYNC: held while the app runs
 
     @Override
     public void load() {
@@ -363,7 +363,8 @@ public class BrxNetPlugin extends Plugin {
      *  10+), which also works while Android blocks that network after weak-signal drops. Android shows its own approval
      *  sheet. Resolves `{ok: true}` when the network is up (it becomes the held Wi-Fi that the sockets use), else
      *  `{ok: false, reason}`: `unsupported` (Android 9 or older), `no_ssid`, `unavailable` (refused, not in range, or
-     *  the timeout ran out) or `error`. Never rejects. The request stays registered: releasing it drops the network. */
+     *  the timeout ran out) or `error`. Never rejects. The request stays registered while its network is up (releasing it drops the network), and is
+     *  released when that network is lost. */
     @PluginMethod
     public void joinWifi(PluginCall call) {
         JSObject out = new JSObject();
@@ -391,7 +392,12 @@ public class BrxNetPlugin extends Plugin {
                 @Override public void onUnavailable() {
                     if (answered.compareAndSet(false, true)) { JSObject no = new JSObject(); no.put("ok", false); no.put("reason", "unavailable"); call.resolve(no); }
                 }
-                @Override public void onLost(Network network) { if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; } }
+                @Override public void onLost(Network network) {
+                    if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; }
+                    // Release the request once its network is gone: a held specifier request can stop Android's own
+                    // auto-join to saved networks, and the next match must rejoin by itself (cross-review r1).
+                    if (joinCallback == this) releaseJoin(manager);
+                }
             };
             joinCallback = cb;
             manager.requestNetwork(request, cb, timeoutMs);
