@@ -1,7 +1,7 @@
 // Lobby rendering for the phone HUD.
 import { MAX_TAG_LEN } from '../transport/contract.gen.js';
 import { syncTrack, chipHtml } from './synctrack.js';
-import { esc, OUTCOME_WORD, splitGun, discoveredRow, refusalWords, MC_URL_HINT, roleName, weaponArt, statBlock } from './shared.js';
+import { esc, OUTCOME_WORD, rejoinWifiButton, splitGun, discoveredRow, refusalWords, MC_URL_HINT, roleName, weaponArt, statBlock } from './shared.js';
 /** F366: the phone cannot rename a gamertag, only the host can (MC's ARMORY/KIT) — this only decides whether to
  *  show the note. Measured exactly as MC's `_check_tag` does (mcp/brx_mcp/mc/state.py): trimmed, upper-cased,
  *  then a plain character count against the generated MAX_TAG_LEN. A tag this long only reaches the phone at
@@ -267,6 +267,7 @@ export function _lobby(st, mode) {
     // from every phase — same `#mcurl` id, so this copy steps aside rather than duplicate it while that
     // panel is open (`onSetUrl` reads the input by id; app.js is another lane, so there can only be one).
     const diagHasJoin = this.diag.classList.contains('open');
+    let wifi = rejoinWifiButton(this.platform, st);   // F699: in a button row where the screen has one
     if (mode === 'connected') {
       foot = st.wsState === 'bound'
         ? `<div class="mclinked"><span class="unskew">MC LINKED ✓ — WAITING FOR KIT-OUT</span></div><div class="note">Mission Control has this gun. Your callsign and loadout arrive with the kit.</div>`
@@ -290,7 +291,9 @@ export function _lobby(st, mode) {
       // green treatment below tracks the same flag; `aria-pressed` says so explicitly, for a11y and so
       // a test can read the confirmed state without parsing a colour.
       foot = `${lead}<button class="ready ${st.ready ? '' : 'off'}" data-act="onReady" aria-pressed="${!!st.ready}"${refused}><span class="unskew">${st.ready ? 'READY ✓' : 'READY UP'}</span></button><div class="note" id="readynote">${this._readyNote(st)}</div>`;
-      status = `<div class="status" id="mcstatus">${this._statusLine(st, mode)}</div>${st.game ? '<button class="briefbtn" data-act="onBriefing"><span class="unskew">▤ BRIEFING</span></button>' : ''}`;
+      const brief = st.game ? '<button class="briefbtn" data-act="onBriefing"><span class="unskew">▤ BRIEFING</span></button>' : '';
+      status = `<div class="status" id="mcstatus">${this._statusLine(st, mode)}</div>${wifi ? `<div class="overbtns">${brief}${wifi}</div>` : brief}`;
+      wifi = '';   // F699: in the button row, not on a line of its own
     } else if (mode === 'over') {
       // F117: this is the one control gating the next match and it read as a status line — declarative label,
       // muted grey, 20px against the pre-match 26px, and the SAME classes as the genuinely inert STANDING BY
@@ -306,7 +309,8 @@ export function _lobby(st, mode) {
       const rw = st.result ? (OUTCOME_WORD[st.result.outcome] || null) : null;
       status = `<div class="status">${rw ? `<b class="oc ${esc(String(st.result.outcome))}">${rw}</b> · ` : ''}D ${st.deaths} · K ${st.kills != null ? st.kills : '—'}</div>` +
         `<div class="overbtns"><button class="briefbtn" data-act="onShowResults"><span class="unskew">▣ RESULTS</span></button>` +
-        `<button class="briefbtn" data-act="onShowHistory"><span class="unskew">▤ HISTORY</span></button></div>`;
+        `<button class="briefbtn" data-act="onShowHistory"><span class="unskew">▤ HISTORY</span></button>${wifi}</div>`;
+      wifi = '';
     } else if (mode === 'lobby' && !st.kitOpen && !st.ready) {
       // F-4 (2026-09-13): `engine.setReady` now accepts a lobby tap once the kit is closed — for a
       // player whose kit-out window ended (a push or re-push that landed) before they ever hit READY
@@ -324,10 +328,6 @@ export function _lobby(st, mode) {
       foot = `${lead}<button class="ready wait${st.ready ? ' on' : ''}" aria-disabled="true"><span class="unskew">${st.ready ? 'READY ✓ · STANDING BY' : 'STANDING BY'}</span></button><div class="note">${st.kitLocked ? 'The plates above are what you take in. Waiting for the host to start the countdown.' : 'Loadout is on the gun. Waiting for the host to start the countdown.'}</div>`;
       status = `<div class="status" id="mcstatus">${this._statusLine(st, mode)}</div>`;
     }
-    // F699 (field 2026-12-06): back from the field, Android had blocked the field Wi-Fi after a weak-signal drop, and only a
-    // tap on the network in Settings clears that block. With no MC link this opens the Internet panel: one tap there rejoins.
-    const wifi = this.platform === 'android' && st.wsState !== 'bound' && st.wsState !== 'rejected'
-      ? '<button class="briefbtn wifibtn" data-act="onRejoinWifi"><span class="unskew">⟲ REJOIN WI-FI</span></button>' : '';
     return `<div class="lobby"><div class="scan"></div><div class="edgeglow"></div>
       <div class="top"><span class="cs">${cs}</span><span class="row">${team}<span class="gid">${nm}-${tail}</span>${hpar}</span></div>${tagWarn}${plates}
       <div class="tr">${status}${wifi}</div><div class="foot">${foot}</div></div>`;

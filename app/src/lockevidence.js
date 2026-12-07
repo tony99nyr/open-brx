@@ -26,7 +26,9 @@ function write(storage, list) {
 }
 
 /** Saves one lock's evidence: `lock` is the engine's verdict ({at, match_id}), `lines` the log ring's lines and
- *  `frames` BrxLink's frame ring ({t, dir, f}). Takes the last LOCK_EVIDENCE_LINES and LOCK_EVIDENCE_FRAMES. */
+ *  `frames` BrxLink's frame ring ({t, dir, f}). Takes the last LOCK_EVIDENCE_LINES and LOCK_EVIDENCE_FRAMES.
+ *  @param {Storage|null|undefined} storage
+ *  @param {{lock?: {at?: number|null, match_id?: string|null}|null, lines?: any[], frames?: {t:any, dir:any, f:any}[], wall?: number}} [ev] */
 export function saveLockEvidence(storage, { lock, lines = [], frames = [], wall = Date.now() } = {}) {
   if (!storage) return null;
   const list = read(storage);
@@ -43,7 +45,8 @@ export function saveLockEvidence(storage, { lock, lines = [], frames = [], wall 
   return id;
 }
 
-/** The text block a log upload carries, and the newest id in it (null when nothing is saved). */
+/** The text block a log upload carries, and the newest id in it (null when nothing is saved).
+ *  @returns {{text: string|null, through: number|null}} */
 export function lockEvidenceBlock(storage) {
   const list = storage ? read(storage) : [];
   if (!list.length) return { text: null, through: null };

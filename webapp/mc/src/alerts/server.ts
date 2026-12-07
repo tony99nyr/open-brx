@@ -18,7 +18,7 @@ export const SERVER_ALERTS: Record<string, AlertDef> = {
   'server-not-reached': { sev: 'amber', text: 'NOT REACHED FOR {AGE}' },
   'armory-blocker-wrong-wifi': { sev: 'amber', text: 'WRONG WI-FI OR MC UNREACHABLE: JOIN THE PHONE TO THE FIELD WI-FI' },
   // F698 (field 2026-12-06): the phone names a Wi-Fi that is not MC's (a hotspot it auto-joined). Advisory: it may reach MC.
-  'server-off-field-wifi': { sev: 'amber', text: 'OFF THE FIELD WI-FI (ON "{SSID}", MC ON "{SSID}"): JOIN THE PHONE TO "{SSID}"' },
+  'server-off-field-wifi': { sev: 'amber', text: 'OFF THE FIELD WI-FI (ON "{SSID}", MC ON "{SSID}") | (ON {NET}.X, MC ON {NET}.X): JOIN THE PHONE TO "{SSID}" | THE FIELD WI-FI' },
   'armory-guncard-link-lost': {
     sev: 'amber', text: GUN_LINK_LOST,
     also: ['armory-blocker-not-powered', 'games-gun-not-powered', 'lobby-fault-row-waiting'],

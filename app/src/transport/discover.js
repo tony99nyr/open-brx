@@ -50,11 +50,11 @@ export const DEFAULT_SUBNETS = ['192.168.0', '192.168.1', '192.168.8', '192.168.
 /** F698 (field 2026-12-06): the preflight's Wi-Fi fields from BrxNet's `wifiInfo()`. With no native reading (web, the stage,
  *  an older APK) only `ssid` (null) changes and `ssid_ok` keeps the caller's Capacitor reading; `cellular_off` is left out,
  *  because unknown is not true.
- *  @param {{wifi:boolean, ssid:string|null, cellular:boolean}|null} info @param {boolean} ssidOk
- *  @returns {{ssid:string|null, ssid_ok:boolean, cellular_off?:boolean}} */
+ *  @param {{wifi:boolean, ipv4?:string|null, ssid:string|null, cellular:boolean}|null} info @param {boolean} ssidOk
+ *  @returns {{ssid:string|null, wifi_ip:string|null, ssid_ok:boolean, cellular_off?:boolean}} */
 export function wifiPreflight(info, ssidOk) {
-  if (!info) return { ssid: null, ssid_ok: ssidOk };
-  return { ssid: info.wifi ? info.ssid : null, ssid_ok: !!info.wifi, cellular_off: !info.cellular };
+  if (!info) return { ssid: null, wifi_ip: null, ssid_ok: ssidOk };
+  return { ssid: info.wifi ? info.ssid : null, wifi_ip: info.wifi ? info.ipv4 : null, ssid_ok: !!info.wifi, cellular_off: !info.cellular };
 }
 
 /** F696 (field 2026-12-06): the sweep ran once, before the phone was on Wi-Fi, and never again. A network that comes

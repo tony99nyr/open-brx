@@ -31,36 +31,37 @@ def _lan_ip() -> str:
 LAN_ADDRESS_POLL_S = 10.0
 
 
-def _moved_lan_address(current: str, found: str) -> str | None:
-    """F697: the address to hand out now, or None to keep `current`. A loopback answer means no network for the
-    moment (Wi-Fi off, between networks): keep the old address rather than publish 127.0.0.1."""
-    if not found or found == current or found.startswith("127."):
-        return None
-    return found
-
-
-async def _follow_lan_address(net, session, ip: str, port: int, *, lan_ip=None, interval: float = LAN_ADDRESS_POLL_S,
-                              rounds: int | None = None) -> None:
+async def _follow_lan_address(net, session, ip: str, port: int, *, lan_ip=None, ssid=None,
+                              interval: float = LAN_ADDRESS_POLL_S, rounds: int | None = None,
+                              mdns_timeout: float = 6) -> None:
     """F697 (field 2026-12-06): MC pinned its start-up address. The Mac changed networks, the mDNS advert failed and
-    the QR kept the old address. Every `interval` s, read the LAN address again; when it moves, hand out the new one
-    (the QR) and advertise mDNS on it. Only when MC picks its own address (no `--host`, no `--advertise`)."""
+    the QR kept the old address. Every `interval` s, read the network name and the LAN address again; when the address
+    moves, hand out the new one (the QR) first, then advertise mDNS on it (best effort). Only when MC picks its own
+    address (no `--host`, no `--advertise`)."""
     find = lan_ip or _lan_ip
+    if ssid is None:
+        from .netinfo import detect_ssid as ssid
     current, n = ip, 0
     while rounds is None or n < rounds:
         n += 1
         await asyncio.sleep(interval)
         try:
-            new = _moved_lan_address(current, find())
-            if new is None:
-                continue
+            loop = asyncio.get_running_loop()
+            new = find()
+            moved = bool(new) and new != current and not new.startswith("127.")
+            with contextlib.suppress(Exception):   # F698: the phones' OFF THE FIELD WI-FI line compares against this name
+                session.set_lan_ssid(await loop.run_in_executor(None, ssid), moved=moved)
+            if not moved:
+                continue    # unchanged, or loopback (no network for the moment): keep the old address, never publish 127.0.0.1
             current = new
             url = f"ws://{new}:{port}/ws"
-            with contextlib.suppress(Exception):   # F698: the phones' OFF THE FIELD WI-FI line compares against this name
-                from .netinfo import detect_ssid
-                session.lan["ssid"] = await asyncio.get_running_loop().run_in_executor(None, detect_ssid)
-            loop = asyncio.get_running_loop()
-            ok = await asyncio.wait_for(loop.run_in_executor(None, net.readvertise, new), timeout=6)
-            session.refresh_join_info(net, url)
+            net.move_host(new)
+            session.refresh_join_info(net, url)     # the QR moves even if mDNS hangs below
+            try:
+                ok = await asyncio.wait_for(loop.run_in_executor(None, net.readvertise, new), timeout=mdns_timeout)
+            except asyncio.TimeoutError:
+                net.abort_mdns()                     # the late thread unpublishes itself
+                ok = False
             print(f"  network changed: MC is now at {url}" + ("" if ok else " (mDNS not advertised: QR or typed join)"), flush=True)
             log.warning("LAN address moved to %s: QR and mDNS follow it (mDNS %s)", new, "up" if ok else "down")
         except Exception as e:      # never let the watcher die quietly: log, then try again next round
@@ -381,10 +382,9 @@ def build(args):
                 # ever does finish, or MC advertises a service nothing tracks (deferred low)
                 real_net.abort_mdns()
                 print(f"  mDNS advertising failed ({type(e).__name__}: {e!r}) — QR/manual join still work")
-            if not args.host or args.host == "0.0.0.0":
-                if not advertise_override:
-                    real_net.addr_watch = asyncio.get_running_loop().create_task(   # held: a bare task can be collected
-                        _follow_lan_address(real_net, session, ip, real_net.port or args.ws_port))
+            if (not args.host or args.host == "0.0.0.0") and not advertise_override:
+                real_net.addr_watch = asyncio.get_running_loop().create_task(   # held: a bare task can be collected
+                    _follow_lan_address(real_net, session, ip, real_net.port or args.ws_port))
             log.info("net: listening on %s", session.lan["ws_url"])
             # print the nodes line HERE (not in the pre-loop banner) so the REAL bound port shows —
             # the banner renders before this async bind, when the port is still 0/unbound.
@@ -449,7 +449,8 @@ def build(args):
     if getattr(getattr(net, "trust", None), "identity_created", False):
         session.note_new_identity()      # F552: after the restore, so the line is not replaced by the saved feed
         from .mcid import new_identity_banner
-        print("\n".join(new_identity_banner(_home())), flush=True)   # F697: a box, not one line in the banner
+        from ..storage import home_dir
+        print("\n".join(new_identity_banner(home_dir())), flush=True)   # F697: a box, not one line in the banner
 
     # F411 BUILD pieces: the real shelf lives next to armory.json; --demo/--ephemeral get a throwaway copy
     # so demo NEW ▸ never lands in (or wipes) the host's real pieces.json

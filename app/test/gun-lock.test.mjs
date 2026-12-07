@@ -302,7 +302,10 @@ test('F694: a locked gun whose relink waits for the headset reads rearming, and 
   h.eng.onBleDropped();
   assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'control: locked and no link is the power-cycle ask');
   assert.equal(h.eng.statusBody().gun_locked, true);
-  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock() });   // the power-cycled gun answered `$VERSION ?`: the link waits
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), answered: false });   // a `$VERSION` timeout: a wedged gun times out too
+  assert.equal(h.eng._gunRecoveryPhase(), 'power_cycle', 'a timeout proves no restart: still the power-cycle ask');
+  assert.equal(h.eng.statusBody().gun_locked, true);
+  h.eng.setHeadsetJoin({ state: 'joining', since: h.clock(), answered: true });   // the power-cycled gun answered `$VERSION ?`: the link waits
   assert.equal(h.eng.state().gunLocked, true, 'the verdict stays until the recovery head lands');
   assert.equal(h.eng.state().gunRecovery, 'rearming', 'the HUD says KEEP POWER ON, not power-cycle again');
   assert.equal(h.eng.statusBody().gun_locked, undefined, 'MC clears its POWER-CYCLE claim while the phone recovers');

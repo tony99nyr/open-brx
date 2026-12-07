@@ -574,7 +574,8 @@ function GunCard({ g }: { g: ReadinessRow }) {
             if (sev === 'amber') {
               const lost = id === 'armory-nodecard-outbox-lost' ? /\b(\d+) FACTS? LOST\b/i.exec(line)?.[1] : null;
               const short = lost ? `${lost} ${lost === '1' ? 'fact' : 'facts'} lost`
-                : id === 'armory-amber-app-older-field' ? 'App update needed' : 'Gun needs attention';
+                : id === 'armory-amber-app-older-field' ? 'App update needed'
+                : id === 'server-off-field-wifi' ? 'Phone off field Wi-Fi' : 'Gun needs attention';   // F698: the phone, not the gun
               return <ItemChip key={`${i}-${b}`} id={id} sev={sev} short={short} detail={line} />;
             }
             return <Alert key={`${i}-${b}`} id={id} sev={sev} variant="row">{line}</Alert>;

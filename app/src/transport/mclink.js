@@ -68,6 +68,7 @@ export class McLink {
     /** @type {Transport|null} */ this.userDial = null;
     /** @type {Transport|null} */ this.firstContactDial = null;
     this.sweeping = false;
+    this.sweepAgain = false;   // F696: a sweep asked for while one runs runs once more after it, on a fresh network reading
     /** @type {Map<string, number>} */ this.refusedAt = new Map();
   }
 
@@ -147,20 +148,26 @@ export class McLink {
    *  sweep?:(options:import('./discover.js').SweepOptions)=>Promise<string|null>}} options */
   async sweepHud({ isBound, isOnline, getNetworkStatus, joinUrl, remembered, wsFactory, isPaused,
                    log, onFound, sweep = sweepForMc }) {
-    if (this.sweeping) return;
+    // F696 (field 2026-12-06): the boot sweep ran before the phone joined Wi-Fi, and the network-up sweep that came while
+    // it still ran was dropped, so the field subnet was never swept. A request during a sweep now runs one more, after it.
+    if (this.sweeping) { this.sweepAgain = true; return; }
     this.sweeping = true;
-    try {
+    const once = async () => {
       if (isBound() || !isOnline()) return;
       let localIp = null;
       try { localIp = localIpFrom(await getNetworkStatus()); } catch (_) { /* ignore */ }
       const plan = sweepPlan({ localIp, joinUrl: joinUrl() });   // read after the network wait, as before
       const urlAtStart = remembered();
-      const shouldStop = () => isBound() || remembered() !== urlAtStart;
+      // a new request (the network came back) stops this pass: the next one reads the new address first
+      const shouldStop = () => isBound() || remembered() !== urlAtStart || this.sweepAgain;
       log(`sweeping for Mission Control on ${plan.subnets.map(sn => sn + '.x').join(', ')} :${plan.ports.join('/')}…`, 'li');
       const found = await sweep({ ...plan, wsFactory, shouldStop, isPaused,
         onSubnet: sn => log(`sweep: ${sn}.0/24`, 'li'), onEvent: sweepLogger(log) });   // F294: why it missed
       if (!found) { if (!shouldStop()) log('sweep found no Mission Control — QR/manual join', 'li'); return; }
-      if (!shouldStop()) onFound(found, 'sweep');
-    } finally { this.sweeping = false; }
+      if (!shouldStop()) { onFound(found, 'sweep'); this.sweepAgain = false; }   // found: no second suggestion
+    };
+    try {
+      do { this.sweepAgain = false; await once(); } while (this.sweepAgain);
+    } finally { this.sweeping = false; this.sweepAgain = false; }
   }
 }

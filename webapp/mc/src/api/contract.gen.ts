@@ -1483,6 +1483,9 @@ export interface Preflight {
   /** F698 (A92): the Wi-Fi the phone holds, by name; null when Android will not say (no location permission, location
    *  off) or off Wi-Fi. MC compares it with its own network (`lan.ssid`). Optional: an older app sends none. */
   ssid?: string | null;
+  /** F698 (A92): the phone's IPv4 on the Wi-Fi it holds (no permission needed), so MC can tell a phone off its network
+   *  by the /24 when Android will not name the network. Null off Wi-Fi. Optional. */
+  wifi_ip?: string | null;
 }
 
 /** One player or utility node in `State.snapshot()`.

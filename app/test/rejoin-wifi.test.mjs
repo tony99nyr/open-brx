@@ -8,12 +8,13 @@ import { loadStates, renderHtml } from './hud-html-harness.mjs';
 // the templates schedule a focus read on `document` (as hud-html.test.mjs stubs it)
 globalThis.document = globalThis.document || { activeElement: null, querySelector: () => null };
 const states = loadStates(fileURLToPath(new URL('./fixtures/hud-html-states.json', import.meta.url)));
-const lobbies = Object.entries(states).filter(([, f]) => renderHtml(f).screen.includes('class="lobby"'));
+const lobbies = Object.entries(states).filter(([, f]) => /class="lobby( result rv)?"/.test(renderHtml(f).screen));   // the result screen too
 const BTN = 'data-act="onRejoinWifi"';
 const render = (f, platform, wsState) => renderHtml({ ...f, state: { ...f.state, wsState }, hud: { ...(f.hud || {}), platform } }).screen;
 
 test('F699: an Android phone with no MC link gets REJOIN WI-FI on every lobby-family screen', () => {
   assert.ok(lobbies.length >= 3, `control: the fixtures hold lobby screens (${lobbies.length})`);
+  assert.ok(lobbies.some(([, f]) => renderHtml(f).screen.includes('class="lobby result')), 'control: and a result screen');
   for (const [name, f] of lobbies) {
     for (const ws of ['closed', 'connecting', 'open']) assert.ok(render(f, 'android', ws).includes(BTN), `${name} ${ws}`);
   }

@@ -2,7 +2,7 @@
 import { AWARDS, MEDALS } from '../transport/contract.gen.js';
 import { medalChip, medalIcon } from './medalicons.js';
 import { syncTrack, trackHtml } from './synctrack.js';
-import { TEAM_COLOR, TEAM_INK, TEAM_TID, teamChip, pad2, mmss, num, esc, accShown, OUTCOME_WORD, MEDAL_LABEL } from './shared.js';
+import { TEAM_COLOR, TEAM_INK, TEAM_TID, teamChip, pad2, mmss, num, esc, accShown, OUTCOME_WORD, MEDAL_LABEL, rejoinWifiButton } from './shared.js';
 import { OWNERSHIP_SCORED_MODES } from '../transport/contract.gen.js';
 const mmssS = s => mmss(Math.max(0, Number(s) || 0) * 1000);   // the wire carries possession in SECONDS
 // Domination (types.py OWNERSHIP_SCORED_MODES) scores POINTS, one per owned hill per second, in the same `held_s` and
@@ -249,7 +249,7 @@ export function _result(st) {
       <div class="rbody">${body}</div>
       ${tab === 'awards' ? '' : holdStrip + honorStrip + afterStrip}
       <div class="rstats"${tilesHidden ? ' hidden' : ''} style="grid-template-columns:repeat(${tiles.n},minmax(0,1fr))">${tiles.html}</div>
-      <div class="rfoot foot"><div class="fl">${track || ret}${pass}${mcv}${sess}</div>
+      <div class="rfoot foot"><div class="fl">${track || ret}${pass}${mcv}${sess}</div>${rejoinWifiButton(this.platform, st)}
         <button class="ready ${reopened ? 'ghost' : ''}" data-act="${reopened ? 'onCloseView' : 'onEndOk'}"><span class="unskew">${reopened ? 'CLOSE' : 'OK'}</span></button></div></div>`;
   }
 

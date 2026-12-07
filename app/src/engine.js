@@ -875,7 +875,7 @@ export class Engine {
     this.gun = null;                // {name, tail, fw?}
     this.bleUp = false; this.wsState = 'offline';
     this.gunFlapping = null;        // bench 2026-09-17: {count, next_retry_at} while the gun keeps dropping the link (BrxLink.flapping)
-    this.headsetJoin = null;        // F293: {state: 'joining'|'not_joined'|'joined', since} from BrxLink's `$VERSION` probe (BrxLink.headsetJoin)
+    this.headsetJoin = null;        // F293: {state: 'joining'|'not_joined'|'joined', since, answered} from BrxLink's `$VERSION` probe (BrxLink.headsetJoin)
     this.player = null; this.team = null; this.roster = []; this.config = null; this.frames = null;
     this.start = null;              // {match_id, go_live_t, seq, countdown_s, session?}: `session` is the MC session it arrived under (L5)
     this.matchId = null;
@@ -2551,7 +2551,7 @@ export class Engine {
   /** F293: BrxLink's headset state. The first `joined` reading clears the flap warnings at once: the headset
    *  answered, so HEADSET OFF? is no longer true (it used to wait out the link's 30 s hold timer). */
   setHeadsetJoin(h) {
-    const next = h && h.state ? { state: h.state, since: h.since ?? null } : null;
+    const next = h && h.state ? { state: h.state, since: h.since ?? null, answered: !!h.answered } : null;   // F694: `answered`
     const same = JSON.stringify(next) === JSON.stringify(this.headsetJoin);
     if (same && !(next && next.state === 'joined' && this.gunFlapping)) return;
     this.headsetJoin = next;
@@ -8471,7 +8471,9 @@ export class Engine {
     const r = this._gunRecovery;
     if (r) return r.nextAt == null && !r.writing ? 'retry_exhausted' : 'rearming';
     if (!this.gunLocked) return null;
-    return !this.bleUp && this.headsetJoin && this.headsetJoin.state === 'joining' ? 'rearming' : 'power_cycle';
+    // F694: only a gun that ANSWERED `?` has restarted; a `$VERSION` timeout also reads `joining`, and a wedged gun times out
+    const hj = this.headsetJoin;
+    return !this.bleUp && hj && hj.state === 'joining' && hj.answered ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
   _tMinusMs(now) { return this.phase === 'armed' && this.goLiveT ? Math.max(0, this.goLiveT - now) : null; }

@@ -678,6 +678,9 @@ export class MockBackend implements Api {
    *  socket to arrange. */
   // Bench 2026-09-17: `?mock&flap=1` shows GUN-C with its headset off, so its phone reports `gun_flapping`.
   private demoFlap = typeof location !== 'undefined' && new URLSearchParams(location.search).get('flap') === '1';
+  // F697 / F698 (field 2026-12-06): `?newidentity=1` raises MC's NEW MC IDENTITY notice, `?offwifi=1` puts GUN-F's phone on a hotspot
+  private demoNewIdentity = typeof location !== 'undefined' && new URLSearchParams(location.search).get('newidentity') === '1';
+  private demoOffWifi = typeof location !== 'undefined' && new URLSearchParams(location.search).get('offwifi') === '1';
   private demoLastStale = typeof location !== 'undefined' && new URLSearchParams(location.search).get('laststale') === '1';
   /** `?mock&nossid=1` — MC could not read the phone's Wi-Fi network name (any platform without a
    *  detector), so the REACH block must print "LAN · ip:port", never a mode word standing in for one. */
@@ -962,6 +965,7 @@ export class MockBackend implements Api {
       // held its link past the 10 s a headless gun cannot survive. After the push the echo takes over.
       const flapping = !red && this.demoFlap && sticker === 'GUN-C';
       if (!red && this.demoObs.has('outbox') && sticker === 'GUN-A') ambers.push("12 FACTS LOST FROM THE PHONE OUTBOX: CHECK THIS PLAYER'S RECAP BY HAND");   // O6: state.py outbox_lost_line
+      if (!red && this.demoOffWifi && sticker === 'GUN-F') ambers.push('OFF THE FIELD WI-FI (ON "Pixel hotspot", MC ON "FieldNet"): JOIN THE PHONE TO "FieldNet"');   // F698: state.py off_field_wifi_line
       if (flapping) ambers.push(GUN_FLAPPING_LINE);   // one steady amber, as `state.py readiness()` writes it
       const confirming = !red && !this.pushed && sticker === 'GUN-F';
       if (confirming) ambers.push('HEADSET CONFIRMING (LINK 4 S)');
@@ -1199,7 +1203,8 @@ export class MockBackend implements Api {
       // whenever the game's end state is MC's call (a frag cap, or an objective win_by) — which is the
       // only condition under which a phone with no backhaul changes what the players should do.
       // F659: the mock never raises `new_phone` (`NEW PHONE JOINED`): it has no LAN hello to be the first of.
-      notices: notice ? { mc_verify: notice } : {},
+      notices: { ...(notice ? { mc_verify: notice } : {}),
+        ...(this.demoNewIdentity && !['armed', 'live'].includes(this.phase) ? { new_identity: 'NEW MC IDENTITY: EVERY PHONE NEEDS ONE TAP OR THE QR' } : {}) },
       start: sessionStartView(this.start_ ? { ...clone(this.start_), per_node: Object.fromEntries(
         Object.entries(this.start_.per_node ?? {}).map(([pid, view]) => {
           const node_id = this.players.find(p => p.player_id === pid)?.node_id;

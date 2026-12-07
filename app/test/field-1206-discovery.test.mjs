@@ -31,6 +31,29 @@ test('F696: the HUD sweep reads the address from its status source', async () =>
   assert.equal(plan.subnets[0], '10.9.8');
 });
 
+test('F696: a sweep asked for while one runs runs once more after it, with a fresh address', async () => {
+  const mc = new McLink({ policy: { sweep: 'hud' } });
+  const plans = [];
+  let ip = null, release;
+  const first = new Promise(r => { release = r; });
+  const opts = { isBound: () => false, isOnline: () => true,
+    getNetworkStatus: async () => ({ wifi: !!ip, ipv4: ip, ssid: null, cellular: false }),
+    joinUrl: () => null, remembered: () => '', wsFactory: () => null, isPaused: () => false, log: () => {},
+    onFound: () => {}, sweep: async p => { plans.push(p.subnets[0]); if (plans.length === 1) await first; return null; } };
+  const stops = [];
+  opts.sweep = async p => { plans.push(p.subnets[0]); if (plans.length === 1) { await first; stops.push(p.shouldStop()); } return null; };
+  const boot = mc.sweepHud(opts);              // the boot sweep, before the phone is on Wi-Fi
+  await new Promise(r => setTimeout(r, 0));
+  ip = '192.168.8.40';
+  await mc.sweepHud(opts);                     // the network-up sweep, while the boot sweep still runs
+  await mc.sweepHud(opts);                     // a second request folds into the same re-run
+  release();
+  await boot;
+  assert.equal(plans.length, 2);
+  assert.equal(plans[1], '192.168.8');
+  assert.deepEqual(stops, [true], 'the new request stopped the running pass at its next check');
+});
+
 test('F696: wifiInfo is null off Android, with no plugin method, or when the call throws, and cleans its fields', async () => {
   assert.equal(await nativeWifiInfo({ capacitor: web, plugin: { wifiInfo: async () => ({ ipv4: '1.2.3.4' }) } }), null);
   assert.equal(await nativeWifiInfo({ capacitor: android, plugin: {} }), null);
@@ -57,7 +80,7 @@ test('F699: openWifiPanel calls the plugin on Android and reports false elsewher
 
 test('F698: the preflight reports the held Wi-Fi by name, cellular as read, and keeps Capacitor\'s reading with no native one', async () => {
   const { wifiPreflight } = await import('../src/transport/discover.js');
-  assert.deepEqual(wifiPreflight({ wifi: true, ssid: 'FieldNet', cellular: false }, false), { ssid: 'FieldNet', ssid_ok: true, cellular_off: true });
-  assert.deepEqual(wifiPreflight({ wifi: false, ssid: 'Old', cellular: true }, true), { ssid: null, ssid_ok: false, cellular_off: false });
-  assert.deepEqual(wifiPreflight(null, true), { ssid: null, ssid_ok: true }, 'unknown cellular is left out, never true');
+  assert.deepEqual(wifiPreflight({ wifi: true, ipv4: '192.168.8.40', ssid: 'FieldNet', cellular: false }, false), { ssid: 'FieldNet', wifi_ip: '192.168.8.40', ssid_ok: true, cellular_off: true });
+  assert.deepEqual(wifiPreflight({ wifi: false, ipv4: null, ssid: 'Old', cellular: true }, true), { ssid: null, wifi_ip: null, ssid_ok: false, cellular_off: false });
+  assert.deepEqual(wifiPreflight(null, true), { ssid: null, wifi_ip: null, ssid_ok: true }, 'unknown cellular is left out, never true');
 });

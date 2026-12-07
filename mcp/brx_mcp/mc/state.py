@@ -367,12 +367,36 @@ CLOCK_NOT_SYNCED = "CLOCK NOT SYNCED: WAIT FOR THE PHONE TO SYNC"
 WRONG_WIFI = "WRONG WI-FI OR MC UNREACHABLE: JOIN THE PHONE TO THE FIELD WI-FI"
 
 
-def off_field_wifi_line(phone_ssid: object, mc_ssid: object) -> str | None:
-    """F698 (A92, field 2026-12-06): the phone names a Wi-Fi that is not MC's. A phone that joined a hotspot reached MC
-    over backhaul and looked fine, but it would never sync on the field Wi-Fi. None when either name is unknown."""
-    if not (isinstance(phone_ssid, str) and phone_ssid and isinstance(mc_ssid, str) and mc_ssid) or phone_ssid == mc_ssid:
+def _ssid_base(name: str) -> str:
+    """A dual-band router names its bands apart (`Field` and `Field-5G`): one network for this check."""
+    base = re.sub(r"[ _-]?(5|2\.4|2)\s?G(HZ)?$", "", name.strip(), flags=re.I).lower()
+    return base or name.strip().lower()     # a name that is only a band stays itself
+
+
+def _net24(ip: object) -> str | None:
+    parts = ip.split(".") if isinstance(ip, str) else []
+    return ".".join(parts[:3]) if len(parts) == 4 and all(p.isdigit() for p in parts) and parts[0] not in ("0", "127") else None
+
+
+def off_field_wifi_line(phone_ssid: object, mc_ssid: object, phone_ip: object = None, mc_ip: object = None) -> str | None:
+    """F698 (A92, field 2026-12-06): the phone holds a Wi-Fi that is not MC's. A phone that joined a hotspot reached MC
+    over backhaul and looked fine, but it would never sync on the field Wi-Fi. By name when both are known (Android 12
+    and later give the phone's name only with a location permission the app does not hold), else by the /24 of the
+    phone's Wi-Fi address against MC's. None when neither pair can say."""
+    named = lambda s: isinstance(s, str) and bool(s.strip())
+    if named(phone_ssid):   # a phone writes this: an SSID is at most 32 bytes, and no control character reaches the board
+        phone_ssid = "".join(c for c in str(phone_ssid) if c.isprintable() and c != '"')[:32]
+    to = f'"{mc_ssid}"' if named(mc_ssid) else "THE FIELD WI-FI"
+    if named(phone_ssid) and named(mc_ssid):
+        if _ssid_base(str(phone_ssid)) == _ssid_base(str(mc_ssid)):
+            return None
+        return f'OFF THE FIELD WI-FI (ON "{phone_ssid}", MC ON "{mc_ssid}"): JOIN THE PHONE TO {to}'
+    pn, mn = _net24(phone_ip), _net24(mc_ip)
+    if not pn or not mn or pn == mn:
         return None
-    return f'OFF THE FIELD WI-FI (ON "{phone_ssid}", MC ON "{mc_ssid}"): JOIN THE PHONE TO "{mc_ssid}"'
+    return f"OFF THE FIELD WI-FI (ON {pn}.X, MC ON {mn}.X): JOIN THE PHONE TO {to}"
+
+
 TUNNEL_DOWN_ACT = "TUNNEL DOWN: TURN THE TUNNEL ON IN REACH"
 IDENTITY_REVERTED = "IDENTITY REVERTED: RE-STAMP $NAME"
 GUN_DID_NOT_ANSWER = "GUN DID NOT ANSWER CONFIG: CHECK THE HEADSET IS ON, THEN RE-PUSH"
@@ -1024,6 +1048,15 @@ class Session:
         n.on_return(lambda nid: self._touch(nid, stale=False))
         n.on_disconnect(self._on_disconnect)
         self.refresh_join_info(n)
+
+    def set_lan_ssid(self, ssid: str | None, *, moved: bool = False) -> None:
+        """F698: the network MC is on, for the phones' OFF THE FIELD WI-FI line. An empty reading keeps the last name (a
+        reader that failed once), unless MC's address just moved: then the old name is wrong, and the line falls back
+        to comparing addresses. Tells the console only on a change."""
+        new = ssid or (None if moved else self.lan.get("ssid"))
+        if new != self.lan.get("ssid"):
+            self.lan["ssid"] = new
+            self._notify_listeners()
 
     def refresh_join_info(self, net=None, fallback_url: str = "") -> bool:
         """O8: the ONE place `join_info()` is read (start-up attach, and `__main__` after the bind). A failure is logged with
@@ -6481,7 +6514,8 @@ class Session:
                     blockers.append(not_reached_line(self._human_age(max(0, age)).upper(), pub == "error"))
                 else:
                     blockers.append(WRONG_WIFI)
-            if off := off_field_wifi_line(pf.get("ssid"), self.lan.get("ssid")):
+            mc_host = (self.lan.get("ws_url") or "").split("//")[-1].split(":")[0]
+            if off := off_field_wifi_line(pf.get("ssid"), self.lan.get("ssid"), pf.get("wifi_ip"), mc_host):
                 ambers.append(off)   # F698: amber, never a gate: the phone may well reach MC, as a backhaul phone does
             # Bench 2026-09-17: the config-push ack, read early so the flapping amber below can tell
             # an UNPROVEN headset from one that already answered THIS push. `self.acks` survives a

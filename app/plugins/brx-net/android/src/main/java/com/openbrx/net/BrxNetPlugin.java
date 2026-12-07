@@ -47,7 +47,8 @@ public class BrxNetPlugin extends Plugin {
     // Wi-Fi it thinks nobody needs, and it names the Wi-Fi network itself, never a VPN over it.
     private volatile Network heldWifi = null;
     // F698: the held network's SSID, from its capabilities (Android 12+ hands it over only to a callback made with
-    // FLAG_INCLUDE_LOCATION_INFO, and only with the location permission the BLE scan already holds).
+    // FLAG_INCLUDE_LOCATION_INFO, and only with a location permission: Android 12 and later scan BLE without one, so there
+    // the name is usually null, and MC judges the network by `wifiInfo`'s IPv4 instead).
     private volatile String heldSsid = null;
     private ConnectivityManager.NetworkCallback wifiCallback = null;
 
@@ -62,14 +63,14 @@ public class BrxNetPlugin extends Plugin {
             .build();
         wifiCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             ? new ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
-                @Override public void onAvailable(Network network) { heldWifi = network; }
+                @Override public void onAvailable(Network network) { if (!network.equals(heldWifi)) heldSsid = null; heldWifi = network; }
                 @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
                     if (network.equals(heldWifi) && caps.getTransportInfo() instanceof WifiInfo) heldSsid = cleanSsid(((WifiInfo) caps.getTransportInfo()).getSSID());
                 }
                 @Override public void onLost(Network network) { if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; } }
             }
             : new ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(Network network) { heldWifi = network; }
+                @Override public void onAvailable(Network network) { if (!network.equals(heldWifi)) heldSsid = null; heldWifi = network; }
                 @Override public void onLost(Network network) { if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; } }
             };
         try { manager.requestNetwork(request, wifiCallback); } catch (RuntimeException e) { wifiCallback = null; }

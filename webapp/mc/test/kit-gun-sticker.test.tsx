@@ -32,9 +32,21 @@ describe('F700 KIT rows name the gun', () => {
   it('with no armory row, the live phone\'s gun name; with neither, no tag', async () => {
     const d = await demo();
     const [a, b] = d.state.players.filter(p => p.gun_id);
-    const { out } = await rows([], s => ({ ...s, nodes: s.nodes.map(n => n.player_id === a.player_id ? { ...n, gun_name: 'NAMED-GUN' }
-      : n.player_id === b.player_id ? { ...n, gun_name: undefined } : n) }));
-    expect(out[a.player_id]).toBe('NAMED-GUN');
+    // a field gun: `$NAME` is its sticker id, and the claim stored that name as the player's gun id
+    const { out } = await rows([], s => ({ ...s,
+      players: s.players.map(p => p.player_id === a.player_id ? { ...p, gun_id: 'STK-NINE' } : p),
+      nodes: s.nodes.map(n => n.player_id === a.player_id ? { ...n, gun_name: 'STK-NINE', gun_tail: 'AB12' }
+        : n.player_id === b.player_id ? { ...n, gun_name: undefined } : n) }));
+    expect(out[a.player_id]).toBe('STK-NINE');
     expect(out[b.player_id]).toBeNull();
+  });
+
+  it('a player moved to another gun never shows the old gun\'s name from their phone', async () => {
+    const d = await demo();
+    const [a] = d.state.players.filter(p => p.gun_id);
+    const { out } = await rows([], s => ({ ...s,
+      players: s.players.map(p => p.player_id === a.player_id ? { ...p, gun_id: 'NEW-GUN-ID' } : p),
+      nodes: s.nodes.map(n => n.player_id === a.player_id ? { ...n, gun_name: 'OLD-GUN', gun_tail: 'OLD-TAIL' } : n) }));
+    expect(out[a.player_id]).toBeNull();
   });
 });

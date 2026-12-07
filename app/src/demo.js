@@ -293,7 +293,7 @@ export function startDemo({ engine, log }) {
       // 'joined': the first hds.N reading, and the link comes up.
       headsetJoin: state => {
         if (state === 'joined') { engine.setHeadsetJoin({ state, since: Date.now() }); engine.onBleConnected(); return; }
-        engine.onBleDropped(); engine.setGunFlapping(null); engine.setHeadsetJoin({ state, since: Date.now() });
+        engine.onBleDropped(); engine.setGunFlapping(null); engine.setHeadsetJoin({ state, since: Date.now(), answered: true });   // the gun read `?`
       },
       resyncProbe: () => engine._beginResync('demo'),   // the trigger-first resync prompt (a lobby/armed reconnect, or a resume) — a live rejoin RECONCILES instead (S7.1)
       battery: pct => engine.feedFrame(`$VOLTS,8101,3789,${pct},48,*`),
@@ -875,6 +875,7 @@ export function startDemo({ engine, log }) {
       'over-wifi-lost':    [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2600, 'endOk'], [2700, 'mcLost'], [2750, 'androidPhone']],
       'kitted-wifi-lost':  [...kitted, [600, 'mcLost'], [650, 'androidPhone']],
       // ---- A24 FINAL RESULTS. `ended` is the local fact; the OUTCOME only ever arrives as a `result` push. ----
+      'result-wifi-lost':  [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2450, () => syncAs({ bound: false, pending: 3, drainedAt: 0, connType: 'wifi', unboundAt: 1 })], [2500, () => ev.result('win')], [2600, 'mcLost'], [2650, 'androidPhone']],   // F699: the result screen, before OK
       'result-pending':    [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2400, 'end'], [2500, 'mcLost']],            // ended, no result, MC gone: PENDING — never "lost"
       'result-unreached':  [...live, [2200, () => ev.fire(12)], [2300, () => ev.score(3, 1, 1)], [2350, () => syncAs({ bound: false, pending: 0, drainedAt: 0 })], [2400, 'end'], [2500, 'unreached']],         // ... and still nothing 30 s later: MC NOT REACHED
       // Phone sync track (hud/synctrack.js): the result with each sync state app.js's poll can report (window.brxDemoSync)

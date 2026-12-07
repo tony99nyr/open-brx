@@ -1,7 +1,7 @@
 import { ItemChip, HelpNote } from '../ui/Compact';
 import { useEffect, useState, type ReactNode } from 'react';
 import { registrySig } from '../api/derive';
-import type { Loadout, LoadoutOverrides, PerkView, PhaseRefusal, Player, WeaponSel, WeaponView } from '../api/types';
+import type { Loadout, LoadoutOverrides, NodeView, PerkView, PhaseRefusal, Player, WeaponSel, WeaponView } from '../api/types';
 import { useStore } from '../store';
 import { EvictButton } from '../ui/EvictButton';
 import { StandbySection, guardedOnce, standDownLocked } from '../ui/Standby';
@@ -128,8 +128,12 @@ export function Kit() {
     if (!g) return null;
     const r = registry.find(x => x.gun_id.toUpperCase() === g || (x.ble?.tail ?? '').toUpperCase() === g);
     if (r?.sticker) return r.sticker;
-    const n = state.nodes.find(x => x.player_id === pl.player_id && x.gun_name)
-      ?? state.nodes.find(x => (x.gun_tail ?? '').toUpperCase() === g && x.gun_name);
+    // only a phone that holds THIS gun (by name or BLE tail): a player moved to another gun keeps their old phone a while
+    const holds = (x: NodeView) => {
+      const nm = (x.gun_name ?? '').toUpperCase(), t = (x.gun_tail ?? '').toUpperCase();
+      return nm === g || nm.startsWith(`${g}-`) || nm.endsWith(`-${g}`) || (!!t && (t === g || g.endsWith(`-${t}`)));
+    };
+    const n = state.nodes.find(x => x.gun_name && holds(x));
     return n?.gun_name ?? null;
   };
   const selectedGun = gunOptions.find(o => o.gun_id.toUpperCase() === (sp?.gun_id ?? '').toUpperCase())?.gun_id ?? '';
@@ -339,15 +343,14 @@ export function Kit() {
                   <span style={{ width: 4, flex: 'none', alignSelf: 'stretch', background: teamColor(pl.team_id) }} />
                   <span style={{ flex: '1 1 0', minWidth: 0 }}>
                     {/* F318: a TRYING chip took the room and the callsign was squeezed; it ellipsises, and says itself in full on hover. */}
-                    <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-                      <span data-kit-name={pl.player_id} title={`#${pl.player_num} ${pl.display}`}
-                        style={{ flex: '0 1 auto', minWidth: 0, font: F.chk(700, 14), letterSpacing: '.14em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: T.micro, font: F.mono(500, 11) }}>#{pl.player_num} </span>{pl.display}</span>
-                      {sticker && <span data-kit-gun={pl.player_id} title={`Gun ${sticker}`}
-                        style={{ flex: 'none', font: F.mono(700, 12), letterSpacing: '.08em', color: T.body, border: `1px solid ${T.line}`, padding: '0 5px', whiteSpace: 'nowrap' }}>{sticker}</span>}
-                    </span>
+                    <span data-kit-name={pl.player_id} title={`#${pl.player_num} ${pl.display}`}
+                      style={{ display: 'block', font: F.chk(700, 14), letterSpacing: '.14em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: T.micro, font: F.mono(500, 11) }}>#{pl.player_num} </span>{pl.display}</span>
                     <span style={{ display: 'flex', gap: 8, font: F.mono(500, 11), letterSpacing: '.06em', color: T.micro, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                      {!sticker && <><span>{pl.gun_id ?? 'NO GUN'}</span>
-                      <span style={{ color: T.faint }}>·</span></>}
+                      {/* F700: the gun's sticker id leads the line under the callsign, so the callsign keeps its width. */}
+                      {sticker
+                        ? <span data-kit-gun={pl.player_id} title={`Gun ${sticker}`} style={{ flex: 'none', font: F.mono(700, 11), color: T.body }}>{sticker}</span>
+                        : <span>{pl.gun_id ?? 'NO GUN'}</span>}
+                      <span style={{ color: T.faint }}>·</span>
                       <span style={{ color: T.dim, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p0 ? shortName(p0.name) : '—'}
                         <span style={{ color: T.faint }}> + </span>
                         {p1 ? shortName(p1.name) : <span style={{ color: T.faint }}>NONE</span>}
