@@ -14,7 +14,10 @@ import { Hud } from './hud/hud.js';
 import { syncUrgent } from './hud/synctrack.js';                   // F595: the transport is urgent from the end until the result, bounded
 import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from './mcurl.js';
 import { McLink, HUD_POLICY } from './transport/mclink.js';
-import { makeWsFactory } from './transport/netsocket.js';
+import { makeWsFactory, nativeWifiInfo, openWifiPanel } from './transport/netsocket.js';
+import { sweepOnNetworkUp } from './transport/discover.js';
+/** F696: a network-up sweep waits this long for DHCP, so the phone's own address is known. */
+const NETWORK_UP_SWEEP_MS = 2000;
 import { Presence, stationView, AdvertGate, configGameByte } from './beacon.js';   // utility items (docs/spec/utility.md)
 import { directAdvert, settleAdvert, advertFailLog, advertSnapshotNeeded, newAdvertDirector } from './advert-director.js';   // architecture round 2 item 8: the advert decisions (pure)
 import { BeaconWatch, stationsInPlay } from './scanwatch.js';                        // playtest 2026-09-13: one scan operation at a time, open only in a match
@@ -1036,7 +1039,8 @@ async function scanQrForMc() {
 async function sweepForMc() {
   await mcLink.runSweep({ isBound: () => !!(transport && transport.state === 'bound'),
     isOnline: () => !(typeof navigator !== 'undefined' && navigator.onLine === false),
-    getNetworkStatus: () => plugins.network ? plugins.network.getStatus() : Promise.resolve(null),
+    // F696: BrxNet's held Wi-Fi address puts the phone's own /24 first; off Android, Capacitor's status (no address)
+    getNetworkStatus: async () => (await nativeWifiInfo()) || (plugins.network ? plugins.network.getStatus() : null),
     joinUrl: () => currentJoinUrl, remembered: () => settings.mcUrl, wsFactory, isPaused: () => picking && 'gun connect',
     log, onFound: suggestMc });
 }
@@ -1078,6 +1082,10 @@ async function sweepForMc() {
         if (transport) transport.setConnectionType(st && st.connectionType);   // F309: a switch is news at once
         if (!up) return;
         kickDial((st && st.connectionType) || 'network');
+        // F696 (field 2026-12-06): a sweep that ran before the phone joined Wi-Fi never ran again. Let DHCP settle first.
+        if (sweepOnNetworkUp({ up, connectionType: st && st.connectionType, bound: !!(transport && transport.state === 'bound') })) {
+          setTimeout(() => { if (!transport || transport.state !== 'bound') sweepForMc().catch(() => {}); }, NETWORK_UP_SWEEP_MS);
+        }
         refreshPreflight().catch(() => { /* ignore */ });
       });
     }

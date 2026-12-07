@@ -1,15 +1,23 @@
 package com.openbrx.net;
 
 import android.content.Context;
+import android.content.Intent;
 import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.Proxy;
@@ -38,6 +46,9 @@ public class BrxNetPlugin extends Plugin {
     // The Wi-Fi network we HOLD (one joined Wi-Fi is assumed; a make-before-break switch moves it). A request (not a lookup) keeps Android from tearing down a no-internet
     // Wi-Fi it thinks nobody needs, and it names the Wi-Fi network itself, never a VPN over it.
     private volatile Network heldWifi = null;
+    // F698: the held network's SSID, from its capabilities (Android 12+ hands it over only to a callback made with
+    // FLAG_INCLUDE_LOCATION_INFO, and only with the location permission the BLE scan already holds).
+    private volatile String heldSsid = null;
     private ConnectivityManager.NetworkCallback wifiCallback = null;
 
     @Override
@@ -49,10 +60,18 @@ public class BrxNetPlugin extends Plugin {
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)   // the field Wi-Fi has none
             .build();
-        wifiCallback = new ConnectivityManager.NetworkCallback() {
-            @Override public void onAvailable(Network network) { heldWifi = network; }
-            @Override public void onLost(Network network) { if (network.equals(heldWifi)) heldWifi = null; }
-        };
+        wifiCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ? new ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
+                @Override public void onAvailable(Network network) { heldWifi = network; }
+                @Override public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+                    if (network.equals(heldWifi) && caps.getTransportInfo() instanceof WifiInfo) heldSsid = cleanSsid(((WifiInfo) caps.getTransportInfo()).getSSID());
+                }
+                @Override public void onLost(Network network) { if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; } }
+            }
+            : new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network network) { heldWifi = network; }
+                @Override public void onLost(Network network) { if (network.equals(heldWifi)) { heldWifi = null; heldSsid = null; } }
+            };
         try { manager.requestNetwork(request, wifiCallback); } catch (RuntimeException e) { wifiCallback = null; }
     }
 
@@ -267,6 +286,74 @@ public class BrxNetPlugin extends Plugin {
             finish(record, code, reason);
         }
         call.resolve();
+    }
+
+    /** "\"Field\"" -> "Field"; Android's unknown and empty answers -> null. */
+    private static String cleanSsid(String raw) {
+        if (raw == null) return null;
+        String s = raw;
+        if (s.length() >= 2 && s.startsWith("\"") && s.endsWith("\"")) s = s.substring(1, s.length() - 1);
+        if (s.isEmpty() || "<unknown ssid>".equals(s) || WifiManager.UNKNOWN_SSID.equals(raw)) return null;
+        return s;
+    }
+
+    @SuppressWarnings("deprecation")
+    private String ssidFallback() {
+        try {
+            WifiManager wifi = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            WifiInfo info = wifi == null ? null : wifi.getConnectionInfo();
+            return info == null ? null : cleanSsid(info.getSSID());
+        } catch (RuntimeException e) { return null; }
+    }
+
+    /** F696/F698 (field 2026-12-06): what the phone's Wi-Fi really is. `wifi` (a Wi-Fi network is up), `ipv4` (its
+     *  address, for the MC sweep's own /24), `ssid` (null when Android will not say: no location permission, or
+     *  location off), `cellular` (a mobile-data network is up). Never rejects: an unknown is null. */
+    @PluginMethod
+    public void wifiInfo(PluginCall call) {
+        JSObject out = new JSObject();
+        ConnectivityManager manager = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        Network wifi = manager == null ? null : wifiNetwork();
+        String ipv4 = null;
+        if (wifi != null) {
+            try {
+                LinkProperties props = manager.getLinkProperties(wifi);
+                if (props != null) for (LinkAddress a : props.getLinkAddresses()) {
+                    if (a.getAddress() instanceof Inet4Address) { ipv4 = a.getAddress().getHostAddress(); break; }
+                }
+            } catch (RuntimeException ignored) { }
+        }
+        boolean cellular = false;
+        if (manager != null) {
+            try {
+                for (Network n : manager.getAllNetworks()) {
+                    NetworkCapabilities c = manager.getNetworkCapabilities(n);
+                    if (c != null && c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) { cellular = true; break; }
+                }
+            } catch (RuntimeException ignored) { }
+        }
+        String ssid = wifi == null ? null : (heldSsid != null && wifi.equals(heldWifi) ? heldSsid : ssidFallback());
+        out.put("wifi", wifi != null);
+        out.put("ipv4", ipv4);
+        out.put("ssid", ssid);
+        out.put("cellular", cellular);
+        call.resolve(out);
+    }
+
+    /** F699 (field 2026-12-06): Android blocks a Wi-Fi it dropped for weak signal, for a doubling time, and only a
+     *  user's pick of the network clears that block. This opens the Internet panel (Android 10+), where that pick is
+     *  one tap; older Android gets the Wi-Fi settings. */
+    @PluginMethod
+    public void openWifiPanel(PluginCall call) {
+        try {
+            Intent intent = new Intent(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                ? Settings.Panel.ACTION_INTERNET_CONNECTIVITY : Settings.ACTION_WIFI_SETTINGS);
+            if (getActivity() != null) getActivity().startActivity(intent);
+            else { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(intent); }
+            call.resolve();
+        } catch (RuntimeException e) {
+            call.reject("could not open the Wi-Fi panel", e);
+        }
     }
 
     @Override

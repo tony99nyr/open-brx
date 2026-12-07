@@ -119,3 +119,25 @@ export function makeWsFactory({ capacitor = Capacitor, plugin = BrxNet, WebSocke
   // Resolved per call, as `new WebSocket(url)` was, so a harness that swaps the global still reaches it.
   return (/** @type {string} */ url) => new (WebSocketCtor || globalThis.WebSocket)(url);
 }
+
+/** F696/F698 (field 2026-12-06): the phone's real Wi-Fi, from BrxNet on Android: {wifi, ipv4, ssid, cellular}, each
+ *  null when Android will not say. Null off Android or with no plugin (a desktop browser, the stage), so a caller
+ *  keeps its old fallback.
+ *  @param {{capacitor?:typeof Capacitor, plugin?:any}} [options]
+ *  @returns {Promise<{wifi:boolean, ipv4:string|null, ssid:string|null, cellular:boolean}|null>} */
+export async function nativeWifiInfo({ capacitor = Capacitor, plugin = BrxNet } = {}) {
+  if (capacitor.getPlatform() !== 'android' || !capacitor.isPluginAvailable('BrxNet') || !plugin.wifiInfo) return null;
+  try {
+    const r = await plugin.wifiInfo();
+    if (!r || typeof r !== 'object') return null;
+    return { wifi: !!r.wifi, ipv4: typeof r.ipv4 === 'string' ? r.ipv4 : null, ssid: typeof r.ssid === 'string' && r.ssid ? r.ssid : null, cellular: !!r.cellular };
+  } catch (_) { return null; }
+}
+
+/** F699: opens Android's Internet panel, where one tap on the field Wi-Fi clears the block Android set after a weak-signal
+ *  drop. Resolves false where there is no such panel (off Android, no plugin, or Android refused).
+ *  @param {{capacitor?:typeof Capacitor, plugin?:any}} [options] @returns {Promise<boolean>} */
+export async function openWifiPanel({ capacitor = Capacitor, plugin = BrxNet } = {}) {
+  if (capacitor.getPlatform() !== 'android' || !capacitor.isPluginAvailable('BrxNet') || !plugin.openWifiPanel) return false;
+  try { await plugin.openWifiPanel(); return true; } catch (_) { return false; }
+}
