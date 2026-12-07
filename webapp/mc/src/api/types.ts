@@ -27,8 +27,8 @@ export type {
   TunnelStatus, TunnelProviderValue, ValuePair, RespawnProfile, DotSpec, EmpSpec, HirCell,
   RangeEdit, StationRange, StationDeparture, StationRestore,
   FailureView, NotSavingView, JoinErrorView, OutboxLostReport,
+  FieldWifi, Welcome,
   StationItem, PowerupSlot, StationUpdate, StationAction, PowerupPreset, PowerupsView, StationConfig,   // A56 (S58); the four above: O6/O7/O8; StationConfig: the station_config wire body
-  FieldWifi, Welcome,   // A93
 } from './contract.gen';
 export type {
   ArmState, ControlCmd, HealthPreset, ItemKind, LoadoutPreset, McKind, NodeDeniedCommand, NodeKind, OperatorCmd, PersistedEventType, Phase,
