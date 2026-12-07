@@ -58,6 +58,8 @@ lander resolves an index-only FOLLOWUPS conflict) and F627 (CI's Python job spli
 **Blocked:** none.
 ## Lane: brx-stick-wifi
 F692, F693: log 11-29; bench P23, P24
+## Lane: brx-field-1206
+F694 to F700 and CONNECT AND SYNC (F699, A93): log 12-06; bench P25, P26, P27
 
 ## Start here
 
