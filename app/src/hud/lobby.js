@@ -324,9 +324,13 @@ export function _lobby(st, mode) {
       foot = `${lead}<button class="ready wait${st.ready ? ' on' : ''}" aria-disabled="true"><span class="unskew">${st.ready ? 'READY ✓ · STANDING BY' : 'STANDING BY'}</span></button><div class="note">${st.kitLocked ? 'The plates above are what you take in. Waiting for the host to start the countdown.' : 'Loadout is on the gun. Waiting for the host to start the countdown.'}</div>`;
       status = `<div class="status" id="mcstatus">${this._statusLine(st, mode)}</div>`;
     }
+    // F699 (field 2026-12-06): back from the field, Android had blocked the field Wi-Fi after a weak-signal drop, and only a
+    // tap on the network in Settings clears that block. With no MC link this opens the Internet panel: one tap there rejoins.
+    const wifi = this.platform === 'android' && st.wsState !== 'bound' && st.wsState !== 'rejected'
+      ? '<button class="briefbtn wifibtn" data-act="onRejoinWifi"><span class="unskew">⟲ REJOIN WI-FI</span></button>' : '';
     return `<div class="lobby"><div class="scan"></div><div class="edgeglow"></div>
       <div class="top"><span class="cs">${cs}</span><span class="row">${team}<span class="gid">${nm}-${tail}</span>${hpar}</span></div>${tagWarn}${plates}
-      <div class="tr">${status}</div><div class="foot">${foot}</div></div>`;
+      <div class="tr">${status}${wifi}</div><div class="foot">${foot}</div></div>`;
   }
 
 export function _statusLine(st, mode) {

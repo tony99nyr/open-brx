@@ -738,6 +738,8 @@ Object.assign(hud.h, {
     if (!url) { log('NO MISSION CONTROL YET — SCAN THE JOIN QR ON THE MC SCREEN', 'le'); return; }
     connectMc(url, !!settings.mcUrl);
   },
+  // F699: Android's Internet panel; a tap on the field Wi-Fi there clears the block a weak-signal drop set
+  onRejoinWifi: () => { openWifiPanel().then(ok => log(ok ? 'opened the Wi-Fi panel: tap the field Wi-Fi to rejoin' : 'could not open the Wi-Fi panel: open Settings, Wi-Fi', ok ? 'li' : 'le')); },
   onScanQr: () => { scanQrForMc().catch(e => log('QR scan failed: ' + e.message, 'le')); },
   // The LAN sweep's hit is a SUGGESTION, never a join (review pass 1, security): any host on the subnet
   // can accept a websocket upgrade on the node port, and a phone that dials one on its own has handed a
