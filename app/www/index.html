@@ -1238,6 +1238,9 @@ button.pill{font-family:inherit;cursor:pointer;min-height:44px;pointer-events:au
 .result .rfoot .ready.csbtn[data-cs="synced"]{background:var(--ok);color:#04120a;box-shadow:0 0 40px -8px var(--ok)}
 .result .rfoot .ready.csbtn[data-cs="failed"]{background:transparent;color:var(--warn);border:2px solid var(--warn);box-shadow:none;font-size:16px;letter-spacing:.12em}   /* the failed step and what to do; a tap tries again */
 @keyframes csbusy{0%,100%{opacity:1}50%{opacity:.72}}
+.result .rfoot .ready.csbtn[data-cs="idle"]{animation:cspulse 1.6s ease-in-out infinite}   /* Tony 2026-12-07: the button must pull the eye until it is tapped */
+@keyframes cspulse{0%,100%{box-shadow:0 0 18px -6px var(--glow);transform:skewX(-10deg) scale(1)}50%{box-shadow:0 0 44px 4px var(--glow);transform:skewX(-10deg) scale(1.04)}}
+@media (prefers-reduced-motion:reduce){.result .rfoot .ready.csbtn[data-cs="idle"]{animation:none}}
 /* Phone sync track (hud/synctrack.js, gallery option A): MC's own stages, NOT LINKED/LINKED, SENDING, RECEIVED, and one
    sentence-case reason with one action. The current step glows; a done step is green. */
 .sy{display:flex;flex-direction:column;gap:5px;min-width:0}

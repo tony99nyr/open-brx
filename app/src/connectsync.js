@@ -33,7 +33,7 @@ export function csLabel(s) {
 
 const FAIL = {
   wifi: 'NO FIELD WI-FI · WALK CLOSER, TAP AGAIN',
-  mc: 'NO MISSION CONTROL · TELL THE HOST',
+  mc: 'NO MISSION CONTROL · TAP AGAIN',
   sync: 'SYNC STOPPED · STAY CLOSE, TAP AGAIN',
 };
 

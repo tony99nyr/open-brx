@@ -107,7 +107,7 @@ test('MC does not answer: MC fails after its window and says to tell the host', 
   const end = await r.run();
   assert.deepEqual([end.stage, end.step], ['failed', 'mc']);
   assert.ok(r.elapsed() >= CS_MC_MS);
-  assert.equal(csLabel(end), 'NO MISSION CONTROL · TELL THE HOST');
+  assert.equal(csLabel(end), 'NO MISSION CONTROL · TAP AGAIN');
 });
 
 test('a count that stops moving fails SYNCING; a count that moves never does', async () => {
