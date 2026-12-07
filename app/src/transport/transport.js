@@ -24,6 +24,11 @@ import { Clock } from './clock.js';
 import { APP_VER, platformName, deviceModel } from '../build.js';
 import { newChallenge, matchingKey, validTrustKey } from './mcproof.js';
 
+/** A93: an SSID of 1 to 32 characters and a WPA passphrase (8 to 63) or none (an open network).
+ *  @param {any} v @returns {v is {ssid: string, password: string}} */
+export const validFieldWifi = v => !!v && typeof v === 'object' && typeof v.ssid === 'string' && v.ssid.length >= 1 && v.ssid.length <= 32
+  && typeof v.password === 'string' && (v.password === '' || (v.password.length >= 8 && v.password.length <= 63));
+
 /** @typedef {{getItem(key:string): string|null, setItem(key:string, value:string): void, removeItem(key:string): void}} TransportStorage */
 /** @typedef {{onopen: WebSocket['onopen'], onmessage: WebSocket['onmessage'], onerror: WebSocket['onerror'], onclose: WebSocket['onclose'], send(data:string): void, close(code?:number, reason?:string): void, bufferedAmount?: number}} TransportSocket */
 /** @typedef {{setTimeout(callback: (...args:any[]) => void, ms:number): unknown, clearTimeout(id:unknown): void}} TransportTimers */
@@ -197,6 +202,7 @@ export class Transport {
     this.nodeKey = this._idVolatile ? null : this._persisted(this._keyKey);   // contracts A8: takeover key issued in welcome; the stored one is not the temporary id's
     this._pubKey = `${keyPrefix}.pub`; this._secretKey = `${keyPrefix}.secret`; this._sessionKey = `${keyPrefix}.session_id`;
     this._pubUrlKey = pubUrlKey(keyPrefix);
+    this._fieldWifiKey = `${keyPrefix}.field_wifi`;   // A93: the field Wi-Fi MC handed over the LAN, for CONNECT AND SYNC
     this.pub = this._persisted(this._pubKey) || null;               // A28.2: the tunnel URL, session- AND url-scoped
     this.secret = this._persisted(this._secretKey) || null;         // A28.2: the QR's join secret, session- AND url-scoped
     this._persistedSessionId = this._persisted(this._sessionKey) || null;
@@ -474,6 +480,11 @@ export class Transport {
     const ws = this._ws; this._ws = null; this._viaCurrent = null;
     if (ws) { try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; ws.close(1000, wsReason); } catch (_) { /* ignore */ } }
     if (rejectReason && this._firstWelcome) { const p = this._firstWelcome; this._firstWelcome = null; p.reject(new Error('connect: ' + rejectReason)); }
+  }
+  /** A93: the field Wi-Fi this phone last heard over the LAN, or null. Never logged: it holds the password.
+   *  @returns {{ssid: string, password: string}|null} */
+  get fieldWifi() {
+    try { const v = JSON.parse(this._persisted(this._fieldWifiKey) || 'null'); return validFieldWifi(v) ? { ssid: v.ssid, password: v.password } : null; } catch (_) { return null; }
   }
   /** @param {string} key @returns {string|null} */
   _persisted(key) { try { return this.storage.getItem(key) || null; } catch (_) { return null; } }
@@ -892,6 +903,14 @@ export class Transport {
     this.ring.adoptSeqHi(Number(body.seq_hi));
     this._burstExtra = 0; this.clock.newBurst(); this.clock.seed(Number(body.server_t), this.now());
     this.reach = this._viaCurrent === 'backhaul' ? 'backhaul' : 'lan';   // A28.3: the live socket's path
+    // A93: MC sends the field Wi-Fi only over the LAN; a phone keeps it only from a LAN welcome, never the backhaul's.
+    // `field_wifi: null` (MC saw this phone on the field Wi-Fi and has none saved) drops the stored one. A welcome without
+    // the key says nothing: MC could not place the phone on the field Wi-Fi (a VPN path, a venue net wider than /24).
+    if (this.reach === 'lan') {
+      const fw = objectBody(body.field_wifi);
+      if (fw && validFieldWifi(fw)) this._store(this._fieldWifiKey, JSON.stringify({ ssid: fw.ssid, password: fw.password }));
+      else if (body.field_wifi === null) this._remove(this._fieldWifiKey);
+    }
     const join = objectBody(body.join);
     if (join) {
       this._adoptSecret(typeof join.secret === 'string' ? join.secret : undefined);

@@ -73,3 +73,13 @@ export const SYNC_URGENT_MAX_MS = 10 * 60 * 1000;
 export function syncUrgent(es, now) {
   return !!(es && es.ended && !es.result && es.endedAt && now - es.endedAt < SYNC_URGENT_MAX_MS);
 }
+
+/** CONNECT AND SYNC (field 2026-12-06): the post-game screen's main action for a phone that must walk back to MC.
+ *  Shown while the flow runs or shows its end (`cs`, app.js), and otherwise while this phone owes MC something
+ *  (a track that is not RECEIVED) and does not sync over the internet. A phone linked over the backhaul syncs by
+ *  itself; one whose backhaul socket dropped gets the button (`reach` keeps its last value after a drop).
+ *  @param {any} t the track (syncTrack) @param {any} sync app.js's `hud.sync` @param {{stage: string}|null} cs */
+export function connectSyncShown(t, sync, cs) {
+  if (cs && cs.stage) return true;
+  return !!t && t.stage !== 'received' && !(sync && sync.bound && sync.reach === 'backhaul');
+}

@@ -17,6 +17,8 @@ export const SERVER_ALERTS: Record<string, AlertDef> = {
   'armory-blocker-reach-reason': { sev: 'red', text: 'NOT REACHED FOR {AGE}, TUNNEL DOWN: TURN THE TUNNEL ON IN REACH' },
   'server-not-reached': { sev: 'amber', text: 'NOT REACHED FOR {AGE}' },
   'armory-blocker-wrong-wifi': { sev: 'amber', text: 'WRONG WI-FI OR MC UNREACHABLE: JOIN THE PHONE TO THE FIELD WI-FI' },
+  // F698 (field 2026-12-06): the phone names a Wi-Fi that is not MC's (a hotspot it auto-joined). Advisory: it may reach MC.
+  'server-off-field-wifi': { sev: 'amber', text: 'OFF THE FIELD WI-FI (ON "{SSID}", MC ON "{SSID}") | (ON {NET}.X, MC ON {NET}.X): JOIN THE PHONE TO "{SSID}" | THE FIELD WI-FI' },
   'armory-guncard-link-lost': {
     sev: 'amber', text: GUN_LINK_LOST,
     also: ['armory-blocker-not-powered', 'games-gun-not-powered', 'lobby-fault-row-waiting'],
@@ -116,6 +118,9 @@ export const SERVER_ALERTS: Record<string, AlertDef> = {
   // the same fact while a match is ARMED or LIVE: a restart now resumes from that file, so it is RED (ServerFailures.tsx)
   'server-not-saving-snapshot-live': { sev: 'red', text: 'NOT SAVING THE SESSION, A RESTART CANNOT RESUME THIS MATCH: CHECK THE DISK AND THE MC LOG' },
   'server-ticker-failing': { sev: 'red', text: 'MATCH CLOCK FAILING, A MATCH WILL NOT GO LIVE OR END: RESTART MC | CHECK THE MC LOG (DO NOT RESTART WHILE IT IS NOT SAVING)' },
+  // F697 (field 2026-12-06): MC made a new install identity at start (`State.notices.new_identity`). Every phone needs a tap or
+  // the QR. RED: on a match laptop it is a stop (copy the secret back, restart), and one log line was missed in the field.
+  'server-new-identity': { sev: 'red', text: 'NEW MC IDENTITY, EVERY PHONE NEEDS ONE TAP OR THE QR: COPY THE INSTALL SECRET FROM THE LAPTOP YOU USED BEFORE, THEN RESTART MC' },
   'server-join-info-failed': { sev: 'amber', text: 'JOIN QR HAS NO ADDRESS | JOIN ADDRESS NOT REFRESHED: CHECK THE LAPTOP NETWORK, THEN RESTART MC' },
   // O6: MC words it (state.py `outbox_lost_line`, in a card's `ambers`); also drawn by the unclaimed phone's node card.
   'armory-nodecard-outbox-lost': { sev: 'amber', text: '{N} FACTS LOST FROM THE PHONE OUTBOX: CHECK THIS PLAYER\'S RECAP BY HAND' },
@@ -145,6 +150,7 @@ export const SERVER_LINES: { head: string; id: string; re?: RegExp }[] = [
   { head: 'NOT REACHED FOR', id: 'armory-blocker-reach-reason', re: /^NOT REACHED FOR .*TUNNEL DOWN/ },
   { head: 'NOT REACHED FOR', id: 'server-not-reached' },
   { head: 'WRONG WI-FI', id: 'armory-blocker-wrong-wifi' },
+  { head: 'OFF THE FIELD WI-FI', id: 'server-off-field-wifi' },
   { head: 'GUN LINK LOST', id: 'armory-guncard-link-lost' },
   { head: 'IDENTITY REVERTED', id: 'armory-blocker-identity-reverted' },
   { head: 'GUN DID NOT ANSWER CONFIG', id: 'armory-blocker-gun-did-not-answer' },

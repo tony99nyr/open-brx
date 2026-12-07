@@ -11,10 +11,12 @@ import { GunPicker, ScanPacer, PAINT_MS, COALESCE_MS, PICKER_SCAN_MS, isHeadset 
 import { Transport, PRIOR_UTILITY_KEY, ROLE_KEY, clearConsumedPriorUtilityHandoff, holdsTrustKey, priorUtilityReconnectUrl, debounceBound } from './transport/transport.js';
 import { offerText, hostOf, urlKey } from './transport/autojoin.js';   // A60: join with no tap where it is safe
 import { Hud } from './hud/hud.js';
-import { syncUrgent } from './hud/synctrack.js';                   // F595: the transport is urgent from the end until the result, bounded
+import { syncUrgent, syncTrack } from './hud/synctrack.js';                   // F595: the transport is urgent from the end until the result, bounded
 import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from './mcurl.js';
 import { McLink, HUD_POLICY } from './transport/mclink.js';
-import { makeWsFactory } from './transport/netsocket.js';
+import { makeWsFactory, nativeWifiInfo, openWifiPanel, joinFieldWifi } from './transport/netsocket.js';
+import { connectAndSync } from './connectsync.js';
+import { sweepOnNetworkUp, wifiPreflight } from './transport/discover.js';
 import { Presence, stationView, AdvertGate, configGameByte } from './beacon.js';   // utility items (docs/spec/utility.md)
 import { directAdvert, settleAdvert, advertFailLog, advertSnapshotNeeded, newAdvertDirector } from './advert-director.js';   // architecture round 2 item 8: the advert decisions (pure)
 import { BeaconWatch, stationsInPlay } from './scanwatch.js';                        // playtest 2026-09-13: one scan operation at a time, open only in a match
@@ -24,6 +26,7 @@ import { PHONE_STATION_THRESHOLD_DBM, PRESENCE_DWELL_MS, STATION_TEAM_ANY } from
 import { APP_VER, platformName, setDeviceModel } from './build.js';                  // the REAL build id (contracts A29)
 import { applyResult, appendEntry, HISTORY_KEY } from './history.js';             // per-match history + the A24 result patch
 import { LogRing } from './logring.js';                              // T1-B: a match's own lines must survive to the recap pull
+import { saveLockEvidence, lockEvidenceBlock, clearLockEvidence } from './lockevidence.js';   // F695: a lock's lines survive a force close
 import { installTapHoldDoor } from './tapgate.js';                   // T2-B: taps AND a hold on the last, for the hidden utility-mode door
 import { WebDebug } from './webdebug.js';                             // B21: the WebView debugging switch
 import { locationCheck, locationTickDue, afterLocationOn } from './location.js';   // F340: Android 11 and older scan nothing with Location off
@@ -171,6 +174,10 @@ engine.onResult = (r) => { try {
 // ring (brxlink keeps the last FRAME_RING in/out frames) is the only record of what the gun actually said, and
 // without it a field fault on the phone side is undebuggable — so it rides along with the log tail.
 let _framesSynced = null, _framesPending = null;   // F650: the newest frame MC holds, and the newest in the upload in flight
+/** F695: the newest lock evidence id each snapshot carried, by the log seq it reports, so a completed upload clears only
+ *  what IT carried (a later peek or SHARE LOG snapshot does not move it). */
+const _evidenceBySeq = new Map();
+engine.onGunLock = lock => { try { saveLockEvidence(engine.storage, { lock, lines: logRing.lines, frames: (link && link.frames) || [] }); } catch (_) { /* best-effort */ } };
 function logSnapshot(from = 0) {
   const { tail, lost } = logRing.tail(from);             // lines the ring dropped before MC ever saw them
   let frames = [];
@@ -182,7 +189,13 @@ function logSnapshot(from = 0) {
     _framesPending = pick.length ? pick[pick.length - 1] : _framesSynced;
     frames = pick.map(f => `${f.t} ${f.dir} ${f.f}`);
   } catch (_) { /* ignore */ }
+  // F695: a gun lock's saved lines ride every upload until MC holds one (`onUploaded`): the ring lost them on a force close
+  /** @type {{text: string|null, through: number|null}} */
+  let evidence = { text: null, through: null };
+  try { evidence = lockEvidenceBlock(engine.storage); } catch (_) { /* ignore */ }
+  if (evidence.through != null) { _evidenceBySeq.set(logRing.seq, evidence.through); if (_evidenceBySeq.size > 16) _evidenceBySeq.delete(_evidenceBySeq.keys().next().value); }
   const text = [
+    evidence.text,
     lost ? `--- ${lost} earlier line(s) rolled out of the ring before upload ---` : null,
     tail.join('\n'),
     '--- ble frames (last ' + frames.length + ') ---',
@@ -201,7 +214,7 @@ const logsync = new LogSync({
   log,
   // F-4: the ring keeps the PREVIOUS match's lines until MC actually holds them. Only a completed
   // upload can say that, and this is the one place that knows an upload completed.
-  onUploaded: through => { logRing.pulled(through); _framesSynced = _framesPending; },
+  onUploaded: through => { logRing.pulled(through); _framesSynced = _framesPending; const ev = _evidenceBySeq.get(through); if (ev != null) clearLockEvidence(engine.storage, ev); for (const k of _evidenceBySeq.keys()) if (k <= through) _evidenceBySeq.delete(k); },
 });
 
 // ---------- utility items: watch for stations during a match, and advertise ourselves as a player ----------
@@ -298,7 +311,13 @@ async function syncPlayerAdvert() {
 
 // preflight (contracts A4.9). `bluetooth_on` (F211) is optional on the wire — an older MC that has never
 // heard of it simply ignores an extra field, so this never needs a contract bump to ship.
-const preflight = { ssid_ok: true, mc_reachable: false, auto_join_ok: true, cellular_off: true, dnd_on: false, phone_batt: null, screen_on: true, foreground: true, gun_linked: false, headset_ok: false, bluetooth_on: true };
+// F698 (field 2026-12-06): `auto_join_ok` and `cellular_off` were hard-coded true, and `ssid_ok` meant only "on some Wi-Fi", so
+// MC could not see a phone off the field Wi-Fi. Now `ssid` is the held Wi-Fi's name (BrxNet; null when Android will not say),
+// `cellular_off` is read on Android and absent elsewhere, and `auto_join_ok` is never sent: no API reads it.
+/** F696: a network-up sweep waits this long for DHCP, so the phone's own address is known. */
+const NETWORK_UP_SWEEP_MS = 2000;
+const preflight = { ssid_ok: true, ssid: null, wifi_ip: null, mc_reachable: false, dnd_on: false, phone_batt: null, screen_on: true, foreground: true, gun_linked: false, headset_ok: false, bluetooth_on: true };
+let _wifiHeld = false;   // F696: BrxNet's last reading (a held Wi-Fi), for the sweep's online check
 async function refreshPreflight() {
   try { if (plugins.device) { const b = await plugins.device.getBatteryInfo(); if (b && b.batteryLevel != null) preflight.phone_batt = Math.round(b.batteryLevel * 100); } } catch (_) { /* ignore */ }
   // Report ssid_ok truthfully (contracts A28.3: MC itself downgrades this to a warning, not a red, for
@@ -311,6 +330,11 @@ async function refreshPreflight() {
       if (transport) transport.setConnectionType(s.connectionType);   // F309: what MC counts as coverage
     }
   } catch (_) { /* ignore */ }
+  const wifiInfo = await nativeWifiInfo();
+  _wifiHeld = wifiInfo ? !!wifiInfo.wifi : !!preflight.ssid_ok;   // no native reading: Capacitor's connectionType
+  const wifiNow = wifiPreflight(wifiInfo, preflight.ssid_ok);
+  delete preflight.cellular_off;   // F698: absent when this reading cannot say, never a stale earlier value
+  Object.assign(preflight, wifiNow);
   preflight.mc_reachable = !!(transport && transport.state === 'bound');
   preflight.gun_linked = engine.bleUp; preflight.headset_ok = engine.headsetOk();   // F550: the headset, not the config echo
   preflight.foreground = document.visibilityState !== 'hidden'; preflight.screen_on = preflight.foreground;
@@ -723,6 +747,8 @@ Object.assign(hud.h, {
     if (!url) { log('NO MISSION CONTROL YET — SCAN THE JOIN QR ON THE MC SCREEN', 'le'); return; }
     connectMc(url, !!settings.mcUrl);
   },
+  // F699: Android's Internet panel; a tap on the field Wi-Fi there clears the block a weak-signal drop set
+  onConnectSync: () => { runConnectSync(); },
   onScanQr: () => { scanQrForMc().catch(e => log('QR scan failed: ' + e.message, 'le')); },
   // The LAN sweep's hit is a SUGGESTION, never a join (review pass 1, security): any host on the subnet
   // can accept a websocket upgrade on the node port, and a phone that dials one on its own has handed a
@@ -1025,10 +1051,45 @@ async function scanQrForMc() {
 // Content from the app's https origin — every request, every time, so the sweep had never worked on a
 // phone. It also took its subnet from the REMEMBERED address. Both live in transport/discover.js now,
 // where they are testable; this is the app's half: where the inputs come from, and what to do with a hit.
+// CONNECT AND SYNC (field 2026-12-06): the post-game button. One run at a time; a tap while it runs does nothing. The
+// end state (SYNCED, or the failed step) stays on the button for CS_SHOW_MS, then the button follows the sync track.
+const CS_SHOW_MS = 6000;
+let _csRunning = false, _csClear = null;
+function setCs(cs) { hud.cs = cs; hud.sig = null; scheduleRender(); }
+async function runConnectSync() {
+  if (_csRunning) return;
+  _csRunning = true;
+  if (_csClear) { clearTimeout(_csClear); _csClear = null; }
+  try {
+    const end = await connectAndSync({
+      android: platformName() === 'android',
+      fieldWifi: () => (transport && transport.fieldWifi) || null,
+      wifiInfo: () => nativeWifiInfo(),
+      joinWifi: fw => joinFieldWifi({ ssid: fw.ssid, password: fw.password, timeoutMs: 30000 }),
+      openPanel: () => openWifiPanel(),
+      isBound: () => !!transport && transport.state === 'bound',
+      // a specifier network is never the default one, so neither `online` nor Capacitor's status fires for it: read
+      // the held Wi-Fi first (sweepForMc's online gate needs it), restart the dial ladder now, then sweep
+      sweep: () => { refreshPreflight().catch(() => {}).then(() => { kickDial('connect and sync'); return sweepForMc(); }).catch(() => {}); },
+      mcHost: () => { try { return settings.mcUrl ? new URL(settings.mcUrl).hostname : null; } catch (_) { return null; } },
+      pending: () => (transport && transport.ring ? transport.ring.size : 0),
+      synced: () => { const t = syncTrack(hud.sync, engine.state(), Date.now()); return !!t && t.stage === 'received'; },   // no track yet (no sync poll since a restart) is not proof
+      now: () => Date.now(),
+      sleep: ms => new Promise(r => setTimeout(r, ms)),
+      log: line => log(line, 'li'),   // never the Wi-Fi password: connectsync.js logs steps and reasons only
+    }, setCs);
+    _csClear = setTimeout(() => { _csClear = null; setCs(null); }, end.stage === 'synced' ? CS_SHOW_MS : CS_SHOW_MS * 5);
+  } catch (e) {
+    log(`connect and sync: ${e && e.message || e}`, 'le'); setCs(null);
+  } finally { _csRunning = false; }
+}
+
 async function sweepForMc() {
   await mcLink.runSweep({ isBound: () => !!(transport && transport.state === 'bound'),
-    isOnline: () => !(typeof navigator !== 'undefined' && navigator.onLine === false),
-    getNetworkStatus: () => plugins.network ? plugins.network.getStatus() : Promise.resolve(null),
+    // F696: a field Wi-Fi has no internet, and a WebView may then say offline: a held Wi-Fi still counts for a LAN sweep
+    isOnline: () => _wifiHeld || !(typeof navigator !== 'undefined' && navigator.onLine === false),
+    // F696: BrxNet's held Wi-Fi address puts the phone's own /24 first; off Android, Capacitor's status (no address)
+    getNetworkStatus: async () => (await nativeWifiInfo()) || (plugins.network ? plugins.network.getStatus() : null),
     joinUrl: () => currentJoinUrl, remembered: () => settings.mcUrl, wsFactory, isPaused: () => picking && 'gun connect',
     log, onFound: suggestMc });
 }
@@ -1070,6 +1131,10 @@ async function sweepForMc() {
         if (transport) transport.setConnectionType(st && st.connectionType);   // F309: a switch is news at once
         if (!up) return;
         kickDial((st && st.connectionType) || 'network');
+        // F696 (field 2026-12-06): a sweep that ran before the phone joined Wi-Fi never ran again. Let DHCP settle first.
+        if (sweepOnNetworkUp({ up, connectionType: st && st.connectionType, bound: !!(transport && transport.state === 'bound') })) {
+          setTimeout(() => { if (!transport || transport.state !== 'bound') sweepForMc().catch(() => {}); }, NETWORK_UP_SWEEP_MS);
+        }
         refreshPreflight().catch(() => { /* ignore */ });
       });
     }

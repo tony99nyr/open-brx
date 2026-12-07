@@ -5,6 +5,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import BaseRoute, Route
 
 from ..tunnel import TunnelError
+from .. import fieldwifi
 
 def routes(ctx) -> list[BaseRoute]:
     s = ctx.s
@@ -22,7 +23,34 @@ def routes(ctx) -> list[BaseRoute]:
         except TunnelError as e:
             return _err(str(e), e.status)
 
+    def field_wifi_shape():
+        saved = fieldwifi.load(s.field_wifi_path)
+        return {"ssid": saved["ssid"] if saved else None, "set": saved is not None,
+                "open": bool(saved is not None and saved["password"] == "")}
+
+    async def field_wifi_get(req):
+        return JSONResponse(field_wifi_shape())
+
+    async def field_wifi_put(req):
+        b = await body(req)
+        password = b.get("password")
+        if password is None:    # no password sent: keep the saved one, so a renamed network keeps its password
+            saved = fieldwifi.load(s.field_wifi_path)
+            password = saved["password"] if saved else None
+        try:
+            fieldwifi.save(b.get("ssid"), password, s.field_wifi_path)
+        except ValueError as e:
+            return _err(str(e))
+        return JSONResponse(field_wifi_shape())
+
+    async def field_wifi_delete(req):
+        fieldwifi.clear(s.field_wifi_path)
+        return JSONResponse(field_wifi_shape())
+
 
     return [
         Route("/api/tunnel", tunnel, methods=["POST"]),
+        Route("/api/field_wifi", field_wifi_get, methods=["GET"]),
+        Route("/api/field_wifi", field_wifi_put, methods=["PUT"]),
+        Route("/api/field_wifi", field_wifi_delete, methods=["DELETE"]),
     ]

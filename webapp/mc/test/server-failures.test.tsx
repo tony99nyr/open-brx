@@ -54,6 +54,14 @@ describe('O7/O8 server failure chips', () => {
     expect(bad.text).toContain('Do not restart while MC is not saving.');
   });
 
+  it('F697: a new MC identity is a red chip that says to copy the secret back; no notice, no chip', async () => {
+    const [c] = await chips({ notices: { new_identity: 'NEW MC IDENTITY' } });
+    expect(c).toMatchObject({ id: 'server-new-identity', sev: 'red' });
+    expect(c.text).toContain('New MC identity');
+    expect(c.text).toContain('mc-install-secret');
+    expect(await chips({ notices: {} })).toEqual([]);
+  });
+
   it('a join error that still holds an earlier address says the QR may be out of date', async () => {
     expect((await chips({ join_error: { error: 'x', ws_url: '' } }))[0].text).toContain('Join QR has no address');
     expect((await chips({ join_error: { error: 'x', ws_url: 'ws://10.0.0.5:8766/ws' } }))[0].text).toContain('Join address out of date');

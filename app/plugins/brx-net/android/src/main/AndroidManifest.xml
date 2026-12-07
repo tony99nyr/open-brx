@@ -4,4 +4,6 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- requestNetwork(): hold the no-internet field Wi-Fi so Android does not tear it down -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- wifiInfo()'s SSID fallback (WifiManager.getConnectionInfo); android-setup.sh adds it to the app as well -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
 </manifest>

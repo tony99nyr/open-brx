@@ -231,7 +231,7 @@ test('F293 engine: headsetJoin is on the state, and joined clears the flap warni
   assert.equal(eng.state().headsetJoin, null);
   eng.setGunFlapping({ count: 3, next_retry_at: 5, quiet: true });
   eng.setHeadsetJoin({ state: 'joining', since: 10 });
-  assert.deepEqual(eng.state().headsetJoin, { state: 'joining', since: 10 });
+  assert.deepEqual(eng.state().headsetJoin, { state: 'joining', since: 10, answered: false });
   eng.setHeadsetJoin({ state: 'joined', since: 20 });
   assert.equal(eng.state().gunFlapping, null);
 });
@@ -416,4 +416,30 @@ test('F550 lobby: no head echo with the headset joined says the gun did not take
   assert.match(line({ headsetJoin: { state: 'not_joined' } }), /CHECK HEADSET/);
   // F549 (Codex review): the zeroed `$LCD` sets headEcho, then the ack fails no_config; the line must not read LOCKED IN alone
   assert.match(line({ headEcho: '$LCD,0,0,0,0,0,0,*', configRefused: true, headsetJoin: { state: 'joined' } }), /GUN DID NOT TAKE THE KIT/);
+});
+
+test('F694: a ? reply marks the joining reading as answered by the gun; a $VERSION timeout does not', async ctx => {
+  const settle = useSteppedClock(ctx);
+  for (const [wedged, answered] of [[true, false], [false, true]]) {
+    const r = hsRig(ctx);
+    const up = r.link.connect('A', 'GUN-A-3D4F'); await settle(300); await up;
+    if (wedged) r.reply = false; else r.headset = '?';
+    r.cb(); await settle(8000);                      // the relink: a wedged gun times out, a power-cycled one answers `?`
+    assert.equal(r.link.headsetJoin && r.link.headsetJoin.state, 'joining', `control: both read joining (wedged ${wedged})`);
+    assert.equal(r.link.headsetJoin.answered, answered, wedged ? 'a timeout proves no restart' : 'the gun itself answered');
+    r.link.disconnect && r.link.disconnect();
+  }
+});
+
+test('F694: a timeout, then a ? reply in the same join cycle, tells the app the gun has now answered', async ctx => {
+  const settle = useSteppedClock(ctx);
+  const r = hsRig(ctx);
+  const up = r.link.connect('A', 'GUN-A-3D4F'); await settle(300); await up;
+  r.reply = false;
+  r.cb(); await settle(8000);                        // the relink reaches the wedged gun: timeouts, joining, not answered
+  assert.equal(r.heads.at(-1).answered, false, 'control');
+  r.reply = true; r.headset = '?';                   // the player power-cycles within the cap: the gun now answers `?`
+  await settle(20000);
+  assert.equal(r.link.headsetJoin.state, 'joining');
+  assert.equal(r.heads.at(-1).answered, true, 'the app heard the answer although the state stayed joining');
 });

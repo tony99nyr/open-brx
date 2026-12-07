@@ -730,7 +730,7 @@ export const PERSIST_TRANSIENT = Object.freeze({
   writer: 'injected BLE writer', emitFact: 'injected fact sink', report: 'injected uplink', now: 'injected synced clock',
   isSynced: 'injected sync probe', storage: 'injected storage', log: 'injected logger', onChange: 'injected render hook',
   delay: 'injected timer', rng: 'injected random source', sessionOf: 'app.js wires the transport', persistedSessionOf: 'app.js wires the transport',
-  onEnd: 'app.js hook', onResult: 'app.js hook', onRelink: 'app.js hook', onGunStale: 'app.js hook',
+  onEnd: 'app.js hook', onResult: 'app.js hook', onGunLock: 'app.js hook', onRelink: 'app.js hook', onGunStale: 'app.js hook',
   linkWatchdog: 'a build flag, set per instance',
   // modules that rebuild themselves (`am` and `pu` persist through PERSIST_AS)
   _ann: 'the announcer queue: presentation, starts empty', _gun: 'the gun audio model and its play queue (play-queue.js): starts empty, as after a relink; in-flight writes die with the process, and a queued cue is stale after a restart (PLAY_QUEUE_STALE_MS)',
@@ -875,7 +875,7 @@ export class Engine {
     this.gun = null;                // {name, tail, fw?}
     this.bleUp = false; this.wsState = 'offline';
     this.gunFlapping = null;        // bench 2026-09-17: {count, next_retry_at} while the gun keeps dropping the link (BrxLink.flapping)
-    this.headsetJoin = null;        // F293: {state: 'joining'|'not_joined'|'joined', since} from BrxLink's `$VERSION` probe (BrxLink.headsetJoin)
+    this.headsetJoin = null;        // F293: {state: 'joining'|'not_joined'|'joined', since, answered} from BrxLink's `$VERSION` probe (BrxLink.headsetJoin)
     this.player = null; this.team = null; this.roster = []; this.config = null; this.frames = null;
     this.start = null;              // {match_id, go_live_t, seq, countdown_s, session?}: `session` is the MC session it arrived under (L5)
     this.matchId = null;
@@ -1109,6 +1109,7 @@ export class Engine {
     this.endAck = false;            // result screen shown until the player taps OK (then the 'over' screen)
     this.onEnd = null;              // app hook: called once per ended match with a stats summary (history)
     this.onResult = null;           // A24 app hook: the result landed — PATCH the history entry for that match_id
+    this.onGunLock = null;          // F695 app hook: the lock verdict, so app.js saves the log and link frames before a force close
     this.onRelink = null;           // A47 app hook: MC's operator RELINK GUN -- app.js wires it to `link.relink()` (the HUD's RELINK GUN)
     this.onGunStale = null;         // B4 app hook: the gun link watchdog fired — BrxLink should force-cycle the radio (falls back to onBleDropped() if unset, e.g. demo/tests)
     this.endedAt = 0;               // when this node saw the match end (the results screen's 30 s settle window)
@@ -2550,7 +2551,7 @@ export class Engine {
   /** F293: BrxLink's headset state. The first `joined` reading clears the flap warnings at once: the headset
    *  answered, so HEADSET OFF? is no longer true (it used to wait out the link's 30 s hold timer). */
   setHeadsetJoin(h) {
-    const next = h && h.state ? { state: h.state, since: h.since ?? null } : null;
+    const next = h && h.state ? { state: h.state, since: h.since ?? null, answered: !!h.answered } : null;   // F694: `answered`
     const same = JSON.stringify(next) === JSON.stringify(this.headsetJoin);
     if (same && !(next && next.state === 'joined' && this.gunFlapping)) return;
     this.headsetJoin = next;
@@ -4437,6 +4438,7 @@ export class Engine {
     this.gunLocked = { at: now, match_id: this.matchId };
     this.moment = { kind: 'gun_locked', at: now };
     this.log('*** gun locked: two all-zero LIFE probes went unanswered — player must power-cycle ***', 'le');
+    if (this.onGunLock) { try { this.onGunLock(this.gunLocked); } catch (_) { /* evidence is best-effort, never the verdict's problem */ } }   // F695
     this._changed();
   }
 
@@ -8460,11 +8462,18 @@ export class Engine {
   // ---------- status body (contracts §4) ----------
   /** Locked-gun recovery (F272), derived once for statusBody().gun_locked and state().gunRecovery:
    *  null (no lock, no recovery) | 'rearming' (a head write is out or a retry is due) | 'retry_exhausted' (budget spent)
-   *  | 'power_cycle' (locked, no recovery running: the player must power-cycle). */
+   *  | 'power_cycle' (locked, no recovery running: the player must power-cycle).
+   *  F694 (field 2026-12-06): a locked gun whose link is down while BrxLink's headset probe reads `joining` has been
+   *  power-cycled already: the gun answered the probe, and the phone waits for the headset before it re-arms. That
+   *  is 'rearming' (KEEP POWER ON), not 'power_cycle': four players force-closed the app on the power-cycle text in
+   *  that wait. MC sees no `gun_locked` in this phase, as for any recovery that runs (statusBody). */
   _gunRecoveryPhase() {
     const r = this._gunRecovery;
     if (r) return r.nextAt == null && !r.writing ? 'retry_exhausted' : 'rearming';
-    return this.gunLocked ? 'power_cycle' : null;
+    if (!this.gunLocked) return null;
+    // F694: only a gun that ANSWERED `?` has restarted; a `$VERSION` timeout also reads `joining`, and a wedged gun times out
+    const hj = this.headsetJoin;
+    return !this.bleUp && hj && hj.state === 'joining' && hj.answered ? 'rearming' : 'power_cycle';
   }
   /** Ms to go-live while armed, clamped at zero; null outside the armed phase or without a go-live time. */
   _tMinusMs(now) { return this.phase === 'armed' && this.goLiveT ? Math.max(0, this.goLiveT - now) : null; }

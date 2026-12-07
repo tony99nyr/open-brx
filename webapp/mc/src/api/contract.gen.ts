@@ -1480,6 +1480,12 @@ export interface Preflight {
   /** Bench 2026-09-17: true while the gun keeps dropping the link seconds after each connect (2+ quick
    *  drops in a row, BrxLink.flapping), which is what a headset that is off looks like. Optional. */
   gun_flapping?: boolean;
+  /** F698 (A92): the Wi-Fi the phone holds, by name; null when Android will not say (no location permission, location
+   *  off) or off Wi-Fi. MC compares it with its own network (`lan.ssid`). Optional: an older app sends none. */
+  ssid?: string | null;
+  /** F698 (A92): the phone's IPv4 on the Wi-Fi it holds (no permission needed), so MC can tell a phone off its network
+   *  by the /24 when Android will not name the network. Null off Wi-Fi. Optional. */
+  wifi_ip?: string | null;
 }
 
 /** One player or utility node in `State.snapshot()`.
@@ -2608,6 +2614,8 @@ export interface NoticesView {
   mc_verify?: string;
   /** F659: `NEW PHONE JOINED: <device or node id>`, for NEW_PHONE_NOTICE_MS after a first LAN hello */
   new_phone?: string;
+  /** F697: MC made a new install identity at start; stands until a match arms */
+  new_identity?: string;
 }
 
 /** Bench 2026-09-17: phones report ARMED/LIVE in a match this MC did not start. A phone need not be
@@ -2749,6 +2757,20 @@ export interface State {
    *  `Compiler.perk_effects_resolved()` is the one arithmetic both read,
    *  so the console and the node can never disagree. */
   perk_effects?: Record<string, PerkEffectsResolved>;
+}
+
+export interface FieldWifi {
+  ssid: string;
+  password: string;
+}
+
+export interface Welcome {
+  session_id: string;
+  server_t: number;
+  seq_hi: number;
+  node_key: string;
+  /** A93: a phone on the field Wi-Fi only; null = none saved (drop the copy); never in a snapshot or backhaul welcome */
+  field_wifi?: FieldWifi | null;
 }
 
 export interface Envelope {

@@ -25,9 +25,12 @@ import secrets
 import uuid
 from collections import deque
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlparse
 
 from . import envelope as E
+from . import fieldwifi
 from .mcid import TrustRegistry, valid_challenge
 from .seen_nodes import SeenNodes
 from .types import PROTOCOL_V, STALE_AFTER_MS, STATUS_HEARTBEAT_MS
@@ -221,6 +224,7 @@ class NetServer:
         self.session_id = session_id or uuid.uuid4().hex[:8]
         # A60: MC's install identity. In memory unless the caller hands in a persisted one (`__main__`).
         self.trust = trust if trust is not None else TrustRegistry(None)
+        self.field_wifi_path: Path | None = None   # demo/ephemeral builds inject their throwaway path
         # F659: two MCs on one LAN. Phones prefer the one they last joined, else the newer `started_at`.
         self.started_at = E.now_ms()
         self.server_name = clean_server_name(socket.gethostname())
@@ -253,10 +257,12 @@ class NetServer:
         self._port = 0
         self._ws_path = "/ws"
         self._zeroconf = None
+        self.addr_watch: asyncio.Task | None = None   # F697: __main__'s LAN address watcher (`_follow_lan_address`)
         # `advertise_mdns()` runs in a worker thread behind a 6 s `wait_for` (see `__main__`), and a
         # timeout abandons the AWAIT, not the thread. These two guard the late finisher.
         self._mdns_lock = threading.Lock()
         self._mdns_abort = threading.Event()
+        self._mdns_gen = 0                  # F697: bumped by each abort, so a thread from an older attempt never publishes
         # A28.2: the join body every `welcome` carries, and the secret the tunnel path is gated on.
         # Session owns all three values and pushes them down with `set_join()`.
         self.join_secret = ""
@@ -362,6 +368,9 @@ class NetServer:
             self._server.close()
             await self._server.wait_closed()
             self._server = None
+        if self.addr_watch is not None:
+            self.addr_watch.cancel()
+            self.addr_watch = None
         self.abort_mdns()               # a still-running advertise thread must not re-arm after stop
         with self._mdns_lock:
             zc, self._zeroconf = self._zeroconf, None
@@ -379,6 +388,24 @@ class NetServer:
             host = self._host if self._host not in ("", "0.0.0.0", "::") else lan_ip()
         url = f"ws://{host}:{self._port}{self._ws_path}"
         return {"url": url, "session_id": self.session_id, "qr": url}
+
+    def on_field_wifi(self, ws) -> bool:
+        """A93: is this peer on the field Wi-Fi, so it may get the field Wi-Fi password? Its IPv4 address must share the
+        /24 of the address MC hands phones (the QR). A VPN or tailnet peer (private, so LAN for the join secret), an
+        IPv6 peer and an unreadable one get nothing. A venue net wider than /24 then gets nothing either: the phone
+        falls back to Android's Wi-Fi panel."""
+        import ipaddress
+        def v4(h: str | None):
+            h = str(h or "")
+            h = h[7:] if h.lower().startswith("::ffff:") else h
+            try:
+                ip = ipaddress.ip_address(h)
+            except ValueError:
+                return None
+            return ip if ip.version == 4 and not ip.is_loopback else None
+        peer = v4(_peer_host(ws))
+        mine = v4(urlparse(self.join_info()["url"]).hostname)
+        return bool(peer and mine and ipaddress.ip_network(f"{mine}/24", strict=False) == ipaddress.ip_network(f"{peer}/24", strict=False))
 
     # ---------------- A28.2 join (secret + public URL) ----------------
     def set_join(self, *, secret: str | None = None, pub: str | None = None,
@@ -456,7 +483,7 @@ class NetServer:
             return True                     # A28.2: a LAN hello is never refused for lacking one
         return _key_eq(str(body.get("secret") or ""), self.join_secret)
 
-    def advertise_mdns(self) -> bool:
+    def advertise_mdns(self, expect_gen: int | None = None) -> bool:
         """Publish `_openbrx._tcp` via zeroconf if the package is available (net.md §3). Returns
         True if advertising. Optional — QR/manual entry are the mandatory paths."""
         try:
@@ -472,7 +499,9 @@ class NetServer:
                         "started_at": str(self.started_at), "server_name": self.server_name},
             server=f"openbrx-{self.session_id}.local.",
         )
-        if self._mdns_abort.is_set():
+        with self._mdns_lock:
+            gen = self._mdns_gen if expect_gen is None else expect_gen
+        if self._mdns_abort.is_set() or self._mdns_gen != gen:
             return False
         zc = Zeroconf()
         zc.register_service(info)
@@ -481,7 +510,7 @@ class NetServer:
         # advertised here would be one nothing owns and `stop()` has already run past, so phones
         # would keep discovering an MC that is gone (polish-loop deferred low).
         with self._mdns_lock:
-            if self._mdns_abort.is_set():
+            if self._mdns_abort.is_set() or self._mdns_gen != gen or self._server is None:   # F697: a newer attempt owns it, or MC stopped
                 zc_late = zc
             else:
                 self._zeroconf, zc_late = zc, None
@@ -492,9 +521,44 @@ class NetServer:
             return False
         return True
 
-    def abort_mdns(self) -> None:
-        """Give up on an in-flight `advertise_mdns()`: it unpublishes itself if it finishes late."""
+    def move_host(self, host: str) -> None:
+        """F697: hand out `host` from now on (`join_info`, so the QR). `readvertise` moves the mDNS advert too."""
+        self._advertised_host = host
+
+    def readvertise(self, host: str) -> bool:
+        """F697 (field 2026-12-06): the Mac changed networks and MC kept handing out its start-up address, so the mDNS
+        advert failed (`Can't assign requested address`) and the QR pointed at the old network. Hand out `host` from now
+        on (`join_info`, so the QR) and publish the advert again on it. Blocking (zeroconf): run it in a worker thread,
+        as `advertise_mdns`. False when the advert is not up (no zeroconf, a stopped server, a failed register); the
+        address still moves."""
+        self.move_host(host)
+        mine = self.abort_mdns()            # ends any older attempt; `mine` ends when a later abort comes (a timeout, stop, a move)
+        with self._mdns_lock:
+            if self._mdns_gen != mine:
+                return False                # a newer attempt owns the advert now: never close it
+            zc, self._zeroconf = self._zeroconf, None
+        if zc is not None:
+            with contextlib.suppress(Exception):
+                zc.close()
+        if self._server is None:
+            return False                    # stopped: `stop()` owns the latch, never re-arm it here
+        with self._mdns_lock:
+            if self._mdns_gen != mine:
+                return False                # aborted while the old advert closed
+            self._mdns_abort.clear()        # this attempt is the newest: let it publish
+        try:
+            return self.advertise_mdns(expect_gen=mine)
+        except Exception as e:
+            log.warning("mDNS re-advertise on %s failed (%s: %s): QR and typed join still work", host, type(e).__name__, e)
+            return False
+
+    def abort_mdns(self) -> int:
+        """Give up on an in-flight `advertise_mdns()`: it unpublishes itself if it finishes late. Returns the new generation."""
+        with self._mdns_lock:
+            self._mdns_gen += 1
+            gen = self._mdns_gen
         self._mdns_abort.set()
+        return gen
 
     def resume_mdns(self) -> None:
         """Clear a previous abort so a fresh `advertise_mdns()` can succeed.
@@ -878,6 +942,8 @@ class NetServer:
                    # A28.2: every welcome hands over both, so a phone that joined over the LAN before the
                    # tunnel existed — or typed the address — learns them without rescanning the QR.
                    "join": self.join_body()}
+        if rec.via == "lan" and rec.node_type != "utility" and self.on_field_wifi(ws):
+            welcome["field_wifi"] = fieldwifi.load(self.field_wifi_path)   # null: none saved, the phone drops its copy
         if prior_utility_node_id:
             welcome["prior_utility_consumed"] = True
         if node_ctx:

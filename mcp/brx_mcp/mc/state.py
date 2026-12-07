@@ -365,6 +365,38 @@ def cured_by_push(blocker: str) -> bool:
 WAITING_FOR_PHONE = "WAITING FOR THE PHONE: OPEN THE APP AND SET THE GUN"
 CLOCK_NOT_SYNCED = "CLOCK NOT SYNCED: WAIT FOR THE PHONE TO SYNC"
 WRONG_WIFI = "WRONG WI-FI OR MC UNREACHABLE: JOIN THE PHONE TO THE FIELD WI-FI"
+
+
+def _ssid_base(name: str) -> str:
+    """A dual-band router names its bands apart (`Field` and `Field-5G`): one network for this check."""
+    base = re.sub(r"[ _-]?(5|2\.4|2)\s?G(HZ)?$", "", name.strip(), flags=re.I).lower()
+    return base or name.strip().lower()     # a name that is only a band stays itself
+
+
+def _net24(ip: object) -> str | None:
+    parts = ip.split(".") if isinstance(ip, str) else []
+    return ".".join(parts[:3]) if len(parts) == 4 and all(p.isdigit() for p in parts) and parts[0] not in ("0", "127") else None
+
+
+def off_field_wifi_line(phone_ssid: object, mc_ssid: object, phone_ip: object = None, mc_ip: object = None) -> str | None:
+    """F698 (A92, field 2026-12-06): the phone holds a Wi-Fi that is not MC's. A phone that joined a hotspot reached MC
+    over backhaul and looked fine, but it would never sync on the field Wi-Fi. By name when both are known (Android 12
+    and later give the phone's name only with a location permission the app does not hold), else by the /24 of the
+    phone's Wi-Fi address against MC's. None when neither pair can say."""
+    named = lambda s: isinstance(s, str) and bool(s.strip())
+    if named(phone_ssid):   # a phone writes this: an SSID is at most 32 bytes, and no control character reaches the board
+        phone_ssid = "".join(c for c in str(phone_ssid) if c.isprintable() and c != '"')[:32]
+    to = f'"{mc_ssid}"' if named(mc_ssid) else "THE FIELD WI-FI"
+    if named(phone_ssid) and named(mc_ssid):
+        if _ssid_base(str(phone_ssid)) == _ssid_base(str(mc_ssid)):
+            return None
+        return f'OFF THE FIELD WI-FI (ON "{phone_ssid}", MC ON "{mc_ssid}"): JOIN THE PHONE TO {to}'
+    pn, mn = _net24(phone_ip), _net24(mc_ip)
+    if not pn or not mn or pn == mn:
+        return None
+    return f"OFF THE FIELD WI-FI (ON {pn}.X, MC ON {mn}.X): JOIN THE PHONE TO {to}"
+
+
 TUNNEL_DOWN_ACT = "TUNNEL DOWN: TURN THE TUNNEL ON IN REACH"
 IDENTITY_REVERTED = "IDENTITY REVERTED: RE-STAMP $NAME"
 GUN_DID_NOT_ANSWER = "GUN DID NOT ANSWER CONFIG: CHECK THE HEADSET IS ON, THEN RE-PUSH"
@@ -577,6 +609,7 @@ class Session:
                                                       else (lambda: int(time.monotonic() * 1000)))
         self.clock_watch = ClockWatch(self.now_ms)    # F474: phones whose wall clock stepped after their sync
         self.scan_rows: list[ScanRow] = []
+        self.field_wifi_path: Path | None = None   # A93: None = the real home's field_wifi.json; demo/ephemeral builds set a scratch path
         self.lan: LanView = cast(LanView, lan or {"mode": "unknown", "ip": "0.0.0.0", "port": 0, "ws_url": "", "qr": ""})
         # A28.2: 8 url-safe chars, random per session, PERSISTED with the snapshot so an MC restart does
         # not invalidate every QR already printed and taped to a wall. It is readable by anyone on the
@@ -738,6 +771,7 @@ class Session:
         # phone stays on the same build. Cleared on `evict_node` so a genuine re-bind can say it again.
         self._app_blocked_alerted: dict[str, tuple[str, ...]] = {}
         self._identity_told = False                 # F552: `note_new_identity` already told this process's operator
+        self._identity_notice = False               # F697: the console's standing NEW IDENTITY notice, until a match arms
         # S16 review 2026-09-19: node_id -> the weapon ids last told to the feed by `_alert_plan_withheld`,
         # deduped for the same reason as the line above. Cleared beside it.
         self._plan_blocked_alerted: dict[str, tuple[str, ...]] = {}
@@ -816,6 +850,8 @@ class Session:
         """The one place Session moves its phase. It sets the field and nothing else (no persist, no notify, no
         log): each caller keeps its own side effects in order, and the console mock's phase copies stay exact (L10)."""
         self.phase = new
+        if new in ("armed", "live"):
+            self._identity_notice = False   # F697: the phones joined a match, so the NEW IDENTITY notice has done its job
         return self.phase
 
     def _promote_phase(self, go: int, now: int) -> Phase:
@@ -1013,6 +1049,15 @@ class Session:
         n.on_return(lambda nid: self._touch(nid, stale=False))
         n.on_disconnect(self._on_disconnect)
         self.refresh_join_info(n)
+
+    def set_lan_ssid(self, ssid: str | None, *, moved: bool = False) -> None:
+        """F698: the network MC is on, for the phones' OFF THE FIELD WI-FI line. An empty reading keeps the last name (a
+        reader that failed once), unless MC's address just moved: then the old name is wrong, and the line falls back
+        to comparing addresses. Tells the console only on a change."""
+        new = ssid or (None if moved else self.lan.get("ssid"))
+        if new != self.lan.get("ssid"):
+            self.lan["ssid"] = new
+            self._notify_listeners()
 
     def refresh_join_info(self, net=None, fallback_url: str = "") -> bool:
         """O8: the ONE place `join_info()` is read (start-up attach, and `__main__` after the bind). A failure is logged with
@@ -1482,6 +1527,9 @@ class Session:
             at, line = self._new_phone
             if 0 <= self.now_ms() - at < NEW_PHONE_NOTICE_MS:
                 out["new_phone"] = line
+        # F697 (field 2026-12-06): the feed line scrolled away and every phone needed the QR. It stands until a match arms.
+        if self._identity_notice:
+            out["new_identity"] = self.NEW_IDENTITY_NOTICE
         return out
 
     def game_brief(self) -> dict:
@@ -6467,6 +6515,9 @@ class Session:
                     blockers.append(not_reached_line(self._human_age(max(0, age)).upper(), pub == "error"))
                 else:
                     blockers.append(WRONG_WIFI)
+            mc_host = (self.lan.get("ws_url") or "").split("//")[-1].split(":")[0]
+            if off := off_field_wifi_line(pf.get("ssid"), self.lan.get("ssid"), pf.get("wifi_ip"), mc_host):
+                ambers.append(off)   # F698: amber, never a gate: the phone may well reach MC, as a backhaul phone does
             # Bench 2026-09-17: the config-push ack, read early so the flapping amber below can tell
             # an UNPROVEN headset from one that already answered THIS push. `self.acks` survives a
             # link drop (only `_on_status`'s `nv["headset"]` gets popped), so it is the one fact this
@@ -7702,6 +7753,8 @@ class Session:
             self._relay_hit_feedback(shooter, victim, dmg, t)
 
     NEW_IDENTITY_LINE = "NEW MC IDENTITY: EVERY PHONE WILL NEED ONE TAP OR THE QR"
+    NEW_IDENTITY_NOTICE = ("NEW MC IDENTITY: EVERY PHONE NEEDS ONE TAP OR THE QR. ON A MATCH LAPTOP, COPY "
+                           "~/.brx-mcp/mc-install-secret FROM THE LAPTOP YOU USED BEFORE, THEN RESTART MC")
 
     def note_new_identity(self) -> None:
         """F552 (field 2026-10-17): MC made a new install identity at launch, so no phone's stored trust key matches
@@ -7711,6 +7764,7 @@ class Session:
         if self._identity_told:
             return
         self._identity_told = True
+        self._identity_notice = True
         self._on_feed(self._feed_alert("ALERT", self.NEW_IDENTITY_LINE))
         self._changed()
 

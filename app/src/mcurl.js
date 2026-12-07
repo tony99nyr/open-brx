@@ -153,7 +153,7 @@ export function parseMcQr(text) {
 export const CELLULAR_KICK_GAP_MS = 30000;
 /** @param {string} why @param {number} now @param {{at:number, why:string}|null} last @returns {boolean} */
 export function kickHeld(why, now, last) {
-  if (!last) return false;
+  if (!last || why === 'connect and sync') return false;   // CONNECT AND SYNC: a player's tap is no OS echo, never held
   if (why === 'wifi' && last.why === 'cellular') return false;   // F588 (brx3 review): Wi-Fi back after cellular is a new transition
   if (now - last.at < 1000) return true;
   return why !== 'wifi' && last.why === 'cellular' && now - last.at < CELLULAR_KICK_GAP_MS;

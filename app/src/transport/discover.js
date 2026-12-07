@@ -42,9 +42,27 @@ import { MC_WS_PORT, MC_CONSOLE_PORT } from '../mcurl.js';
  *    | {type:'subnet', subnet:string, probed:number, open:number, closed:number, timeout:number, threw:number, ms:number}
  *    | {type:'stopped', subnet:string|null}} SweepEvent */
 
-/** The ranges a phone is actually likely to be on: home routers, Google Wifi, and the two phone-hotspot
- *  defaults (iOS 172.20.10.0/24, Android 192.168.43.0/24). */
-export const DEFAULT_SUBNETS = ['192.168.0', '192.168.1', '192.168.86', '10.0.0', '192.168.43', '172.20.10'];
+/** The ranges a phone is actually likely to be on: home routers, a GL.iNet travel router (192.168.8.0/24, the field
+ *  router on 2026-12-06, F696), Google Wifi, and the two phone-hotspot defaults (iOS 172.20.10.0/24, Android
+ *  192.168.43.0/24). */
+export const DEFAULT_SUBNETS = ['192.168.0', '192.168.1', '192.168.8', '192.168.86', '10.0.0', '192.168.43', '172.20.10'];
+
+/** F698 (field 2026-12-06): the preflight's Wi-Fi fields from BrxNet's `wifiInfo()`. With no native reading (web, the stage,
+ *  an older APK) only `ssid` (null) changes and `ssid_ok` keeps the caller's Capacitor reading; `cellular_off` is left out,
+ *  because unknown is not true.
+ *  @param {{wifi:boolean, ipv4?:string|null, ssid:string|null, cellular:boolean}|null} info @param {boolean} ssidOk
+ *  @returns {{ssid:string|null, wifi_ip:string|null, ssid_ok:boolean, cellular_off?:boolean}} */
+export function wifiPreflight(info, ssidOk) {
+  if (!info) return { ssid: null, wifi_ip: null, ssid_ok: ssidOk };
+  return { ssid: info.wifi ? info.ssid : null, wifi_ip: info.wifi ? info.ipv4 || null : null, ssid_ok: !!info.wifi, cellular_off: !info.cellular };
+}
+
+/** F696 (field 2026-12-06): the sweep ran once, before the phone was on Wi-Fi, and never again. A network that comes
+ *  back on Wi-Fi while the phone holds no MC session sweeps again (`sweepHud` skips it while a sweep runs).
+ *  @param {{up:boolean, connectionType?:string|null, bound:boolean}} s @returns {boolean} */
+export function sweepOnNetworkUp({ up, connectionType = null, bound }) {
+  return !!up && !bound && connectionType === 'wifi';
+}
 /** MC's node websocket port (`mc/__main__.py --ws-port`, default 8766). NOT 8765 — that is the operator
  *  HTTP API, which is what the old http sweep probed. */
 export { MC_WS_PORT };   // the one definition is mcurl.js
@@ -82,10 +100,9 @@ export function parseWsTarget(url) {
 }
 
 /** The phone's own IPv4, if the object we were handed carries one.
- *  Capacitor's Network plugin reports `{connected, connectionType}` and NOTHING else today, so this
- *  returns null on both phones — it is written against the shape rather than a version so a plugin (or a
- *  swap to one that does report an address) starts working with no other change. `sweepPlan` falls back
- *  to the current join's subnet, which is the only other honest source we have. */
+ *  Capacitor's Network plugin reports `{connected, connectionType}` and nothing else, so on Android the app hands
+ *  this BrxNet's `wifiInfo()` (`ipv4`, the held Wi-Fi's address, F696); elsewhere it returns null and `sweepPlan`
+ *  falls back to the current join's subnet. */
 /** @param {unknown} status @returns {string|null} */
 export function localIpFrom(status) {
   if (!status || typeof status !== 'object') return null;

@@ -11,6 +11,7 @@ import * as Lobby from './lobby.js';
 import * as Loadout from './loadout.js';
 import * as Result from './result.js';
 import { syncTrack } from './synctrack.js';
+import { csLabel } from '../connectsync.js';
 import * as Live from './live.js';
 import * as Score from './score.js';
 import * as Ammo from './ammo.js';
@@ -46,6 +47,8 @@ export class Hud {
     // off, where a BLE scan finds nothing (location.js). Android 12+, iOS and the web never set it false.
     this.locationOn = true;
     this.mcFound = null;   // F659: {n, name} when more than one MC was in view at the join ("JOINED name (2 FOUND)")
+    /** @type {any} */ this.sync = null;   // app.js's 1 s sync poll (`hud.sync`): bound, pending, reach, ...
+    this.cs = null;           // CONNECT AND SYNC: the flow's step ({stage, n?, msg?}), app.js; null when it is not running
     this.discovered = null;   // {url, at} a LAN-sweep hit MC never auto-joined — null once bound or nothing found
     this._joinConfirm = null; // {act, at} the armed/live two-tap guard on CONNECT / SCAN QR (below)
     this._gunConfirm = null;  // {at} the LIVE two-tap guard on RELINK GUN (bench 2026-09-17, below)
@@ -244,6 +247,7 @@ export class Hud {
       st.rejoin, !!st.pendingTeardown, !!(this.sync && this.sync.bound), (this.sync && this.sync.pending) || 0,
       // phone sync track: its stage, tone and reason are structure (the stuck reason appears with time, not with a poll value)
       (t => t ? `${t.stage}/${t.tone}/${t.via}/${t.reason}` : '')(syncTrack(this.sync, st, Date.now())),
+      this.cs ? csLabel(this.cs) : '', this.sync && this.sync.reach,   // CONNECT AND SYNC: the button's line and whether it shows
       // F137 (field 2026-09-12, found verifying the fix below): the pre-kit CONNECTED screen swaps a whole
       // block (the type-address box vs "MC LINKED") on `wsState`, not just text — `_patch` only ever touched
       // `#mcstatus`'s TEXT, so with wsState excluded from the signature that swap needed some UNRELATED field

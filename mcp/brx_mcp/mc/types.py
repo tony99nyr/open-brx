@@ -1321,6 +1321,12 @@ class Preflight(TypedDict, total=False):
     # Bench 2026-09-17: true while the gun keeps dropping the link seconds after each connect (2+ quick
     # drops in a row, BrxLink.flapping), which is what a headset that is off looks like. Optional.
     gun_flapping: NotRequired[bool]
+    # F698 (A92): the Wi-Fi the phone holds, by name; null when Android will not say (no location permission, location
+    # off) or off Wi-Fi. MC compares it with its own network (`lan.ssid`). Optional: an older app sends none.
+    ssid: NotRequired[str | None]
+    # F698 (A92): the phone's IPv4 on the Wi-Fi it holds (no permission needed), so MC can tell a phone off its network
+    # by the /24 when Android will not name the network. Null off Wi-Fi. Optional.
+    wifi_ip: NotRequired[str | None]
 
 
 class NodeView(TypedDict):
@@ -2375,6 +2381,7 @@ class VersionsView(TypedDict):
 class NoticesView(TypedDict):
     mc_verify: NotRequired[str]
     new_phone: NotRequired[str]      # F659: `NEW PHONE JOINED: <device or node id>`, for NEW_PHONE_NOTICE_MS after a first LAN hello
+    new_identity: NotRequired[str]   # F697: MC made a new install identity at start; stands until a match arms
 
 
 class OrphanMatchView(TypedDict):
@@ -2515,6 +2522,19 @@ class State(TypedDict):
 
 
 # ---- §5 envelope ----
+class FieldWifi(TypedDict):
+    ssid: str
+    password: str
+
+
+class Welcome(TypedDict):
+    session_id: str
+    server_t: int
+    seq_hi: int
+    node_key: str
+    field_wifi: NotRequired[FieldWifi | None]  # A93: a phone on the field Wi-Fi only; null = none saved (drop the copy); never in a snapshot or backhaul welcome
+
+
 class Envelope(TypedDict):
     v: int
     kind: str

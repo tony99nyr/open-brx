@@ -27,6 +27,7 @@ export type {
   TunnelStatus, TunnelProviderValue, ValuePair, RespawnProfile, DotSpec, EmpSpec, HirCell,
   RangeEdit, StationRange, StationDeparture, StationRestore,
   FailureView, NotSavingView, JoinErrorView, OutboxLostReport,
+  FieldWifi, Welcome,
   StationItem, PowerupSlot, StationUpdate, StationAction, PowerupPreset, PowerupsView, StationConfig,   // A56 (S58); the four above: O6/O7/O8; StationConfig: the station_config wire body
 } from './contract.gen';
 export type {
@@ -65,6 +66,8 @@ export type LoadoutPoolReasons = NonNullable<LoadoutPool['reasons']>;   // gener
  *  `perks`), not `secondary`/`perk` — those are the POLICY's slot names, these are the POOL's. */
 
 /** The surface both the real client and the in-browser mock implement. */
+export type FieldWifiStatus = { ssid: string | null; set: boolean; open: boolean };
+
 export interface Api {
   getState(): Promise<State>;
   subscribe(onSnapshot: (s: State) => void, onFeed: (e: FeedEntry, edit?: boolean) => void, onLink?: (connected: boolean) => void): () => void;
@@ -132,6 +135,9 @@ export interface Api {
   /** A28.1: `POST /api/tunnel {on}` → `lan.public`. 409 (available:false / provider:"manual") — the
    *  server's `error` text is the whole point of the rejection, never swallow it. */
   setTunnel(on: boolean): Promise<LanPublic>;
+  getFieldWifi(): Promise<FieldWifiStatus>;
+  putFieldWifi(ssid: string, password?: string): Promise<FieldWifiStatus>;
+  clearFieldWifi(): Promise<FieldWifiStatus>;
   /** A13.5: assign a utility phone (kind / team / threshold); MC pushes `station_config` at once. 400 in the operator's voice.
    *  F364: MC assigns the station id when `id` is absent (this console never sends one); an explicit id is still validated. */
   putStation(node_id: string, a: { kind: StationKind; team: number | string; id?: number; threshold?: number;

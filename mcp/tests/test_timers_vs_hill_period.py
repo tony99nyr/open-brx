@@ -19,6 +19,9 @@ PERIOD_S = hb.BEACON_PERIOD_S
 
 # name -> why a 5 s emitter cannot keep it from firing (or why it is not a fuse at all)
 JUDGED = {
+    "LAN_ADDRESS_POLL_S": "F697 (field 2026-12-06): how often MC reads its own LAN address and network name, to move the QR\n"
+                          "and the mDNS advert after the laptop changes networks. A host-side poll; no beacon or phone\n"
+                          "message bears on it",
     "HEAT_COOL_PER_S": "Bench 2026-11-14 (brx2, emulator): a cooling RATE (heat per second), not a timer; it never fires,\n"
                        "and only decides whether a lever press vents the Energy Rifle's heat",
     "SWAP_HELD_MAX_S": "Tony 2026-11-09 (swap timer): the latest a live pull still held counts as ending after its last round,\n"

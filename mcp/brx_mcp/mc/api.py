@@ -211,7 +211,7 @@ class _AuthMiddleware:
     # CHANGE the game; it does not answer whether a stranger on the field LAN may have the thing.
     # `/api/diag/matches` serves the whole session's raw telemetry and scans the store to build it —
     # so it is gated like a write even though it writes nothing.
-    _TOKEN_GETS = ("/api/diag/matches",)
+    _TOKEN_GETS = ("/api/diag/matches", "/api/field_wifi")
     # The bug-report zip (`GET /api/report/<file>`) is the same telemetry, packed for download. The UI
     # fetches it with the header and saves a blob, so this prefix takes the header ONLY: a `?tok=` link
     # would put the operator token in browser history and in any log of the URL.
@@ -449,6 +449,9 @@ def create_app(session: Session, extra_tasks: list | None = None, token: str | N
         "games_load",
         "lobby_push",
         "tunnel",
+        "field_wifi_get",
+        "field_wifi_put",
+        "field_wifi_delete",
         "start",
         "reschedule",
         "abort",
