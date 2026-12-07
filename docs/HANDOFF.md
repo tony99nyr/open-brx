@@ -97,6 +97,13 @@ F692, F693: log 11-29; bench P23, P24
 ## Lane: brx-desk-swap, the P0 swap desync (2026-11-29)
 **State:** fixed at the desk (log 2026-11-29, F650). **Next:** bench SR24. **Blocked:** nothing.
 
+## Lane: brx-field-1206, the 2026-12-06 field fixes
+**State (2026-12-06):** the seven fixes from the field game are built on branch `brx-field-1206` (log 2026-12-06):
+F694 (RE-ARMING during the headset wait), F695 (lock evidence survives a force close), F696 (192.168.8, own /24, a new
+sweep on network up), F697 (loud new identity, QR and mDNS follow a moved address), F698 (honest preflight, A92),
+F699 step 1 (REJOIN WI-FI), F700 (KIT gun sticker). The UI parts wait for Tony's storyboard signoff before landing.
+**Next:** bench P25, P26, P27. **Blocked:** F699 step 2 (a native rejoin needs the field Wi-Fi password): brx1 decides.
+
 ## Start here
 
 1. **Next sitting:** the NEXT sheet in [`bench-plan.md`](bench-plan.md); record evidence and promote or close each row
