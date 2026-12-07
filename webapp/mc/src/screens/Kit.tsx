@@ -120,6 +120,18 @@ export function Kit() {
   if (sp?.gun_id) addGun(sp.gun_id, `${sp.gun_id} · OFFLINE`);   // keep an assigned gun selectable if its node dropped
   // <select> matches option values case-SENSITIVELY, so a player whose gun_id differs only in case
   // from the option would silently display "— NO GUN —" (review 2026-08-31).
+  // F700 (field 2026-12-06): guns rotated between players, and the host could not find a gun to rename its player. Each
+  // roster row names its gun by sticker id: the armory's sticker, else the live phone's gun name (`$NAME`, the sticker id
+  // on our guns), else nothing (the row keeps the bare gun id below).
+  const stickerOf = (pl: Player): string | null => {
+    const g = (pl.gun_id ?? '').toUpperCase();
+    if (!g) return null;
+    const r = registry.find(x => x.gun_id.toUpperCase() === g || (x.ble?.tail ?? '').toUpperCase() === g);
+    if (r?.sticker) return r.sticker;
+    const n = state.nodes.find(x => x.player_id === pl.player_id && x.gun_name)
+      ?? state.nodes.find(x => (x.gun_tail ?? '').toUpperCase() === g && x.gun_name);
+    return n?.gun_name ?? null;
+  };
   const selectedGun = gunOptions.find(o => o.gun_id.toUpperCase() === (sp?.gun_id ?? '').toUpperCase())?.gun_id ?? '';
   const patch = (p: Partial<Player>) => sp && run(() => api.patchPlayer(sp.player_id, p));
   // F366: the rename field grows with, and its hint reads, what is being typed (not only the committed name)
@@ -304,6 +316,7 @@ export function Kit() {
               // KITTED is a lie — the loadout exists, the gear does not (field 2026-09-02).
               const liveNode = state.nodes.some(n => n.player_id === pl.player_id);
               const kittedRow = !!(p0 && pl.team_id && pl.gun_id);
+              const sticker = stickerOf(pl);
               let chip: ReactNode;
               // F221: an activity status, not a fault, so the TEXT is neutral (no amber, no glyph) — but
               // it is still LIVE (the player is trying the weapon right now), so the chip keeps its own
@@ -326,11 +339,15 @@ export function Kit() {
                   <span style={{ width: 4, flex: 'none', alignSelf: 'stretch', background: teamColor(pl.team_id) }} />
                   <span style={{ flex: '1 1 0', minWidth: 0 }}>
                     {/* F318: a TRYING chip took the room and the callsign was squeezed; it ellipsises, and says itself in full on hover. */}
-                    <span data-kit-name={pl.player_id} title={`#${pl.player_num} ${pl.display}`}
-                      style={{ display: 'block', font: F.chk(700, 14), letterSpacing: '.14em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: T.micro, font: F.mono(500, 11) }}>#{pl.player_num} </span>{pl.display}</span>
+                    <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+                      <span data-kit-name={pl.player_id} title={`#${pl.player_num} ${pl.display}`}
+                        style={{ flex: '0 1 auto', minWidth: 0, font: F.chk(700, 14), letterSpacing: '.14em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><span style={{ color: T.micro, font: F.mono(500, 11) }}>#{pl.player_num} </span>{pl.display}</span>
+                      {sticker && <span data-kit-gun={pl.player_id} title={`Gun ${sticker}`}
+                        style={{ flex: 'none', font: F.mono(700, 12), letterSpacing: '.08em', color: T.body, border: `1px solid ${T.line}`, padding: '0 5px', whiteSpace: 'nowrap' }}>{sticker}</span>}
+                    </span>
                     <span style={{ display: 'flex', gap: 8, font: F.mono(500, 11), letterSpacing: '.06em', color: T.micro, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-                      <span>{pl.gun_id ?? 'NO GUN'}</span>
-                      <span style={{ color: T.faint }}>·</span>
+                      {!sticker && <><span>{pl.gun_id ?? 'NO GUN'}</span>
+                      <span style={{ color: T.faint }}>·</span></>}
                       <span style={{ color: T.dim, overflow: 'hidden', textOverflow: 'ellipsis' }}>{p0 ? shortName(p0.name) : '—'}
                         <span style={{ color: T.faint }}> + </span>
                         {p1 ? shortName(p1.name) : <span style={{ color: T.faint }}>NONE</span>}
