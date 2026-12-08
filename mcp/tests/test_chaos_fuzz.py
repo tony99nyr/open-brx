@@ -81,9 +81,10 @@ _register()
 
 
 def test_every_scenario_has_ci_seeds_or_is_the_template():
-    """A scenario without CI seeds never runs in CI: say so here rather than find out later."""
+    """A scenario without CI seeds never runs in CI: say so here rather than find out later. A scenario that is meant
+    for `explore` only says why in `explore_only`."""
     needs(HAVE_WS, "websockets")
-    bare = [sc.name for sc in SCENARIOS.values() if not sc.ci_seeds]
+    bare = [sc.name for sc in SCENARIOS.values() if not sc.ci_seeds and not sc.explore_only]
     assert not bare, f"these scenarios have no ci_seeds: {bare}"
 
 

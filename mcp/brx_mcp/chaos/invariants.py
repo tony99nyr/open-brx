@@ -645,10 +645,12 @@ RESTART_VOLATILE: dict[str, str] = {
     r"sync\.rows\[.*\]\.(ack_state|bound|gun_acked|gun_echo|gun_sent|phone_game)|sync\.totals\..*|sync\.unconfigured":
         "each row's ack and echo come from its bound node (the rows' bundles stay checked); `phone_game` is true once"
         " that ack is in (told >= acked, bench 2026-11-01), so it follows `gun_acked`",
-    r"versions\.(field|newest).*|coverage\.bound|kit\.kitted|mc_confidence\..*": "derived from the bound nodes",
+    r"versions\.(field|newest).*|coverage\.(bound|on_backhaul|on_cellular)|kit\.kitted|mc_confidence\..*":
+        "derived from the bound nodes (A28.4: `on_backhaul` and `on_cellular` count each bound node's link path)",
     r"readiness\..*|lobby\.all_acked": "derived from the bound nodes (none are bound yet straight after a resume)",
     r"players\[.*\]\.node_id": "the binding returns on the node's hello",
-    r"live\.rows\[.*\]\.(sync_age_ms|status|respawn_in_s)": "derived from the node's last status",
+    r"live\.rows\[.*\]\.(sync_age_ms|status|respawn_in_s|gun_locked)": "derived from the node's last status"
+        " (`gun_locked` is restated on every heartbeat, F694)",
     r"lobby\.pushed": "a resume never re-pushes: a re-hello carries no config (`resume_match`)",
     r"game\.sent": "deliveries this process made (2026-09-16): the LOAD survives a restart, who was told is told again",
     r"recap\.parked": "other matches' facts; the resume imports only this match's",

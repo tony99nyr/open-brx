@@ -69,6 +69,7 @@ class MockNode:
         self.sync_ms = sync_ms        # F474: the phone's `_periodicSync` cadence (transport.js syncIntervalMs)
         self.max_hp, self.max_armor = max_hp, max_armor
         self.backoff_cap_s = backoff_cap_s
+        self.headers: dict[str, str] = {}   # extra upgrade-request headers (chaos: a backhaul phone's Cf-Connecting-Ip)
 
         # persisted-node state
         self.seq_next = 1
@@ -125,6 +126,15 @@ class MockNode:
 
     def synced_now(self) -> int:
         return int(time.time() * 1000 + self.offset_ms)
+
+    def hello_extra(self) -> dict[str, Any]:
+        """Fields a subclass adds to every hello (the chaos phones' A60 trust challenge, a backhaul join secret)."""
+        return {}
+
+    def welcome_ok(self, body: dict) -> bool:
+        """False drops the socket before the welcome is applied (a phone whose `mc_proof` fails, transport.js
+        `_onWelcome`). The base node trusts every welcome."""
+        return True
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._run(), name=f"mock-node-{self.node_id}")
@@ -297,7 +307,8 @@ class MockNode:
                 continue
             try:
                 async with connect(self.url, ping_interval=None, max_size=E.MAX_ENVELOPE_BYTES + 1024,
-                                   compression=None, open_timeout=3) as ws:
+                                   compression=None, open_timeout=3,
+                                   additional_headers=self.headers or None) as ws:
                     self._ws = ws
                     self._connected.set()
                     attempt = 0
@@ -325,11 +336,14 @@ class MockNode:
             hello["node_key"] = self.node_key
         if self.prior_utility:
             hello["prior_utility"] = self.prior_utility
+        hello.update(self.hello_extra())
         await ws.send(E.encode(E.make_envelope("hello", hello)))
         raw = await asyncio.wait_for(ws.recv(), 5)
         env = E.decode(raw, direction="mc")
         if env["kind"] != "welcome":
             raise RuntimeError(f"expected welcome, got {env['kind']}")
+        if not self.welcome_ok(env["body"]):
+            raise RuntimeError("welcome refused by the node (hello_extra/welcome_ok)")
         self.prior_utility_consumed = env["body"].get("prior_utility_consumed") is True
         self._apply_welcome(env["body"])
         await ws.send(E.encode(E.make_envelope("bind", {

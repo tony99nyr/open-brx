@@ -23,7 +23,9 @@ import time
 from ..mc.compile import Compiler
 from ..mc.fakes import FakeArmory as _ProtocolFakeArmory
 from ..mc.mock_node import MockNode
+from ..mc.mcid import TrustRegistry
 from ..mc.net import NetServer
+from ..mc.tunnel import Tunnel
 from ..mc.pieces import PieceStore
 from ..mc.favourites import FavouriteStore
 from ..mc.state import Session
@@ -93,12 +95,15 @@ class Stack:
     node_cls: type = MockNode
 
     def __init__(self, mode: str = "tdm", time_limit_s: int = 30, **cfg):
-        self.net = NetServer()
+        self.net = self._make_net()
         self.session = self._make_session(self.net)
         self._mode = mode
         self._time_limit_s = time_limit_s
         self._cfg = cfg
         self.nodes: list = []
+
+    def _make_net(self) -> NetServer:
+        return NetServer()
 
     def _make_session(self, net) -> Session:
         return Session(Compiler(), net, FakeArmory())
@@ -156,6 +161,19 @@ class Stack:
         return await until(lambda: all(n.arm_state == "live" and n.alive for n in self.nodes), timeout=timeout)
 
 
+class ChaosNet(NetServer):
+    """brx-chaos-10p: every chaos socket comes from 127.0.0.1, and with a tunnel up `NetServer.through_backhaul` reads
+    every loopback socket as the tunnel (cloudflared dials MC on loopback). On a field the LAN phones have private
+    addresses. Here a socket is the tunnel when it carries cloudflared's `Cf-Connecting-Ip` header, and the field LAN
+    otherwise. With no tunnel this is the same answer the base class gives a loopback socket: LAN."""
+
+    def through_backhaul(self, ws) -> bool:
+        return self._gate_armed() and self._has_cf_header(ws)
+
+
+CHAOS_PUBLIC_URL = "wss://chaos-backhaul.invalid/ws"
+
+
 class ChaosStack(Stack):
     """A `Stack` with a store, a snapshot file, an MC clock offset and an MC restart.
 
@@ -175,10 +193,21 @@ class ChaosStack(Stack):
                      "gen": "gen2_3", "fw": "v4.32", "labeled": True}
                     for i in range(node_count + 4)]
             atomic_write_text(self.armory_path, json.dumps(rows))
+        self.backhaul = bool(cfg.pop("backhaul", False))   # a manual tunnel: the join gate is armed (A28.2)
+        # A60: the install secret survives a restart, as `~/.brx-mcp/mc-install-secret` does. `new_identity()` rotates
+        # it (F697: a Mac with no secret file makes a NEW MC IDENTITY at start).
+        self.install_secret = __import__("secrets").token_bytes(32)
+        self.identities = 1
+        self.moved_url: str | None = None      # `lan_move`'s join URL: the address MC hands out after a move
         self.mc_skew_ms = 0          # added to MC's clock only; the nodes keep real time
         self.generation = 0          # how many MC processes this run has had (0 = the first)
         self.sessions: list[Session] = []
         super().__init__(mode, time_limit_s, **cfg)
+
+    def _make_net(self) -> NetServer:
+        net = ChaosNet()
+        net.trust = TrustRegistry(None, install_secret=self.install_secret)
+        return net
 
     def mc_now(self) -> int:
         return int(time.time() * 1000) + self.mc_skew_ms
@@ -200,7 +229,17 @@ class ChaosStack(Stack):
     async def __aenter__(self):
         await super().__aenter__()
         self._attach_operator_shelves()
+        self._attach_tunnel()
         return self
+
+    def _attach_tunnel(self) -> None:
+        if self.backhaul:
+            self.session.attach_tunnel(Tunnel(public_url=CHAOS_PUBLIC_URL, which=lambda _b: None))
+
+    def new_identity(self) -> None:
+        """The next MC process makes a NEW identity (F697): every trust key a phone holds stops proving it."""
+        self.install_secret = __import__("secrets").token_bytes(32)
+        self.identities += 1
 
     def snapshot_now(self) -> None:
         """Write session.json now, past the 2 s debounce (what a process writes on its last change)."""
@@ -225,15 +264,21 @@ class ChaosStack(Stack):
         if old_session.store is not None:
             old_session.store.close()
         self.generation += 1
-        self.net = NetServer()
+        self.net = self._make_net()
         self.session = self._make_session(self.net)
         if on_session is not None:
             on_session(self.session)
         self.session.restore_snapshot()
         phase = self.session.resume_match()
         self._attach_operator_shelves()
+        self._attach_tunnel()
         await self.net.start("127.0.0.1", 0, "/ws", advertise_host="127.0.0.1")
         self.url = self.net.join_info()["url"]
+        if self.moved_url is not None:
+            # F697: a real MC comes back on the address the laptop has NOW and its fixed port, so the QR it hands out
+            # is the one from before the restart. The test socket's port is new each time: hand out the old URL.
+            self.net.move_host(self.moved_url.split("//", 1)[1].rsplit(":", 1)[0])
+            self.session.set_ws_url(self.moved_url)
         for n in self.nodes:
             n.url = self.url
         return phase

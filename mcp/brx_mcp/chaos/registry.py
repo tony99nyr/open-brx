@@ -103,10 +103,20 @@ class Scenario:
     real_armory: bool = False
     # KOTH uses connected utility station actions rather than the legacy proxy hill.
     real_stations: bool = False
+    # brx-chaos-10p: draw each player's kit (weapons, perk, Easy Reload) from the real catalogue (`kit.py`).
+    kits: bool = False
+    # Team sizes in roster order, e.g. (10, 6): the first ten players on the first team. None = round robin.
+    team_split: tuple[int, ...] | None = None
+    # Player indices whose phone joins over the backhaul (the tunnel) instead of the field LAN (`field_actions.py`).
+    backhaul_nodes: tuple[int, ...] = ()
+    # The phones check MC's A60 identity proof (`field_actions.py`): an MC identity change makes them join again.
+    trust: bool = False
     # A scripted late retired fact can roll past RECAP after the end checks ran there.
     roll_after_end: bool = False
     # Seeds that run in CI (`pnpm run test:all`). Keep them few: each is one full match.
     ci_seeds: tuple[int, ...] = ()
+    # Why a scenario has no CI seeds: a 20-node field or a long real-time run is for `explore`, not the CI job.
+    explore_only: str = ""
     # Invariants this scenario switches off, with the reason. Use it only for a documented design
     # limit, never to hide a bug (a bug gets an expected-failure test and a FOLLOWUPS row).
     skip_invariants: dict[str, str] = field(default_factory=dict)

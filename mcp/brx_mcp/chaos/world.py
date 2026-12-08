@@ -30,19 +30,79 @@ from .registry import Scenario
 from .stack import ChaosStack, until
 
 SETTLE_TIMEOUT_S = 4.0
+TRUST_REJOIN_S = 9.5      # transport.js `reclaimRetryMs`: an untrusted dial's one patient retry after a 4003
 
 
 class ChaosNode(MockNode):
     """A MockNode that records every fact it emits, and can hold its sends to reorder them."""
 
-    def __init__(self, *a, ledger: "Ledger | None" = None, **kw):
+    def __init__(self, *a, ledger: "Ledger | None" = None, secret_fn: Callable[[], str] | None = None,
+                 cf_ip: str | None = None, trust: bool = False, **kw):
         super().__init__(*a, **kw)
         self.ledger = ledger
+        # A28 backhaul (`Scenario.backhaul_nodes`): the phone dials the tunnel, which stamps `Cf-Connecting-Ip`, and
+        # its hello carries the join secret from the QR (MC refuses a backhaul hello without it).
+        self.secret_fn = secret_fn
+        if cf_ip:
+            self.headers["Cf-Connecting-Ip"] = cf_ip
+        # A60 (`Scenario.trust`): the phone sends `mc_challenge` and processes nothing until `mc_proof` checks out
+        # against a key it holds (transport.js `_onWelcome`). With no key it asks to enrol. A failed proof (a NEW MC
+        # identity, F697) drops the socket and the key; the player taps JOIN, so the next hello enrols again.
+        self.gun_locked = False       # F694 (`field_actions.gun_lock`): the gun went silent; the phone says so
+        self.trust = trust
+        self.trust_key: str | None = None
+        self.trust_failures = 0
+        self.rejoin_pending = False
+        self.enrolments = 0
+        self._challenge: str | None = None
         self.hold_events = False      # True: emit() queues the fact in the ring and sends nothing
         self.live_configs = 0         # `config` envelopes that reached this node while it was LIVE
         self.index = -1               # position in World.nodes
         self._emitted_at: dict[int, float] = {}
         self.ack_latency_s: list[float] = []   # emit -> MC's ack, per fact (a fact queued offline included)
+
+    def hello_extra(self) -> dict:
+        extra: dict = {}
+        if self.secret_fn is not None:
+            extra["secret"] = self.secret_fn()
+        if self.trust:
+            import secrets as _secrets
+            from ..mc.mcid import b64url
+            self._challenge = b64url(_secrets.token_bytes(24))
+            extra["mc_challenge"] = self._challenge
+            if self.trust_key is None:
+                extra["mc_enroll"] = True
+                extra["mc_enroll_nonce"] = f"nonce-{self.node_id}-{self.trust_failures}"
+        return extra
+
+    def welcome_ok(self, body: dict) -> bool:
+        if not self.trust:
+            return True
+        from ..mc.mcid import mc_proof
+        if self.trust_key is not None:
+            proof = body.get("mc_proof")
+            if not (isinstance(proof, str) and self._challenge
+                    and proof == mc_proof(self.trust_key, self._challenge, str(body.get("session_id")))):
+                self.trust_failures += 1
+                # transport.js `_failVerify`: the phone stops dialling and asks the player to confirm MC. The tap
+                # dials with `mc_enroll`, but MC still holds a FRESH record for this node_id from the welcome the
+                # phone refused (A8), so it answers 4003; an untrusted dial waits out the stale window once
+                # (`reclaimRetryMs`, about 9.5 s) and joins. Modelled as one pause of that length.
+                self.trust_key = None
+                self._paused = True
+                self.rejoin_pending = True     # not a Wi-Fi drop: `reconnect` must not cut the wait short
+
+                def rejoin() -> None:
+                    self.rejoin_pending = False
+                    self.reconnect()
+                asyncio.get_running_loop().call_later(TRUST_REJOIN_S, rejoin)
+                return False
+            return True
+        key = (body.get("mc_trust") or {}).get("key")
+        if isinstance(key, str) and key:
+            self.trust_key = key
+            self.enrolments += 1
+        return True
 
     @property
     def connected(self) -> bool:      # MockNode.emit sends only when this is True
@@ -92,6 +152,14 @@ class ChaosNode(MockNode):
         self.alive = False
         self.hp = 0
         self.emit({"type": "death", "shooter_num": shooter_num, "shooter_team": shooter_team, "t": t})
+
+    def respawn(self, resync: bool = False) -> None:
+        """A new life. A kit node's gun takes the respawn burst and the life's table too (`kit.py`)."""
+        super().respawn(resync)
+        kit = getattr(self, "kit", None)
+        if kit is not None:
+            kit.revive()
+            self.hp, self.armor = kit.t.hp, kit.t.armor
 
     def send_env(self, env: dict) -> None:
         self._send(env)
@@ -234,6 +302,7 @@ class World:
         # F471: the retired match a late fact was flushed into after the archive rollover.
         self.retired_flushed: str | None = None
         self.field_joined = False
+        self.benched: set[int] = set()           # player indices the operator stood down before START
 
     # ------------------------------------------------------------------ setup / teardown
     @property
@@ -253,7 +322,7 @@ class World:
         _tap_on(self)
         self.stack = ChaosStack(sc.mode, sc.time_limit_s, self.workdir,
                                 real_armory=sc.real_armory, real_stations=sc.real_stations,
-                                node_count=self.n_nodes, **sc.config)
+                                node_count=self.n_nodes, backhaul=bool(sc.backhaul_nodes), **sc.config)
         self.stack.node_cls = ChaosNode
         await self.stack.__aenter__()
         self._hook(self.session)
@@ -266,7 +335,7 @@ class World:
             return
         teams = self.team_ids()
         for i in range(self.n_nodes):
-            self._add_player(i, teams[i % len(teams)])
+            self._add_player(i, self._team_for(i, teams))
         # connected together, then kept in index order (World.nodes[i] is player i's node)
         self.nodes = sorted(await asyncio.gather(*[self._connect(i) for i in range(self.n_nodes)]),
                             key=lambda n: n.index)
@@ -289,20 +358,43 @@ class World:
         self.match_starts.append({"match_id": self.match_id, "mode": self.session.config["mode"],
                                   "config": copy.deepcopy(self.session.config)})
         self._tick_task = asyncio.create_task(self._ticker())
-        if not await until(lambda: all(n.arm_state == "live" and n.alive for n in self.nodes)
+        if not await until(lambda: all(n.arm_state == "live" and n.alive for n in self.nodes if n.index not in self.benched)
                            and self.session.phase == "live", 8.0):
             raise RuntimeError("the field never went live")
+
+    def _team_for(self, i: int, teams: list[str]) -> str:
+        """Round robin, or `Scenario.team_split` in roster order (the first N players on the first team...)."""
+        split = self.scenario.team_split
+        if split:
+            edge = 0
+            for k, size in enumerate(split):
+                edge += size
+                if i < edge:
+                    return teams[k % len(teams)]
+        return teams[i % len(teams)]
 
     def _add_player(self, i: int, team_id: str) -> None:
         assert self.stack is not None
         gun_id = f"SN-{i:02d}" if self.scenario.real_armory else f"GUN-{i:02d}"
-        p = self.stack.add_player(f"P{i:02d}", gun_id, team_id=team_id)
+        kw = {}
+        if self.scenario.kits:
+            from .kit import draw_kit
+            kw["loadout"] = draw_kit(self.session, i, random.Random(f"kit-{self.seed}-{i}"))
+        p = self.stack.add_player(f"P{i:02d}", gun_id, team_id=team_id, **kw)
         self.players.append({"player_id": p["player_id"], "player_num": p["player_num"], "team_id": p["team_id"]})
 
     async def _connect(self, i: int) -> ChaosNode:
         assert self.stack is not None
         gun_name = f"CHAOS-{i:02d}-C{i:03d}" if self.scenario.real_armory else f"GUN-{i:02d}"
-        node = await self.stack.connect_node(gun_name, heartbeat_ms=100, ledger=self.ledger)
+        sc, kw = self.scenario, {}
+        if i in sc.backhaul_nodes:
+            kw.update(secret_fn=lambda: self.session.join_secret, cf_ip=f"203.0.113.{10 + i}")
+        if sc.trust:
+            kw.update(trust=True, node_id=f"node-chaos{i:02d}")
+        if sc.kits:      # the shipped release: the catalogue's newer weapons need an app that can run them
+            from ..mc.fakes import fake_app_ver
+            kw["app_ver"] = fake_app_ver()
+        node = await self.stack.connect_node(gun_name, heartbeat_ms=100, ledger=self.ledger, **kw)
         assert isinstance(node, ChaosNode)
         node.index = i
         return node
@@ -310,7 +402,7 @@ class World:
     async def late_join(self) -> int:
         i = len(self.players)
         teams = self.team_ids()
-        self._add_player(i, teams[i % len(teams)])
+        self._add_player(i, self._team_for(i, teams))
         self.late_pids.add(self.players[-1]["player_id"])
         node = await self._connect(i)
         self.nodes.append(node)
@@ -427,13 +519,14 @@ class World:
         return next((p["team_id"] for p in self.players if p["player_id"] == pid), None)
 
     def alive_nodes(self) -> list[ChaosNode]:
-        return [n for n in self.nodes if n.alive and n.arm_state == "live"]
+        # a locked gun (F694) hears no hit and fires nothing until it is power-cycled
+        return [n for n in self.nodes if n.alive and n.arm_state == "live" and not n.gun_locked]
 
     def dead_nodes(self) -> list[ChaosNode]:
         return [n for n in self.nodes if not n.alive and n.arm_state == "live" and n.link_up]
 
     def offline_nodes(self) -> list[ChaosNode]:
-        return [n for n in self.nodes if n._paused]
+        return [n for n in self.nodes if n._paused and not n.rejoin_pending]
 
     # ------------------------------------------------------------------ settling
     async def settle(self, timeout: float = SETTLE_TIMEOUT_S) -> bool:

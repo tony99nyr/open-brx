@@ -250,7 +250,9 @@ async def powerup_reset(world: World, nid: str) -> None:
 
 def _pick_powerup_claim(world: World, rng: random.Random):
     rows = _powerup_rows(world)
-    alive = world.alive_nodes()
+    # `pickup_credited` judges a take as soon as it is sent, so the taker is on the Wi-Fi (a take queued out of
+    # range reaches MC later, and is not this action's case; brx-chaos-10p found the gap with `wifi_exodus`)
+    alive = [n for n in world.alive_nodes() if n.link_up]
     if not rows or not alive or world.session.phase != "live":
         return None
     nid, assignment = rng.choice(rows)
@@ -263,7 +265,8 @@ def _num_of(world: World, node: int) -> int:
 
 
 def _display_of(world: World, num: int) -> str:
-    return next(f"P{i:02d}" for i, p in enumerate(world.players) if int(p["player_num"]) == num)
+    # a benched player's number goes back to the pool, and a late joiner can take it: name the one on the roster
+    return next(f"P{i:02d}" for i, p in enumerate(world.players) if int(p["player_num"]) == num and i not in world.benched)
 
 
 def _feed_ids(world: World) -> set:
@@ -310,7 +313,8 @@ async def _phone_pickup(world: World, node: int, nid: str) -> None:
     # `since` plus a small advert delay. `pickup-clock-skew` covers a clock that trails by more (F473).
     since = int(world.session.powerup_ledger.rows[nid]["since"])
     player = world.nodes[node]
-    await until(lambda: player.synced_now() > since + _ADVERT_MS, 2.0)
+    # A clock that stepped back is past `since` again once MC confirms the step (2 s) and re-syncs the phone (F474).
+    await until(lambda: player.synced_now() > since + _ADVERT_MS, 4.0)
     player.emit({"type": "pickup", "station_id": station_id, "item_kind": item_kind, **_next_spawn_in_s(world, nid)})
     await world.settle()
 
