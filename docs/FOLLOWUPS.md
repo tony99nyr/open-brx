@@ -1,6 +1,6 @@
 # Followups: open MVP work only
 
-Updated: 2026-12-06. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
+Updated: 2026-12-08. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
 
 **What's done:** [`archive/followups-closed.md`](archive/followups-closed.md), one dated line per closed row, newest last.
 **Not for MVP:** [`post-mvp.md`](post-mvp.md), the ideas and roadmap list (ids unchanged, not scheduled for MVP).
@@ -12,10 +12,11 @@ This file holds the open MVP work and nothing else, in three groups. A row moves
 The lander regenerates this block when it lands a batch. Do not edit it by hand. Run `node scripts/followups-index.mjs --check` to see the diff without writing.
 
 <!-- index:start -->
-**MVP open: 117.** Desk 5 · bench 105 · decision 7.
+**MVP open: 120.** Desk 8 · bench 105 · decision 7.
 
-**MVP DESK (5),** a keyboard is enough:
-- 🟡 **F676** · **F679** · **F128** · **F691**
+**MVP DESK (8),** a keyboard is enough:
+- 🟠 **F703**
+- 🟡 **F676** · **F679** · **F128** · **F691** · **F701** · **F702**
 - 🟢 **F680**
 
 **MVP BENCH (105),** needs a gun, a Stick, phones or a field (the order is the bench plan):
@@ -33,7 +34,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 **Ids.** One capital letter + number, unique across this file, `post-mvp.md` and the archive. **Claim an id by
 writing its row first, before doing the work:** a stub row and the bumped "next free" below, committed, then the
 investigation. Ids collided four times on 2026-09-18, each time because two sessions read
-"next free" at the same moment. **Next free: B32 · D6 · E8 · F701 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
+"next free" at the same moment. **Next free: B32 · D6 · E8 · F704 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
 history (every collision, renumber and range agreement) is in
 [`archive/followups-closed.md`](archive/followups-closed.md) → *Id history*. Old aliases still in use: F15/F16 are
 **F26/F27**, the 2026-09-01 field findings G1–G7 are **F28–F32**, and main's F254 is **F275**. The old bench-sheet
@@ -48,6 +49,12 @@ aliases (1.4, 4.4, A10a …) are in `post-mvp.md` → *Old bench rungs*.
 ## MVP DESK
 
 A keyboard is enough. Highest value first.
+
+- **F701 🟡 THE BREACHER GRANTS ARMOUR TO A TEAMMATE, AND TO ANYONE IN A ONE-TEAM FFA.** brx-chaos-10p 2026-12-08, claimed; the evidence and the chaos seeds follow with the lane's landing.
+
+- **F703 🟠 AFTER AN MC RESTART IN PLAY, A LATE JOINER GETS A START BUT NO FRAMES.** brx-chaos-10p 2026-12-08, claimed; the evidence and the chaos seeds follow with the lane's landing.
+
+- **F702 🟡 A PHONE CLOCK STEP JUST AFTER ITS CONNECT GATE BECOMES ITS BASELINE.** brx-chaos-10p 2026-12-08, claimed; the evidence and the chaos seed follow with the lane's landing.
 
 - **F676 🟡 DOMINATION'S PRESENTATION LEFTOVERS (FROM F666).** brx-desk-reds 2026-11-16, split from F666 items (2), (3) and (4). (1) The Stick's station screen shows no hill letter: MC sets `config.stations[].letter`, but the station config does not carry it, and `station_render.h` shows only RED HOLDS, CAPTURING and CONTESTED. It needs a contract field, the firmware parse, and a screen layout that Tony picks. (2) Domination mode art for both asset folders (`test_ui_contract.py` `mode_gaps`). (3) A voice line with the hill letter needs clips. Owner: brx1 routes it. `desk`. [log 2026-11-16](experiment-log/2026-11.md).
 
