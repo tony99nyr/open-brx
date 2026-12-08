@@ -182,7 +182,8 @@ The new invariants:
 
 The CI scenarios run one seed each: `tdm-12p-kits`, `tdm-10v6-kits`, `ffa-14p-kits`, `koth-12p-stations` (a real
 Stick hill with phone reports, rockets and the rail gun as pickups, a late joiner and a benched player),
-`field-1206-mixed`, `field-1206-identity` and `field-1206-script`. `domination-16p-hills` (about 20 s a run, for
+`field-1206-mixed`, `field-1206-identity` and `field-1206-script`, plus `late-join-after-restart`, a strict xfail for
+F703 (a late joiner after an MC restart in play gets no frames). `domination-16p-hills` (about 20 s a run, for
 the real hill flips), `tdm-20p-field`, `ffa-20p-kits` and `koth-20p-stations` are explore-only. Trust scenarios stay at 14 phones or fewer: every
 chaos phone is on loopback, and MC allows 30 enrolments per peer a minute.
 
