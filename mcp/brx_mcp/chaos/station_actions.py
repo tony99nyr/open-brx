@@ -250,9 +250,7 @@ async def powerup_reset(world: World, nid: str) -> None:
 
 def _pick_powerup_claim(world: World, rng: random.Random):
     rows = _powerup_rows(world)
-    # `pickup_credited` judges a take as soon as it is sent, so the taker is on the Wi-Fi (a take queued out of
-    # range reaches MC later, and is not this action's case; brx-chaos-10p found the gap with `wifi_exodus`)
-    alive = [n for n in world.alive_nodes() if n.link_up]
+    alive = world.alive_nodes()
     if not rows or not alive or world.session.phase != "live":
         return None
     nid, assignment = rng.choice(rows)
@@ -333,8 +331,12 @@ async def _station_report(world: World, nid: str, player_num: int) -> None:
 async def powerup_claim(world: World, node: int, nid: str) -> None:
     """Emit the player's persisted pickup fact for an available station item. That player takes it."""
     before = _feed_ids(world)
+    online = world.nodes[node].link_up
     await _phone_pickup(world, node, nid)
-    _expect(world, nid, _num_of(world, node), False, before)
+    if online:
+        # `pickup_credited` judges a take in the step that sent it. A take queued out of Wi-Fi range is still sent (it
+        # reaches MC on the redial, and the other invariants judge it), but its credit is not judged (Known limits).
+        _expect(world, nid, _num_of(world, node), False, before)
 
 
 def _pick_powerup_station_take(world: World, rng: random.Random):

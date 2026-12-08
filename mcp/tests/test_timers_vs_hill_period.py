@@ -19,6 +19,8 @@ PERIOD_S = hb.BEACON_PERIOD_S
 
 # name -> why a 5 s emitter cannot keep it from firing (or why it is not a fuse at all)
 JUDGED = {
+    "TRUST_REJOIN_S": "chaos harness only (brx-chaos-10p): a mock phone's one patient retry after MC refused its proof,\n"
+                      "transport.js `reclaimRetryMs`. A test model of the join, not a game timer; no beacon bears on it",
     "LAN_ADDRESS_POLL_S": "F697 (field 2026-12-06): how often MC reads its own LAN address and network name, to move the QR\n"
                           "and the mDNS advert after the laptop changes networks. A host-side poll; no beacon or phone\n"
                           "message bears on it",

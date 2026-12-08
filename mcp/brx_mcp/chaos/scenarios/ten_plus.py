@@ -150,3 +150,21 @@ scenario(Scenario(
     weights={**FIELD_MIX, "possession": 3, "possession_station": 3, "kit_pickup": 1.5, "powerup_reset": 0.8},
     checks=(koth_winner_check, _mc_kept_up), explore_only=TWENTY,
 ))
+
+# F703 (brx-chaos-10p, 2026-12-08): a resumed MC never sets `lobby_pushed`, so a player who joins after an MC restart in
+# play gets the match's `start` in the welcome but no config and no frames (`_hydrate`, the `_bind` hot join). The phone
+# then goes live with no head on its gun. Found by `explore` on every kit scenario with `late_join` and `mc_restart`.
+scenario(Scenario(
+    name="late-join-after-restart", mode="tdm", nodes=10, kits=True,
+    doc="A player joins after MC restarted in the middle of the match: the welcome must carry the frames.",
+    script=[
+        {"name": "kit_shot", "params": {"shooter": 0, "victim": 1, "slot": 0, "rounds": 2}},
+        {"name": "mc_restart", "params": {}},
+        {"name": "late_join", "params": {}},
+        {"name": "kit_shot", "params": {"shooter": 10, "victim": 1, "slot": 0, "rounds": 1}},
+        {"name": "end", "params": {}},
+    ],
+    config={"scoring": {"frag_limit": 40, "win_by": "kills"}}, ci_seeds=(1,),
+    xfail="F703: a late joiner after an MC restart in play gets a start but no frames",
+    xfail_invariant="kit_damage_matches_compile",
+))

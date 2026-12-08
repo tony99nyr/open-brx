@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import random
 
+from ..mc.mcid import trust_key
+from .kit import kit_of
 from .registry import InvariantError, action, invariant
 from .stack import until
-from .world import World
+from .world import TRUST_REJOIN_S, World
 
 
 # ------------------------------------------------------------------------------- Wi-Fi exodus (F698, F699)
@@ -77,9 +79,8 @@ async def gun_recover(world: World, node: int) -> None:
     n = world.nodes[node]
     n.gun_locked = False
     n.extra_status.pop("gun_locked", None)
-    if getattr(n, "kit", None) is not None:
-        n.kit = None                                    # type: ignore[attr-defined]  # the power cycle: a new gun
-        from .kit import kit_of
+    if n.kit is not None:
+        n.kit = None                                    # the power cycle: a new gun
         kit_of(world, node)
     if n.alive and n.arm_state == "live":
         n.alive = False
@@ -96,19 +97,21 @@ def _pick_lan_move(world: World, rng: random.Random):
 
 @action("lan_move", pick=_pick_lan_move)
 async def lan_move(world: World, host: str) -> None:
-    """MC's LAN address changes mid-match (F697). MC hands out the new address (the QR; `__main__`'s watcher calls
-    `move_host` and `refresh_join_info`), and every phone socket drops at once, as a network change ends every TCP
-    connection. The phones come back together, each with its ring. ⚠ They redial the test socket on 127.0.0.1: the
-    moved address is checked on the QR, not dialled."""
+    """MC's LAN address changes mid-match (F697). MC's own watcher (`__main__._follow_lan_address`, one round) reads
+    the new address and hands it out (the QR), and every phone socket on the field Wi-Fi drops at once, as a network
+    change ends every TCP connection. A backhaul phone is on cellular and keeps its link. The phones come back together,
+    each with its ring. ⚠ They redial the test socket on 127.0.0.1: the moved address is checked on the QR, not
+    dialled. The Stick utility nodes are not dropped."""
+    from ..mc.__main__ import _follow_lan_address
     assert world.stack is not None
     net, s = world.stack.net, world.session
-    port = int(net.join_info()["url"].rsplit(":", 1)[1].split("/")[0])
-    net.move_host(host)
-    s.refresh_join_info(net, f"ws://{host}:{port}/ws")
+    old_host, port = net.join_info()["url"].split("//", 1)[1].split("/")[0].rsplit(":", 1)
+    await _follow_lan_address(net, s, old_host, int(port), lan_ip=lambda: host, ssid=lambda: None, interval=0,
+                              rounds=1, mdns_timeout=0.5)
     world.stack.moved_url = s.lan.get("ws_url") or f"ws://{host}:{port}/ws"
     if host not in (s.lan.get("qr") or ""):
         raise InvariantError("lan_move_follows", f"MC moved to {host}, but the join QR still says {s.lan.get('qr')}")
-    up = [n for n in world.nodes if not n._paused]
+    up = [n for n in world.nodes if not n._paused and n.index not in world.scenario.backhaul_nodes]
     for n in up:
         await n.disconnect()
     for n in up:
@@ -125,45 +128,71 @@ def _pick_new_identity(world: World, rng: random.Random):
 
 @action("mc_new_identity", pick=_pick_new_identity)
 async def mc_new_identity(world: World) -> None:
-    """MC restarts with a NEW identity (F697: the Mac had no `mc-install-secret`). Every phone's A60 proof fails, so
-    it processes nothing from this MC; the player taps JOIN and the phone enrols again. Then play goes on."""
+    """MC restarts with a NEW identity (F697: the Mac had no `mc-install-secret`). Half the phones were relaunched
+    (even indices): their autojoin dial is a VERIFY dial, the proof fails, and the player taps JOIN (about ten seconds,
+    `TRUST_REJOIN_S`). The others only lost the socket: their redial is an enrol dial, which collects the new MC's key.
+    Every phone must be back on a key that proves the new MC."""
     assert world.stack is not None
-    world.offline_before_identity = {n.index for n in world.nodes if n._paused}   # type: ignore[attr-defined]
+    offline_before = {n.index for n in world.nodes if n._paused}
+    for n in world.nodes:
+        n.verify = n.trust and n.index % 2 == 0 and not n._paused     # a phone out of Wi-Fi was not relaunched
     world.stack.new_identity()
     await world.restart_mc()
-    from .world import TRUST_REJOIN_S
-    trusted = [n for n in world.nodes if n.trust and n.index not in world.offline_before_identity]
-    if not await until(lambda: all(n.link_up for n in trusted), TRUST_REJOIN_S + 6.0):
+    trusted = [n for n in world.nodes if n.trust and n.index not in offline_before]
+    if not await until(lambda: all(_joined(world, n) and _proves(world, n) for n in trusted), TRUST_REJOIN_S + 6.0):
         raise InvariantError("identity_rejoin", f"after a new MC identity, node(s) "
-                                                f"{[n.index for n in trusted if not n.link_up]} never joined again")
+                                                f"{[n.index for n in trusted if not (_joined(world, n) and _proves(world, n))]} "
+                                                f"never joined again on a key of the new MC")
+
+
+def _joined(world: World, n) -> bool:
+    """The node's hello was answered and MC bound it to its player again: a socket that only opened is not joined."""
+    return (n.link_up and n._welcomed.is_set() and n.index < len(world.players)
+            and world.session.node_player.get(n.node_id) == world.players[n.index]["player_id"])
+
+
+def _proves(world: World, n) -> bool:
+    assert world.stack is not None
+    return trust_key(world.stack.install_secret, n.node_id) in n.trust_keys
 
 
 @invariant("trust_keys_prove_current_mc")
 def trust_keys_prove_current_mc(world: World) -> None:
     """`Scenario.trust` only: every connected trusting phone holds the key the CURRENT MC identity gives its node_id
-    (A60), so after an identity change no phone is left on a key that proves nothing, or plays unverified."""
+    (A60). A phone with no such key plays unverified: MC refused its enrolment (the rate limit, a full pool)."""
     if not world.scenario.trust or world.stack is None:
         return
-    from ..mc.mcid import trust_key
     for n in world.nodes:
-        if n.trust and n.link_up and n.trust_key is not None and n.trust_key != trust_key(world.stack.install_secret, n.node_id):
+        if n.trust and _joined(world, n) and not n.rejoin_pending and not _proves(world, n):
+            closed = world.stack.net.trust.closed_reason
             raise InvariantError("trust_keys_prove_current_mc",
-                                 f"node {n.index} is connected on a trust key of an older MC identity")
+                                 f"node {n.index} is joined with no trust key of the current MC (it holds "
+                                 f"{len(n.trust_keys)} older key(s)){'; MC issues no keys: ' + closed if closed else ''}")
 
 
 @invariant("reach_matches_path")
 def reach_matches_path(world: World) -> None:
-    """`Scenario.backhaul_nodes` only (A28.3): MC stamps each connected phone's `reach` with the path it really took,
-    `backhaul` through the tunnel, `lan` on the field Wi-Fi, through drops, MC restarts and address moves."""
+    """`Scenario.backhaul_nodes` only (A28.3): MC stamps each connected phone's `reach` with the path it joined on,
+    `backhaul` through the tunnel, `lan` on the field Wi-Fi, and the operator's coverage counts the backhaul phones.
+    The path decision itself is the harness's (`ChaosNet.through_backhaul` reads the tunnel's header): this checks that
+    MC carries it to the node row and the snapshot through drops, MC restarts and address moves."""
     if not world.scenario.backhaul_nodes:
         return
+    on_backhaul = 0
     for n in world.nodes:
-        if not n.link_up or n.index >= len(world.players):
+        if not _joined(world, n) or n.index in world.benched:
             continue
         want = "backhaul" if n.index in world.scenario.backhaul_nodes else "lan"
         got = (world.session.nodes.get(n.node_id) or {}).get("reach")
-        if got is not None and got != want:
+        if got != want:
             raise InvariantError("reach_matches_path", f"node {n.index} joined over the {want}, MC stamps it {got!r}")
+        on_backhaul += want == "backhaul"
+    # A range, not an equality: a phone the harness just dropped keeps its `reach` (and its count) until MC handles the
+    # close, but MC never counts more backhaul phones than the scenario has
+    shown = world.session.coverage()["on_backhaul"]
+    if not on_backhaul <= shown <= len(world.scenario.backhaul_nodes):
+        raise InvariantError("reach_matches_path", f"{on_backhaul} joined phone(s) are on the backhaul (of "
+                                                   f"{len(world.scenario.backhaul_nodes)}), MC's coverage counts {shown}")
 
 
 # ------------------------------------------------------------------------------- the bench (STAND DOWN)

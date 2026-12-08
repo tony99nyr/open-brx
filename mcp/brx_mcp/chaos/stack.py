@@ -18,6 +18,7 @@ import json
 
 from ..storage import atomic_write_text
 import pathlib
+import secrets
 import time
 
 from ..mc.compile import Compiler
@@ -170,6 +171,11 @@ class ChaosNet(NetServer):
     def through_backhaul(self, ws) -> bool:
         return self._gate_armed() and self._has_cf_header(ws)
 
+    def advertise_mdns(self, expect_gen: int | None = None) -> bool:
+        """Never publish a real `_openbrx._tcp` advert from a test run (a phone on the dev box's Wi-Fi would autojoin a
+        dead address). `readvertise` still moves the host and runs its abort and generation logic."""
+        return False
+
 
 CHAOS_PUBLIC_URL = "wss://chaos-backhaul.invalid/ws"
 
@@ -194,9 +200,11 @@ class ChaosStack(Stack):
                     for i in range(node_count + 4)]
             atomic_write_text(self.armory_path, json.dumps(rows))
         self.backhaul = bool(cfg.pop("backhaul", False))   # a manual tunnel: the join gate is armed (A28.2)
-        # A60: the install secret survives a restart, as `~/.brx-mcp/mc-install-secret` does. `new_identity()` rotates
-        # it (F697: a Mac with no secret file makes a NEW MC IDENTITY at start).
-        self.install_secret = __import__("secrets").token_bytes(32)
+        # A60: with `trust`, the install identity (the secret and the enrolled list) lives in `mcid-<n>/` under the run's
+        # folder, so a restart keeps it, as `~/.brx-mcp` does, and `new_identity()` moves to a new folder (F697: a Mac
+        # with no secret file makes a NEW MC IDENTITY at start). Without it, one in-memory secret serves every process.
+        self.trust = bool(cfg.pop("trust", False))
+        self._memory_secret = secrets.token_bytes(32)
         self.identities = 1
         self.moved_url: str | None = None      # `lan_move`'s join URL: the address MC hands out after a move
         self.mc_skew_ms = 0          # added to MC's clock only; the nodes keep real time
@@ -206,8 +214,13 @@ class ChaosStack(Stack):
 
     def _make_net(self) -> NetServer:
         net = ChaosNet()
-        net.trust = TrustRegistry(None, install_secret=self.install_secret)
+        net.trust = (TrustRegistry(self.workdir / f"mcid-{self.identities}") if self.trust
+                     else TrustRegistry(None, install_secret=self._memory_secret))
         return net
+
+    @property
+    def install_secret(self) -> bytes:
+        return self.net.trust.secret
 
     def mc_now(self) -> int:
         return int(time.time() * 1000) + self.mc_skew_ms
@@ -238,7 +251,6 @@ class ChaosStack(Stack):
 
     def new_identity(self) -> None:
         """The next MC process makes a NEW identity (F697): every trust key a phone holds stops proving it."""
-        self.install_secret = __import__("secrets").token_bytes(32)
         self.identities += 1
 
     def snapshot_now(self) -> None:

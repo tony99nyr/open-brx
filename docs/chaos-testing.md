@@ -159,8 +159,11 @@ The field faults are `field_actions.py`:
 - `wifi_exodus`: two to five phones leave the Wi-Fi together and come back later.
 - `gun_lock` and `gun_recover`: a gun locks early (F694); the phone books the desync death and respawns.
 - `lan_move`: MC's LAN address changes (F697). The QR must follow, and every phone redials.
-- `mc_new_identity`: MC comes back with a new install secret. Each trusted phone refuses the proof, waits out the
-  stale window once (`TRUST_REJOIN_S`, transport.js `reclaimRetryMs`) and enrols again.
+- `mc_new_identity`: MC comes back with a new install identity. The trusted phones model transport.js's two dial
+  kinds. A relaunched phone (even index) makes a verify dial: the proof fails, and it waits out the stale window once
+  (`TRUST_REJOIN_S`, transport.js `reclaimRetryMs`) and enrols again. The others only lost the socket, so their
+  redial is an enrol dial that collects the new key. In a trust scenario the identity lives under the run's folder,
+  so a plain restart keeps the enrolled list.
 - `backhaul_nodes=(...)`: those phones join through a manual tunnel (`ChaosNet` reads a `Cf-Connecting-Ip` header).
 - the script-only `bench_player`: the operator benches a player in the lobby.
 
@@ -172,7 +175,8 @@ The new invariants:
   one-team FFA). MC scored each delivered kit hit with that shooter, victim and `dmg`. No hit on MC's board names
   its victim as its shooter.
 - `trust_keys_prove_current_mc`: every connected trusted phone holds the key that the current MC identity gives it.
-- `reach_matches_path`: MC stamps each node `backhaul` or `lan` by the path it joined on.
+- `reach_matches_path`: MC stamps each connected node `backhaul` or `lan` by the path it joined on, and its
+  coverage counts the backhaul phones. The path decision itself is the harness's (`ChaosNet` reads the tunnel header).
 - Action checks: `gun_lock_shown` (MC's row shows a locked gun within 3 s), `lan_move_follows` (the QR has the new
   address), `identity_rejoin` (every trusted phone is back) and `bench_parks_player`.
 
@@ -264,8 +268,12 @@ A field bug works the same way: write the actions that the field saw as a script
   accuracy writes, or the 1000 ms pairing gate. A stun, a poison and a respawn last a number of steps, not seconds.
   The fake gives 0 for the measured enemy-side armour strip of fn 20 and 22 (F701). MC never sees a stun, so the
   model enforces it and `test_chaos_stage.py` checks the engine.
-- The chaos phones redial 127.0.0.1 after `lan_move`: the moved address is checked on the QR, not dialled. After a
-  restart, the harness hands out the moved URL again, as a real MC on its fixed port would.
+- `lan_move` runs MC's own watcher (`_follow_lan_address`, one round). The chaos phones then redial 127.0.0.1: the
+  moved address is checked on the QR, not dialled. The Stick utility nodes keep their sockets. After a restart, the
+  harness hands out the moved URL again, as a real MC on its fixed port would.
+- `kit_pickup` loads a weapon item into the gun. A health, armour or shield item changes no pool on the kit gun.
+- `pickup_credited` judges a take only when the taker was on the Wi-Fi when it took it. A take made out of range is
+  still sent and reaches MC on the redial, but nothing checks who MC credits for it.
 - A chaos match runs in a few seconds, so a clock step often lands in the check window just after a phone's
   connect gate. There MC learns the stepped offset as the phone's baseline, and a pickup that follows names no
   spawn (F702, `koth-12p-stations` seed 1054 in explore).

@@ -36,6 +36,8 @@ import time
 from typing import Any
 
 from ..fake import FakeTagger
+from .invariants import taken_facts
+from .match_access import match_scorer
 from .registry import InvariantError, action, invariant
 from .world import World
 
@@ -115,12 +117,13 @@ class KitGun:
             self.t.write(f)
         if self.bundle.get("spawn_protect_off"):
             self.t.write(self.bundle["spawn_protect_off"])
-        self.active, self.poison = 0, None
+        self.active, self.poison, self.stunned_until = 0, None, -1    # engine.js `_death`: `_stunRestore('died')`
         self.t.drain()
 
     def revive(self) -> None:
         rp = self.bundle.get("respawn_profile") or {}
-        self._life(rp.get("spawn") or self.bundle.get("revive") or self.bundle.get("spawn") or [])
+        # a timed respawn plays the profile's `revive` (engine.js); `spawn` is the go-live write with the `$PLAYX` lead
+        self._life(rp.get("revive") or self.bundle.get("revive") or self.bundle.get("spawn") or [])
 
     def pools(self) -> tuple[int, int, int]:
         return self.t.hp, self.t.armor, self.t.shield
@@ -207,17 +210,19 @@ def kit_of(world: World, i: int) -> KitGun | None:
     frames = n.context.get("frames") if isinstance(n.context.get("frames"), dict) else None
     if not frames or not frames.get("head"):
         return None
-    gun: KitGun | None = getattr(n, "kit", None)
-    if gun is None or gun.config_id != frames.get("config_id"):
+    gun: KitGun | None = n.kit
+    # Re-arm only when the phone would write a new head (a new config, or new frames): a welcome after a reconnect
+    # decodes the same bundle again, and the gun keeps its ammo, pools and poison through that.
+    if gun is None or gun.config_id != frames.get("config_id") or gun.bundle.get("head") != frames.get("head"):
         gun = KitGun(frames, n.context.get("config") if isinstance(n.context.get("config"), dict) else None)
-        n.kit = gun   # type: ignore[attr-defined]
+        n.kit = gun
     return gun
 
 
 def _log(world: World) -> list[dict]:
-    if not hasattr(world, "kit_shots"):
-        world.kit_shots = []   # type: ignore[attr-defined]
-    return world.kit_shots   # type: ignore[attr-defined]
+    if world.kit_shots is None:
+        world.kit_shots = []
+    return world.kit_shots
 
 
 def _armed(world: World) -> list[int]:
@@ -267,8 +272,8 @@ async def kit_shot(world: World, shooter: int, victim: int, slot: int, rounds: i
     """The shooter fires `rounds` pulls of a slot of their COMPILED kit at the victim (see the module doc)."""
     sg, vg = kit_of(world, shooter), kit_of(world, victim)
     sn, vn = world.nodes[shooter], world.nodes[victim]
-    if sg is None or vg is None:
-        return
+    if sg is None or vg is None or sn.gun_locked or vn.gun_locked:
+        return      # a locked gun neither fires nor registers a hit (F694); a script may still name it
     sp = world.players[shooter]
     num, tid = sp["player_num"], world.tid(sp["team_id"])
     for _ in range(rounds):
@@ -293,7 +298,7 @@ async def kit_shot(world: World, shooter: int, victim: int, slot: int, rounds: i
                 spec = vg.dot[word[0]]
                 vg.poison = {"num": num, "team": tid, "per": int(spec["per_tick"]),
                              "ticks": max(1, int(spec["duration_ms"]) // max(1, int(spec["tick_ms"])))}
-            if landed and word[0] == EMP_PROTO and vg.stun_on:
+            if landed and word[0] == EMP_PROTO and vg.stun_on and vg.alive:     # engine.js `_stun` refuses a dead player
                 vg.stunned_until = world.step + STUN_STEPS
             if dmg > 0:
                 rec["seq"] = vn.emit({"type": "hit_taken", "shooter_num": num, "shooter_team": tid, "dmg": dmg,
@@ -444,8 +449,7 @@ async def kit_pickup(world: World, node: int, nid: str) -> None:
 def _oracle(world: World, pid: str) -> dict | None:
     """A FRESH compile of the rostered player with the running match's config: what the node should hold. Cached
     per (config_id, player), so a 20-node run compiles each kit once."""
-    cache: dict = getattr(world, "_kit_oracle", None) or {}
-    world._kit_oracle = cache   # type: ignore[attr-defined]
+    cache = world.kit_oracle
     s = world.session
     cfg_id = s.config.get("config_id")
     key = (cfg_id, pid, len(s.players))
@@ -493,33 +497,37 @@ def kit_damage_matches_compile(world: World) -> None:
     victim's COMPILED `$SIR` row give from the victim's pre-hit pools; a hit nobody's kit can deal breaks it.
     (3) MC scored each delivered kit hit with that `dmg`, that shooter and that victim. (4) No hit or kill on MC's
     board names its own victim as the shooter (F438)."""
-    shots = getattr(world, "kit_shots", None)
-    if shots is None or world.session.match is None:
+    if not world.scenario.kits or world.session.match is None:
         return
+    shots = world.kit_shots or []
     s = world.session
     for n in world.nodes:
-        gun = getattr(n, "kit", None)
-        if gun is None or n.arm_state != "live" or n.index >= len(world.players):
+        if n.arm_state != "live" or n.index >= len(world.players) or n.index in world.benched:
             continue
-        if gun.config_id != s.config.get("config_id"):
-            continue      # a head from before a re-push; the node re-arms on its next shot
+        frames = n.context.get("frames") if isinstance(n.context.get("frames"), dict) else None
+        if not frames or frames.get("config_id") != s.config.get("config_id"):
+            raise InvariantError("kit_damage_matches_compile", f"node {n.index} is LIVE with "
+                                 f"{'no frames' if not frames else 'the frames of config ' + str(frames.get('config_id'))}"
+                                 f" (the match runs config {s.config.get('config_id')})")
         want = _oracle(world, world.players[n.index]["player_id"])
         if want is None:
             continue
-        if gun.slots != want["slots"]:
+        held = weapon_words(frames.get("head") or [])
+        if held != want["slots"]:
             raise InvariantError("kit_damage_matches_compile",
-                                 f"node {n.index} holds $WEAP {gun.slots}, its rostered kit compiles to {want['slots']}")
-        if pset_pool(gun.bundle.get("head") or []) != want["pool"]:
+                                 f"node {n.index} holds $WEAP {held}, its rostered kit compiles to {want['slots']}")
+        if pset_pool(frames.get("head") or []) != want["pool"]:
             raise InvariantError("kit_damage_matches_compile",
-                                 f"node {n.index} holds pool {pset_pool(gun.bundle['head'])}, the kit compiles to {want['pool']}")
+                                 f"node {n.index} holds pool {pset_pool(frames['head'])}, the kit compiles to {want['pool']}")
     delivered = {(nid, seq) for nid, seq, _ in world.ledger.delivered(world.nodes)}
     from ..mc.compile import team_damage_on
-    from .match_access import match_scorer
     sc = match_scorer(s)
-    mc_hits = {}
+    mc_hits: dict = {}
+    taken: set = set()
     if sc is not None:
         for (t, shooter, victim, dmg), src in zip(sc.hits_log, sc._hit_src):
-            mc_hits[src] = (shooter, victim, dmg)
+            mc_hits.setdefault(src, []).append((shooter, victim, dmg))
+        taken = {f["key"] for f in taken_facts(world, sc) if f["kind"] == "hit_taken" and f["status"] == "scored"}
     for r in shots:
         if r.get("refused") or r.get("self") or r.get("dot_death"):
             continue
@@ -545,11 +553,11 @@ def kit_damage_matches_compile(world: World) -> None:
                                  f"step {r['step']}: word {r['word']} (fn {fn}) on pools {r['before']} took {r['dmg']}, "
                                  f"the compiled kits say {want}")
         key = (world.nodes[r["victim"]].node_id, r["seq"])
-        if r["seq"] is not None and key in delivered and key in mc_hits:
-            if mc_hits[key] != (shooter_pid, victim_pid, r["dmg"]):
+        if r["seq"] is not None and key in delivered and key in taken:      # MC took it: one hit, as sent
+            if mc_hits.get(key) != [(shooter_pid, victim_pid, r["dmg"])]:
                 raise InvariantError("kit_damage_matches_compile",
-                                     f"step {r['step']}: MC scored hit {key} as {mc_hits[key]}, the field sent "
-                                     f"{(shooter_pid, victim_pid, r['dmg'])}")
+                                     f"step {r['step']}: MC logged hit {key} as {mc_hits.get(key)}, the field sent "
+                                     f"{(shooter_pid, victim_pid, r['dmg'])} once")
     if sc is not None:
         for (_t, shooter, victim, _dmg) in sc.hits_log:
             if shooter == victim:

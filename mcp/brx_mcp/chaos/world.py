@@ -17,10 +17,12 @@ import copy
 import json
 import pathlib
 import random
+import secrets
 import time
 from typing import Any, Callable
 
 from ..mc import envelope as E
+from ..mc.mcid import b64url, mc_proof
 from ..mc.mock_node import MockNode
 from ..mc.scoring import Scorer
 from ..mc.state import Session
@@ -45,16 +47,20 @@ class ChaosNode(MockNode):
         self.secret_fn = secret_fn
         if cf_ip:
             self.headers["Cf-Connecting-Ip"] = cf_ip
-        # A60 (`Scenario.trust`): the phone sends `mc_challenge` and processes nothing until `mc_proof` checks out
-        # against a key it holds (transport.js `_onWelcome`). With no key it asks to enrol. A failed proof (a NEW MC
-        # identity, F697) drops the socket and the key; the player taps JOIN, so the next hello enrols again.
+        # A60 (`Scenario.trust`), as transport.js `_helloBody`/`_onWelcome` do it. A VERIFY dial (autojoin after the app
+        # starts, `mc_new_identity`'s relaunched phones) sends `mc_challenge` and processes nothing until `mc_proof`
+        # checks out against a key it holds. Every other dial sends `mc_enroll` with this host's random nonce (F346 a),
+        # kept until a key arrives, and stores the key the welcome carries. A failed proof (a NEW MC identity, F697)
+        # drops the socket; the player taps JOIN, and that dial is a plain enrol dial.
         self.gun_locked = False       # F694 (`field_actions.gun_lock`): the gun went silent; the phone says so
         self.trust = trust
-        self.trust_key: str | None = None
+        self.trust_keys: list[str] = []     # transport.js keeps every key it was given (`trustKeys`)
+        self.verify = False
+        self._nonce: str | None = None
         self.trust_failures = 0
         self.rejoin_pending = False
-        self.enrolments = 0
         self._challenge: str | None = None
+        self.kit: Any = None          # the `kit.KitGun` armed from the frames MC pushed (`kit.kit_of`)
         self.hold_events = False      # True: emit() queues the fact in the ring and sends nothing
         self.live_configs = 0         # `config` envelopes that reached this node while it was LIVE
         self.index = -1               # position in World.nodes
@@ -65,30 +71,29 @@ class ChaosNode(MockNode):
         extra: dict = {}
         if self.secret_fn is not None:
             extra["secret"] = self.secret_fn()
-        if self.trust:
-            import secrets as _secrets
-            from ..mc.mcid import b64url
-            self._challenge = b64url(_secrets.token_bytes(24))
+        if not self.trust:
+            return extra
+        if self.verify:
+            self._challenge = b64url(secrets.token_bytes(24))
             extra["mc_challenge"] = self._challenge
-            if self.trust_key is None:
-                extra["mc_enroll"] = True
-                extra["mc_enroll_nonce"] = f"nonce-{self.node_id}-{self.trust_failures}"
+        else:
+            self._nonce = self._nonce or b64url(secrets.token_bytes(24))
+            extra.update(mc_enroll=True, mc_enroll_nonce=self._nonce)
         return extra
 
     def welcome_ok(self, body: dict) -> bool:
         if not self.trust:
             return True
-        from ..mc.mcid import mc_proof
-        if self.trust_key is not None:
+        if self.verify:
             proof = body.get("mc_proof")
-            if not (isinstance(proof, str) and self._challenge
-                    and proof == mc_proof(self.trust_key, self._challenge, str(body.get("session_id")))):
+            if not (isinstance(proof, str) and self._challenge and any(
+                    proof == mc_proof(k, self._challenge, str(body.get("session_id"))) for k in self.trust_keys)):
                 self.trust_failures += 1
                 # transport.js `_failVerify`: the phone stops dialling and asks the player to confirm MC. The tap
                 # dials with `mc_enroll`, but MC still holds a FRESH record for this node_id from the welcome the
                 # phone refused (A8), so it answers 4003; an untrusted dial waits out the stale window once
                 # (`reclaimRetryMs`, about 9.5 s) and joins. Modelled as one pause of that length.
-                self.trust_key = None
+                self.verify = False
                 self._paused = True
                 self.rejoin_pending = True     # not a Wi-Fi drop: `reconnect` must not cut the wait short
 
@@ -97,11 +102,13 @@ class ChaosNode(MockNode):
                     self.reconnect()
                 asyncio.get_running_loop().call_later(TRUST_REJOIN_S, rejoin)
                 return False
+            self.verify = False                # `_onVerified`: the dials after this one are enrol dials
             return True
         key = (body.get("mc_trust") or {}).get("key")
         if isinstance(key, str) and key:
-            self.trust_key = key
-            self.enrolments += 1
+            if key not in self.trust_keys:
+                self.trust_keys.append(key)
+            self._nonce = None                 # `_clearEnrollNonce`: the key arrived
         return True
 
     @property
@@ -156,10 +163,9 @@ class ChaosNode(MockNode):
     def respawn(self, resync: bool = False) -> None:
         """A new life. A kit node's gun takes the respawn burst and the life's table too (`kit.py`)."""
         super().respawn(resync)
-        kit = getattr(self, "kit", None)
-        if kit is not None:
-            kit.revive()
-            self.hp, self.armor = kit.t.hp, kit.t.armor
+        if self.kit is not None:
+            self.kit.revive()
+            self.hp, self.armor = self.kit.t.hp, self.kit.t.armor
 
     def send_env(self, env: dict) -> None:
         self._send(env)
@@ -302,6 +308,8 @@ class World:
         # F471: the retired match a late fact was flushed into after the archive rollover.
         self.retired_flushed: str | None = None
         self.field_joined = False
+        self.kit_shots: list[dict] | None = None   # `kit.py`: every kit shot (None = not a kit run)
+        self.kit_oracle: dict = {}
         self.benched: set[int] = set()           # player indices the operator stood down before START
 
     # ------------------------------------------------------------------ setup / teardown
@@ -322,7 +330,7 @@ class World:
         _tap_on(self)
         self.stack = ChaosStack(sc.mode, sc.time_limit_s, self.workdir,
                                 real_armory=sc.real_armory, real_stations=sc.real_stations,
-                                node_count=self.n_nodes, backhaul=bool(sc.backhaul_nodes), **sc.config)
+                                node_count=self.n_nodes, backhaul=bool(sc.backhaul_nodes), trust=sc.trust, **sc.config)
         self.stack.node_cls = ChaosNode
         await self.stack.__aenter__()
         self._hook(self.session)

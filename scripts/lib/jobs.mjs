@@ -86,7 +86,7 @@ const REGISTRY = [
   // Chaos testing (docs/chaos-testing.md): the fixed CI seeds of every scenario, each a full match on the real MC
   // stack with a field of MockNodes. Its own job so a red chaos run reads as one, not as "mcp". It runs only the chaos
   // files, but the guard scans all of mcp/tests and costs 11 s: its inputs stay broad.
-  { name: 'chaos', cwd: 'mcp', secs: 21,
+  { name: 'chaos', cwd: 'mcp', secs: 26,
     inputs: ['mcp/', 'app/', 'webapp/', 'site/', 'scripts/', 'docs/', 'hardware/', 'protocol/', '.claude/', '.github/', ...WEB_LOCK, ...APP_LOCK, ...SITE_LOCK],
     sized: s => ({ cmd: [s.python, 'run_tests.py', '-j', String(s.pyJ), 'chaos', ...s.noSkip], mb: 150 + 90 * s.pyJ, cores: s.pyJ }) },
   { name: 'mc-tsc', cwd: 'webapp/mc', cmd: ['npx', 'tsc', '-b'], mb: 450, secs: 7, inputs: [...MC, ...MC_CASES, ...WEB_LOCK] },
