@@ -362,8 +362,8 @@ def test_f702_a_first_join_whose_clock_steps_after_its_burst_is_suspect_not_a_ba
     _sample(s, net, clock, 0, dt_ms=50)
     _burst(net, clock)                                 # the burst lands on MC time
     _sample(s, net, clock, -240_000)                   # the sample that closes the gate: the clock has stepped
+    assert s.clock_watch.pending(NODE), "a take scores at arrival while the post-gate check holds a shifted sample"
     _sample(s, net, clock, -240_000)
-    assert s.clock_watch.pending(NODE), "a take waits while the post-gate check holds a shifted sample"
     _sample(s, net, clock, -240_000)
     w = s.clock_watch.windows.get(NODE) or []
     assert s.clock_watch.suspect(NODE) and len(w) == 1 and not w[0].get("gate"), w

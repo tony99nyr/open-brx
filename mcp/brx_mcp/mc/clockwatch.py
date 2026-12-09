@@ -67,12 +67,13 @@ class ClockWatch:
         return bool(w) and w[-1]["until"] is None
 
     def pending(self, nid: str) -> bool:
-        """A shifted sample is waiting for its confirmation. A take cannot be undone, so the pickup path reads this."""
+        """A shifted sample is waiting for its confirmation. A take cannot be undone, so the pickup path scores it at
+        arrival."""
         n = self._n.get(nid)
         if n is None or self.suspect(nid):
             return False
-        # F702: a post-gate check that holds a sample off its reference level is a step waiting for its verdict too
-        return bool(n.pend) or (n.pre is not None and any(abs(c[0] - n.pre) > CLOCK_STEP_MS for c in n.chk))
+        # F702: so is a post-gate check whose newest sample (the gate's own one included) is off its reference level
+        return bool(n.pend) or (n.pre is not None and n.last is not None and abs(n.last[0] - n.pre) > CLOCK_STEP_MS)
 
     def connect(self, nid: str, t_recv: int = 0) -> None:
         """A hello: the phone is about to run its connect burst. Its saved offset may be stale (another MC host, an
@@ -139,7 +140,7 @@ class ClockWatch:
                 # clock step inside the gate became the node's level.
                 pre = int(statistics.median(n.base)) if n.base else n.burst_d
                 if pre is not None and not self.suspect(nid):
-                    n.pre, n.chk = pre, []
+                    n.pre, n.chk, n.last = pre, [], (d, t_recv)
                     return []
             else:
                 return []
@@ -154,7 +155,8 @@ class ClockWatch:
             if max(c[0] for c in chk) - min(c[0] for c in chk) > CLOCK_STEP_MS:
                 # A split pair: the clock moved AFTER the gate. No gate verdict; the older samples are the old level and
                 # the newest one goes down the normal F474 step path below.
-                n.base = (n.base + [c[0] for c in chk[:-1]])[-CLOCK_BASELINE_N:]
+                # A first join has no old level: the burst's own level stands in for it (F702).
+                n.base = (n.base + [c[0] for c in chk[:-1]])[-CLOCK_BASELINE_N:] if n.base else [pre]
             else:
                 level = int(statistics.median([c[0] for c in chk]))
                 # `not n.base`: `pre` is the burst's level. A burst that fixed a stale saved offset leaves the node on MC

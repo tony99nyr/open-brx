@@ -662,7 +662,8 @@ class Session:
         self.scratch_dir: str | None = None   # OP10: a --demo/--ephemeral MC's throwaway folder (__main__._scratch)
         # A17: `lobby_pushed` is ALSO the real guard on `_pinned_hit_plan` below. It is set True in exactly
         # one place (`push_config`, which clears the pin as its first statement), and every path that can
-        # compile (`_resend`, `_bind`, hydrate) is gated on it -- so a pin can never survive into a new
+        # compile (`_resend`, `_bind`, hydrate) is gated on it (or, in a match resumed after a restart, on
+        # `Match.resumed_push`, whose pin `resume_match` restores from the same match: F703) -- so a pin can never survive into a new
         # match even though `new_session`/`_finish`/`control` reset this flag without touching it. That
         # invariant is load-bearing and invisible from `_hit_plan` alone; do not gate a compile path on
         # anything else without re-checking it.
@@ -3675,17 +3676,17 @@ class Session:
         """F703: the match in play was resumed after an MC restart, and its config had been pushed before it."""
         return self.in_play() and self.match is not None and self.match.resumed_push
 
-    def _hot_join_open(self, pid: str) -> bool:
-        """May this player get this match's config and frames now? After the lobby push, yes. In a match resumed after
-        an MC restart (`lobby_pushed` stays false there), only a player MC holds no frames for: a phone in play keeps the
-        head it has, and a late joiner hot-joins (F703)."""
-        return self.lobby_pushed or (self._resumed_push() and pid not in self.bundles)
+    def _hot_join_open(self, pid: str, nid: str) -> bool:
+        """May this node get this match's config and frames for this player now? After the lobby push, yes. In a match
+        resumed after an MC restart (`lobby_pushed` stays false there), only a node that did not play this player before
+        the restart: a phone in play keeps the head it has, while a late joiner, a swapped-in phone and a player whose
+        phone was off at START get frames (F703)."""
+        return self.lobby_pushed or (self._resumed_push() and self._m().resumed_nodes.get(nid) != pid)
 
-    def _hot_join_withheld(self, p: Player, nid: str, *, is_open: bool | None = None) -> bool:
+    def _hot_join_withheld(self, p: Player, nid: str) -> bool:
         """The one gate a hot join passes before it gets frames: True (and one WITHHELD feed line) when the
-        node's app cannot run F121, or when the player's weapons are not in the match's hit plan. `is_open` is
-        `_hot_join_open` read by a caller before something stored the player's frames (the welcome, F703)."""
-        if not (self._hot_join_open(p["player_id"]) if is_open is None else is_open):
+        node's app cannot run F121, or when the player's weapons are not in the match's hit plan."""
+        if not self._hot_join_open(p["player_id"], nid):
             return False
         reasons = []
         if self._app_incompatible(nid):
@@ -3763,7 +3764,7 @@ class Session:
         # has already run by the time we get here (the node rebound, the previous holder cleared, the
         # scorer rebased), so an exception escaping from HERE leaves a half-bound node, and the route is
         # real: a bundle-less player added mid-match adopting a phone that is already playing.
-        if self._hot_join_open(p["player_id"]) and p["player_id"] not in self.bundles and not self._took_this_config(p):
+        if self._hot_join_open(p["player_id"], nid) and p["player_id"] not in self.bundles and not self._took_this_config(p):
             # Polish review #2 (2026-09-18): this hot join is exactly the moment F121 named -- a node
             # that connects mid-lobby-push or mid-match on an app `compatible()` cannot vouch for. Send
             # it nothing playable and say so on the feed, rather than arm a gun that never turns spawn
@@ -4022,9 +4023,6 @@ class Session:
                 p = cand
         if not p:
             return None
-        # F703: read before `_bind`. In a resumed match its hot join stores this player's frames, and the welcome must
-        # carry them too.
-        hot = self._hot_join_open(p["player_id"])
         self._bind(hello["node_id"], p)
         node = self._assign_body(p, welcome=True)            # A10: welcome carries catalog + policy too
         # ...and it carries `game_brief()` exactly as an `assign` does (`engine.js _welcome` stores
@@ -4037,10 +4035,10 @@ class Session:
         # lobby-push or mid-match on an app `compatible()` cannot vouch for gets no frames and no start --
         # both are what F121 needs the node to run, and an old build never sends the `$TMP` off frame
         # that ends spawn protection.
-        blocked = self._hot_join_withheld(p, hello["node_id"], is_open=hot)
+        blocked = self._hot_join_withheld(p, hello["node_id"])
         if not blocked:
             self._app_blocked_alerted.pop(hello["node_id"], None)   # F121: an upgraded app can say WITHHELD again if it ever regresses
-        if hot and not blocked:
+        if self._hot_join_open(p["player_id"], hello["node_id"]) and not blocked:
             if p["player_id"] not in self.bundles:          # A5.6 late joiner hydrated on first hello
                 self.bundles[p["player_id"]] = self._compile_rolled(p)
                 self._head_sent_t[p["player_id"]] = self.now_ms()
@@ -4825,9 +4823,10 @@ class Session:
           * the end has passed (the time limit, or a frag cap the stored facts reach): finish it, so the
             recap is built, the archive row written, and A34/A42 end any phone still live in it.
         Nothing is pushed here. A re-hello carries the SAME `start` (same match and seq, a no-op on a phone
-        in play) and never a config or frames (`lobby_pushed` stays false). F703: a player with NO stored frames
-        (one who joins after the restart) still hot-joins: `Match.resumed_push` and the pinned hit plan come back
-        from the snapshot, and `_hot_join_open` compiles that player on the match's own config and plan."""
+        in play) and never a config or frames (`lobby_pushed` stays false). F703: a node that did not play its player
+        before the restart (a late joiner, a swapped-in phone) still hot-joins: `Match.resumed_push` and the pinned hit
+        plan come back from the snapshot, and `_hot_join_open` gives that node frames compiled on the match's own config
+        and plan."""
         m, self._resume_pending = self._resume_pending, None
         if not isinstance(m, dict):
             return None
@@ -4963,11 +4962,16 @@ class Session:
             self._changed()
             self.persist_now()
             return "recap"
-        # F703: the match in play keeps its push for a player with no frames. Without it a player added after the
-        # restart got the `start` in the welcome and no frames, so the phone went live with no head on its gun. The pin
-        # is this match's own (A17); an old snapshot without one re-derives it from the roster on the first hot join.
-        match.resumed_push = m.get("lobby_pushed") is True and not m.get("adopted")
-        self._pinned_hit_plan = _ha.Plan.from_json(m.get("hit_plan")) if match.resumed_push else None
+        # F703: the match in play keeps its push for a node that did not play before the restart. Without it a player
+        # added after the restart got the `start` in the welcome and no frames, so the phone went live with no head on its
+        # gun. The pin is this match's own (A17). A saved pin MC cannot read keeps the resume closed, as before F703:
+        # a joiner compiled on a re-derived plan could hold a table the armed guns do not.
+        raw_plan = m.get("hit_plan")
+        pin = _ha.Plan.from_json(raw_plan) if raw_plan is not None else None
+        match.resumed_push = (m.get("lobby_pushed") is True and not m.get("adopted")
+                              and (raw_plan is None or pin is not None))
+        match.resumed_nodes = dict(match_nodes)
+        self._pinned_hit_plan = pin if match.resumed_push else None
         # A snapshot can land between the END push and the whistle's RECAP write.
         self._resume_end_delivery(mid, match_nodes, m.get("_end_delivery_saved", m.get("end_delivery")),
                                   m.get("_end_delivery_told"))

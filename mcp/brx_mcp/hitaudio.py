@@ -284,15 +284,17 @@ class Plan:
 
     @classmethod
     def from_json(cls, raw: object) -> "Plan | None":
-        """`to_json` read back. None for anything malformed: the caller then re-derives the plan from the roster."""
+        """`to_json` read back. None for anything malformed, whole: a partial plan would key some guns differently."""
         if not isinstance(raw, dict):
             return None
         try:
-            cells = {str(w): (str(c[0]), str(c[1])) for w, c in raw["cells"].items() if len(c) == 2}
-            groups = {(str(g[0]), str(g[1])): (str(g[2]), int(g[3])) for g in raw["groups"] if len(g) == 4}
+            if any(len(c) != 2 for c in raw["cells"].values()) or any(len(g) != 4 for g in raw["groups"]):
+                return None
+            cells = {str(w): (str(c[0]), str(c[1])) for w, c in raw["cells"].items()}
+            groups = {(str(g[0]), str(g[1])): (str(g[2]), int(g[3])) for g in raw["groups"]}
             return cls(cells=cells, groups=groups, shared=[str(x) for x in raw.get("shared") or []],
                        emp=raw.get("emp") is True)
-        except (KeyError, TypeError, ValueError, AttributeError, IndexError):
+        except (KeyError, TypeError, ValueError, AttributeError):
             return None
 
 

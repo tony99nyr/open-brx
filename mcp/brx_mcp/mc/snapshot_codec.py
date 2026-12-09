@@ -219,8 +219,9 @@ class SnapshotCodec:
         # a player who arrives after the restart with frames that match every armed gun
         pushed = self.host.lobby_pushed or self.host._resumed_push()
         snap["lobby_pushed"] = pushed
-        if pushed and self.host._pinned_hit_plan is not None:
-            snap["hit_plan"] = self.host._pinned_hit_plan.to_json()
+        if pushed:
+            pin = self.host._pinned_hit_plan
+            snap["hit_plan"] = pin.to_json() if pin is not None else None
         if self.host._end_delivery:
             snap["end_delivery"] = {nid: dict(row) for nid, row in self.host._end_delivery.items()}
         return snap
