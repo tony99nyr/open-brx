@@ -12,11 +12,10 @@ This file holds the open MVP work and nothing else, in three groups. A row moves
 The lander regenerates this block when it lands a batch. Do not edit it by hand. Run `node scripts/followups-index.mjs --check` to see the diff without writing.
 
 <!-- index:start -->
-**MVP open: 120.** Desk 8 · bench 105 · decision 7.
+**MVP open: 118.** Desk 6 · bench 105 · decision 7.
 
-**MVP DESK (8),** a keyboard is enough:
-- 🟠 **F703**
-- 🟡 **F676** · **F679** · **F128** · **F691** · **F701** · **F702**
+**MVP DESK (6),** a keyboard is enough:
+- 🟡 **F676** · **F679** · **F128** · **F691** · **F701**
 - 🟢 **F680**
 
 **MVP BENCH (105),** needs a gun, a Stick, phones or a field (the order is the bench plan):
@@ -50,11 +49,7 @@ aliases (1.4, 4.4, A10a …) are in `post-mvp.md` → *Old bench rungs*.
 
 A keyboard is enough. Highest value first.
 
-- **F703 🟠 AFTER AN MC RESTART IN PLAY, A LATE JOINER GETS A START BUT NO FRAMES.** brx-chaos-10p 2026-12-08. A resumed MC never sets `lobby_pushed` (`resume_match`: "a re-hello carries the same start and never a config or frames"). That is right for a phone that already holds the head, but a player added AFTER the restart gets the match's `start` in the welcome (`_hydrate`) and no config or frames, and `_bind`'s hot join is skipped for the same reason. `engine.js startAt` checks the config id only when it holds a config, so it takes this start, and the phone has no head to arm its gun with. The chaos explore hit it on every kit scenario that has `late_join` and `mc_restart` (about one seed in six). Regression: `late-join-after-restart` (a strict xfail on `kit_damage_matches_compile`). To do: let a resumed match hydrate and hot-join a player with no bundle (compile with the match's own config id and pinned hit plan), without re-pushing the phones that hold one; then remove the xfail.
-
 - **F701 🟡 THE BREACHER GRANTS ARMOUR TO A TEAMMATE, AND TO ANYONE IN A ONE-TEAM FFA.** brx-chaos-10p 2026-12-08, from the kit chaos model (`chaos/kit.py`). The Breacher's word is `$SIR` fn 20, which the gun applies as an armour GRANT from its own team (protocol §3, the "Add armor" row). FFA plays as one team with friendly fire on (`team_damage_on`), so in FFA every Breacher hit adds up to 9 armour (to the cap) to its victim, and in a team mode a Breacher hit on a teammate does the same. The chaos explore showed both (`ffa-14p-kits` seed 1017, `tdm-10v6-kits` seed 1097, before the oracle learned the polarity). What the gun does under `$GSET` t1 = 1 is unmeasured: the 2026-09-18 bench measured fn 20 with friendly fire off only. Separately, the FakeTagger does not model the measured enemy-side strip (armour only, inert at 0), so the fake and the chaos oracle give 0 for an enemy Breacher hit. To do: bench one Breacher hit in FFA (friendly fire on) on a gun with armour below its cap; then drop the Breacher from FFA kits or remap its row there, and teach `fake.py` the enemy-side strip.
-
-- **F702 🟡 A PHONE CLOCK STEP JUST AFTER ITS CONNECT GATE BECOMES ITS BASELINE.** brx-chaos-10p 2026-12-08. In `koth-12p-stations` seed 1054 (explore) a phone's clock steps back 240 s about a second after its connect gate closes. MC's clock watch (`clockwatch.py`) learns -240000 ms as the phone's baseline (no window, no `clock_resync`), so it trusts the phone's next fact at its stepped time. That fact is a pickup: it names no spawn (`next spawn index -2`) and MC refuses it, so the item stays available. `koth-20p-stations` seed 3037 is the same case for a late joiner. A real phone rarely steps its clock in the first seconds after a join, but chaos runs a match in seconds, so explore finds it often. To do: decide whether the post-gate check (`pre`/`chk`) should open a window for a step inside it, then make the seeds pass.
 
 - **F676 🟡 DOMINATION'S PRESENTATION LEFTOVERS (FROM F666).** brx-desk-reds 2026-11-16, split from F666 items (2), (3) and (4). (1) The Stick's station screen shows no hill letter: MC sets `config.stations[].letter`, but the station config does not carry it, and `station_render.h` shows only RED HOLDS, CAPTURING and CONTESTED. It needs a contract field, the firmware parse, and a screen layout that Tony picks. (2) Domination mode art for both asset folders (`test_ui_contract.py` `mode_gaps`). (3) A voice line with the hill letter needs clips. Owner: brx1 routes it. `desk`. [log 2026-11-16](experiment-log/2026-11.md).
 

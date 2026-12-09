@@ -13,6 +13,7 @@ from _powerups import powerup_action, powerup_feed, powerup_live, powerup_pickup
 from _session import go_live_stored as _go_live, persisting_live, restart_session
 
 from brx_mcp.mc.clockwatch import MC_STEP_QUIET_MS, ClockWatch
+from brx_mcp.mc.fakes import demo_armory
 from brx_mcp.mc.types import CLOCK_RESYNC_MIN_GAP_MS, CLOCK_STEP_MS
 
 NODE = "node0"
@@ -343,7 +344,7 @@ def test_a_phone_that_joins_with_a_stale_offset_and_then_re_syncs_is_never_suspe
     """The connect burst of a phone with a SAVED offset (another MC host, an old session) is all at the stale level.
     That is not a baseline: the correct sync that follows used to look like a step and the node stayed suspect."""
     s, net, clock, ps, info = go_live_wired(2, "ffa")
-    net.simulate_hello(NODE, f"GUN-A-{__import__('brx_mcp.mc.fakes', fromlist=['x']).demo_armory()[0]['ble']['tail']}")
+    net.simulate_hello(NODE, f"GUN-A-{demo_armory()[0]['ble']['tail']}")
     _sample(s, net, clock, 20_000, dt_ms=50)       # the heartbeat that leaves with the hello
     _burst(net, clock, step_ms=20_000)             # the connect burst, stamped with the stale 20 s offset
     for _ in range(8):
@@ -357,7 +358,7 @@ def test_f702_a_first_join_whose_clock_steps_after_its_burst_is_suspect_not_a_ba
     whose clock steps back between its burst and the end of its gate. Its first samples used to become its baseline, so
     MC trusted its stepped fact times and never asked it to re-sync. The check runs against the burst's own level."""
     s, net, clock, ps, info = go_live_wired(2, "ffa")
-    net.simulate_hello(NODE, f"GUN-A-{__import__('brx_mcp.mc.fakes', fromlist=['x']).demo_armory()[0]['ble']['tail']}")
+    net.simulate_hello(NODE, f"GUN-A-{demo_armory()[0]['ble']['tail']}")
     _sample(s, net, clock, 0, dt_ms=50)
     _burst(net, clock)                                 # the burst lands on MC time
     _sample(s, net, clock, -240_000)                   # the sample that closes the gate: the clock has stepped

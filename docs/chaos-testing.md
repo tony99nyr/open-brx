@@ -182,8 +182,8 @@ The new invariants:
 
 The CI scenarios run one seed each: `tdm-12p-kits`, `tdm-10v6-kits`, `ffa-14p-kits`, `koth-12p-stations` (a real
 Stick hill with phone reports, rockets and the rail gun as pickups, a late joiner and a benched player),
-`field-1206-mixed`, `field-1206-identity` and `field-1206-script`, plus `late-join-after-restart`, a strict xfail for
-F703 (a late joiner after an MC restart in play gets no frames). `domination-16p-hills` (about 20 s a run, for
+`field-1206-mixed`, `field-1206-identity` and `field-1206-script`, plus `late-join-after-restart`, the F703 regression
+(a late joiner after an MC restart in play gets its frames). `domination-16p-hills` (about 20 s a run, for
 the real hill flips), `tdm-20p-field`, `ffa-20p-kits` and `koth-20p-stations` are explore-only. Trust scenarios stay at 14 phones or fewer: every
 chaos phone is on loopback, and MC allows 30 enrolments per peer a minute.
 
@@ -275,9 +275,6 @@ A field bug works the same way: write the actions that the field saw as a script
 - `kit_pickup` loads a weapon item into the gun. A health, armour or shield item changes no pool on the kit gun.
 - `pickup_credited` judges a take only when the taker was on the Wi-Fi when it took it. A take made out of range is
   still sent and reaches MC on the redial, but nothing checks who MC credits for it.
-- A chaos match runs in a few seconds, so a clock step often lands in the check window just after a phone's
-  connect gate. There MC learns the stepped offset as the phone's baseline, and a pickup that follows names no
-  spawn (F702, `koth-12p-stations` seed 1054 in explore).
 - The fields are MockNodes, not phones. `engine.js` is covered by the stage mirror, not here.
 - Phone-scored Domination (A87) scores the owner MC knows. When every phone that heard a hill drain is out of Wi-Fi,
   the old owner scores on until one of them is back, and can reach the target first; the recap then counts the drain

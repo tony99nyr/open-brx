@@ -29,7 +29,7 @@ GATE_CARRY_MS = 30_000
 
 
 class _Node:
-    __slots__ = ("base", "pend", "pend_seq", "clear", "fresh", "last_push", "gated", "hello_t", "hello_recv", "gate_close", "pre", "chk", "reqs", "req_d", "burst_t", "burst_d", "pre_burst", "last")
+    __slots__ = ("base", "pend", "pend_seq", "clear", "fresh", "last_push", "gated", "hello_t", "hello_recv", "gate_close", "pre", "chk", "reqs", "burst_t", "burst_d", "last")
 
     def __init__(self) -> None:
         self.base: list[int] = []                   # the last accepted drifts (median = the node's level)
@@ -44,11 +44,9 @@ class _Node:
         self.gate_close: int | None = None          # F476: t_recv of the sample that closed the gate
         self.pre: int | None = None                 # F476: the pre-disconnect level, while the post-gate check is open
         self.chk: list[tuple[int, int]] = []        # F476: the first accepted samples after the gate
-        self.reqs: list[int] = []                   # t_recv of the latest time_req (up to BURST_N)
-        self.req_d: list[int] = []                  # F702: the drifts of those time_req
+        self.reqs: list[tuple[int, int]] = []       # (t_recv, drift) of the latest time_req (up to BURST_N)
         self.burst_t: int | None = None             # t_recv of the last whole burst's final time_req
         self.burst_d: int | None = None             # F702: the level of that burst's own stamps (median drift)
-        self.pre_burst = False                      # F702: `pre` is the burst's level (the node had no level before)
         self.last: tuple[int, int] | None = None    # (drift, t_recv) of the newest sample taken
 
 
@@ -86,7 +84,7 @@ class ClockWatch:
             n.hello_recv = t_recv
         n.pre, n.chk = None, []
         n.gated, n.hello_t, n.burst_t, n.reqs, n.pend, n.clear, n.fresh = True, None, None, [], [], [], []
-        n.req_d, n.burst_d = [], None
+        n.burst_d = None
 
     def note_clock(self, wall_ms: int, mono_ms: int) -> bool:
         """MC's OWN wall clock stepping (WSL2 TimeSync, an NTP step on the laptop) moves every node's drift at once, and
@@ -105,7 +103,7 @@ class ClockWatch:
         self._mc_step_t = wall_ms
         for n in self._n.values():
             n.base, n.pend, n.clear, n.fresh = [], [], [], []
-            n.reqs, n.req_d, n.burst_d, n.pre, n.chk = [], [], None, None, []
+            n.reqs, n.burst_d, n.pre, n.chk = [], None, None, []
             for f in ("last_push", "burst_t", "hello_t"):
                 v = getattr(n, f)
                 if v is not None:
@@ -126,9 +124,9 @@ class ClockWatch:
         """One live drift sample. Returns the edges it caused: "suspect" and/or "cleared"."""
         n = self._node(nid)
         if kind == "time_req":
-            n.reqs, n.req_d = (n.reqs + [t_recv])[-BURST_N:], (n.req_d + [d])[-BURST_N:]
-            if len(n.reqs) == BURST_N and n.reqs[-1] - n.reqs[0] <= BURST_SPAN_MS:
-                n.burst_t, n.burst_d, n.reqs, n.req_d = t_recv, int(statistics.median(n.req_d)), [], []
+            n.reqs = (n.reqs + [(t_recv, d)])[-BURST_N:]
+            if len(n.reqs) == BURST_N and n.reqs[-1][0] - n.reqs[0][0] <= BURST_SPAN_MS:
+                n.burst_t, n.burst_d, n.reqs = t_recv, int(statistics.median(r[1] for r in n.reqs)), []
         if n.gated:
             if n.hello_t is None:
                 n.hello_t = t_recv
@@ -141,7 +139,7 @@ class ClockWatch:
                 # clock step inside the gate became the node's level.
                 pre = int(statistics.median(n.base)) if n.base else n.burst_d
                 if pre is not None and not self.suspect(nid):
-                    n.pre, n.chk, n.pre_burst = pre, [], not n.base
+                    n.pre, n.chk = pre, []
                     return []
             else:
                 return []
@@ -159,9 +157,9 @@ class ClockWatch:
                 n.base = (n.base + [c[0] for c in chk[:-1]])[-CLOCK_BASELINE_N:]
             else:
                 level = int(statistics.median([c[0] for c in chk]))
-                if abs(level - pre) <= CLOCK_STEP_MS or (n.pre_burst and abs(level) <= CLOCK_STEP_MS):
-                    # ...or a first join whose burst fixed a stale saved offset: it is on MC time now, and it had no
-                    # earlier level for a gate window to name
+                # `not n.base`: `pre` is the burst's level. A burst that fixed a stale saved offset leaves the node on MC
+                # time, and it had no earlier level for a gate window to name.
+                if abs(level - pre) <= CLOCK_STEP_MS or (not n.base and abs(level) <= CLOCK_STEP_MS):
                     n.base = (n.base + [c[0] for c in chk])[-CLOCK_BASELINE_N:]      # the common reconnect: nothing to do
                     return []
                 ws = self.windows.setdefault(nid, [])
