@@ -430,6 +430,27 @@ def test_f702_a_slow_uplink_phone_clears_after_its_resync():
     assert not s.clock_watch.suspect(NODE)
 
 
+def test_a_window_opened_from_a_split_post_gate_check_keeps_its_seq_anchor():
+    """A step found in a split post-gate check opens its window with the seq_hi of its first stepped sample, as the
+    F474 path does, so a late flush is settled by seq and not left ambiguous."""
+    w = ClockWatch()
+    for k in range(5):
+        w.sample("n", 0, 1000 * k, seq_hi=10)
+    w.connect("n", 10_000)
+    t = 10_000
+    for _ in range(5):
+        w.sample("n", 0, t, kind="time_req")
+        t += 20
+    t += 1200
+    w.sample("n", 0, t, seq_hi=19)                     # the gate's own sample
+    out = []
+    for d, seq in ((-60_000, 20), (-60_000, 21), (-55_000, 22)):
+        t += 1_000
+        out += w.sample("n", d, t, seq_hi=seq)
+    assert out == ["suspect"] and w.suspect("n")
+    assert w.windows["n"][-1]["seq"] == 20, w.windows["n"]
+
+
 def test_a_split_post_gate_check_that_comes_back_to_its_level_is_not_a_step():
     """Review round 4: two late heartbeats around one on time (off, near, off) are not a step. The split post-gate check
     keeps its samples in order, so the one back near the level starts the evidence again, as the F474 path does."""
