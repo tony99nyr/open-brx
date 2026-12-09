@@ -112,6 +112,11 @@ def test_f703_a_player_added_after_a_restart_in_play_hot_joins_with_frames_on_th
     # the joiner never acked its head (its welcome was lost): bound before this restart is not holding the head
     again = net3.simulate_hello("node2", f"GUN-C-{demo_armory()[2]['ble']['tail']}")
     assert again["frames"] == s3.bundles[late["player_id"]], "a node bound but never acked gets its frames again"
+    held = net3.simulate_hello("node0", f"GUN-A-{tail}")
+    assert "frames" not in held, "control: a phone in play that acked its head keeps it"
+    s3._bind("node0", s3.players[late["player_id"]])         # the phone plays someone else for a while...
+    back = net3.simulate_hello("node0", f"GUN-A-{tail}")    # ...and returns to its own player
+    assert back["frames"] == s3.bundles[ps[0]["player_id"]], "the ack it gave before no longer proves what its gun holds"
     assert Plan.from_json({"cells": {"x": ["1"]}, "groups": []}) is None and Plan.from_json(None) is None
     # a saved pin MC cannot read keeps the resume closed: a joiner on a re-derived plan could mis-key every hit
     s3._persist_last = 0.0

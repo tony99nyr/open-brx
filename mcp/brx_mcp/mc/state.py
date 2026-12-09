@@ -3681,8 +3681,9 @@ class Session:
         resumed after an MC restart (`lobby_pushed` stays false there), every node but one that played this player before
         the restart AND acked this head: a phone in play keeps the head it has, while a late joiner, a swapped-in phone,
         a player whose phone was off at START and a joiner whose welcome was lost get frames (F703)."""
-        held = self._m().resumed_nodes.get(nid) == pid and self._ack_is_current(pid)
-        return self.lobby_pushed or (self._resumed_push() and not held)
+        if self.lobby_pushed:
+            return True
+        return self._resumed_push() and not (self._m().resumed_nodes.get(nid) == pid and self._ack_is_current(pid))
 
     def _hot_join_withheld(self, p: Player, nid: str) -> bool:
         """The one gate a hot join passes before it gets frames: True (and one WITHHELD feed line) when the
@@ -3737,6 +3738,9 @@ class Session:
             if prev in self.nodes:
                 self.nodes[prev].pop("player_id", None)
         self.node_player[nid] = p["player_id"]
+        if self.match is not None and self.match.resumed_nodes.get(nid) not in (None, p["player_id"]):
+            # F703: this phone now holds another player's head, so the restart's proof that it held its old one is gone
+            self.match.resumed_nodes.pop(nid)
         in_play = self.in_play()
         new_match_binding = in_play and self._m().nodes.get(nid) != p["player_id"]
         was_evicted = (self.match.rebind(nid, clear_eviction=in_play or self.phase == "recap")
@@ -4965,8 +4969,9 @@ class Session:
             return "recap"
         # F703: the match in play keeps its push for a node that did not play before the restart. Without it a player
         # added after the restart got the `start` in the welcome and no frames, so the phone went live with no head on its
-        # gun. The pin is this match's own (A17). A saved pin MC cannot read keeps the resume closed, as before F703:
-        # a joiner compiled on a re-derived plan could hold a table the armed guns do not.
+        # gun. The pin is this match's own (A17). A saved pin MC cannot read keeps the resume closed, as before F703: a
+        # joiner compiled on a re-derived plan could hold a table the armed guns do not. A null pin is the compiler's own
+        # answer (the real one always returns a plan; `FakeCompiler` returns None), so it stays None.
         raw_plan = m.get("hit_plan")
         pin = _ha.Plan.from_json(raw_plan) if raw_plan is not None else None
         match.resumed_push = (m.get("lobby_pushed") is True and not m.get("adopted")

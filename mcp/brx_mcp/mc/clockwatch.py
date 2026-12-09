@@ -156,10 +156,13 @@ class ClockWatch:
                 return []
             pre, chk, n.pre, n.chk = n.pre, n.chk, None, []
             if max(c[0] for c in chk) - min(c[0] for c in chk) > CLOCK_STEP_MS:
-                # A split pair: the clock moved AFTER the gate. No gate verdict; the older samples are the old level and
-                # the newest one goes down the normal F474 step path below.
-                # A first join has no old level: the burst's own level stands in for it (F702).
-                n.base = (n.base + [c[0] for c in chk[:-1]])[-CLOCK_BASELINE_N:] if n.base else [pre]
+                # A split pair: the clock moved AFTER the gate. No gate verdict. The older samples near the old level
+                # join it, and those off it are the step's first evidence, so the normal F474 step path below goes on
+                # from them with the newest sample. A first join has no old level: its burst's level stands in (F702).
+                ref = int(statistics.median(n.base)) if n.base else pre
+                n.base = ((n.base or [pre]) + [c[0] for c in chk[:-1] if abs(c[0] - ref) <= CLOCK_STEP_MS])[-CLOCK_BASELINE_N:]
+                n.pend = [c for c in chk[:-1] if abs(c[0] - ref) > CLOCK_STEP_MS]
+                n.pend_seq = None
             else:
                 level = int(statistics.median([c[0] for c in chk]))
                 # `not n.base`: `pre` is the burst's level. A burst that fixed a stale saved offset leaves the node on MC
