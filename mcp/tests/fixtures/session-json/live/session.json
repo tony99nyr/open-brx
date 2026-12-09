@@ -604,6 +604,7 @@
       "00000009": 5016001
     },
     "live": true,
+    "lobby_pushed": true,
     "match_id": "0000000800",
     "node_player": {
       "hot-joined": "00000009",

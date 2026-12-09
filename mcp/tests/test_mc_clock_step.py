@@ -352,6 +352,42 @@ def test_a_phone_that_joins_with_a_stale_offset_and_then_re_syncs_is_never_suspe
     assert _resyncs(net) == []
 
 
+def test_f702_a_first_join_whose_clock_steps_after_its_burst_is_suspect_not_a_baseline():
+    """F702 (chaos koth-12p-stations seed 1054): a phone with no level yet (a first join, or any join after MC restarted)
+    whose clock steps back between its burst and the end of its gate. Its first samples used to become its baseline, so
+    MC trusted its stepped fact times and never asked it to re-sync. The check runs against the burst's own level."""
+    s, net, clock, ps, info = go_live_wired(2, "ffa")
+    net.simulate_hello(NODE, f"GUN-A-{__import__('brx_mcp.mc.fakes', fromlist=['x']).demo_armory()[0]['ble']['tail']}")
+    _sample(s, net, clock, 0, dt_ms=50)
+    _burst(net, clock)                                 # the burst lands on MC time
+    _sample(s, net, clock, -240_000)                   # the sample that closes the gate: the clock has stepped
+    _sample(s, net, clock, -240_000)
+    assert s.clock_watch.pending(NODE), "a take waits while the post-gate check holds a shifted sample"
+    _sample(s, net, clock, -240_000)
+    w = s.clock_watch.windows.get(NODE) or []
+    assert s.clock_watch.suspect(NODE) and len(w) == 1 and not w[0].get("gate"), w
+    assert len(_resyncs(net)) == 1
+    _burst(net, clock)                                 # it answers the push and is on MC time again
+    for _ in range(3):
+        _sample(s, net, clock, 0)
+    assert not s.clock_watch.suspect(NODE)
+
+
+def test_f702_a_reconnect_whose_clock_steps_after_its_burst_is_suspect_not_a_gate_shift():
+    """F702, the reconnect form: the burst lands on the old level, then the clock steps. That is not the F476 offset
+    move (a burst that fixed a stale offset ends near MC time), so the stepped level never becomes the baseline."""
+    s, net, clock, ps, info = go_live_wired(2, "ffa")
+    _baseline(s, net, clock)
+    _reconnect(s, net, clock)
+    _sample(s, net, clock, 0, dt_ms=50)
+    _burst(net, clock)
+    for _ in range(4):
+        _sample(s, net, clock, -240_000)
+    w = s.clock_watch.windows.get(NODE) or []
+    assert s.clock_watch.suspect(NODE) and len(w) == 1 and not w[0].get("gate"), w
+    assert len(_resyncs(net)) == 1
+
+
 def test_a_node_with_a_stale_baseline_clears_on_a_fresh_burst_and_the_pushes_stop():
     s, net, clock, ps, info = go_live_wired(2, "ffa")
     _baseline(s, net, clock)
@@ -1228,7 +1264,7 @@ def test_a_gap_fact_that_the_future_rule_misses_is_still_rescored_when_the_step_
     """The +60 s gap is caught at once now (a fact 60 s ahead). What still reaches the rescore is a step whose fact is
     NOT ahead of its arrival by more than CLOCK_STEP_MS: a slow-uplink node (baseline -5 s) that steps +6 s."""
     s, net, clock, ps, info = go_live_wired(2, "ffa")
-    _burst(net, clock)
+    _burst(net, clock, step_ms=-5_000)                  # the slow uplink delays the burst's time_req as well (F702)
     for i in range(5):
         _sample(s, net, clock, -5_000, kind="time_req" if i % 2 else "status")
     _sample(s, net, clock, 1_000)                       # drift +1 s: 6 s above the level, unconfirmed

@@ -111,6 +111,7 @@ class Match:
     frozen: bool = False
     sync_nodes: dict[str, dict] = field(default_factory=dict)  # F596: only the match in hand
     finalised: bool = False
+    resumed_push: bool = False   # F703: resumed after an MC restart from a match whose config was pushed (`_hot_join_open`)
     final_winner: dict | None = None
     released: bool = False  # once the result is released, later facts cannot restore the wait
     release_pending: bool = False  # in-process flush pending; after restart delivery waits for reconnect

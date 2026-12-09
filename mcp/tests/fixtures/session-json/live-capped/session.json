@@ -550,6 +550,7 @@
     "go_live_t": 5010000,
     "joined_t": {},
     "live": true,
+    "lobby_pushed": true,
     "match_id": "0000001300",
     "node_player": {
       "node0": "00000011",

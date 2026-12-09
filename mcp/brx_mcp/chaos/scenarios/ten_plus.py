@@ -151,9 +151,10 @@ scenario(Scenario(
     checks=(koth_winner_check, _mc_kept_up), explore_only=TWENTY,
 ))
 
-# F703 (brx-chaos-10p, 2026-12-08): a resumed MC never sets `lobby_pushed`, so a player who joins after an MC restart in
-# play gets the match's `start` in the welcome but no config and no frames (`_hydrate`, the `_bind` hot join). The phone
-# then goes live with no head on its gun. Found by `explore` on every kit scenario with `late_join` and `mc_restart`.
+# F703 (brx-chaos-10p, 2026-12-08): a resumed MC did not restore `lobby_pushed`, so a player who joined after an MC
+# restart in play got the match's `start` in the welcome but no config and no frames (`_hydrate`, the `_bind` hot join).
+# The phone then went live with no head on its gun. Found by `explore` on every kit scenario with `late_join` and
+# `mc_restart`. Fixed: session.json carries `lobby_pushed` and the pinned hit plan, and `resume_match` restores both.
 scenario(Scenario(
     name="late-join-after-restart", mode="tdm", nodes=10, kits=True,
     doc="A player joins after MC restarted in the middle of the match: the welcome must carry the frames.",
@@ -165,6 +166,4 @@ scenario(Scenario(
         {"name": "end", "params": {}},
     ],
     config={"scoring": {"frag_limit": 40, "win_by": "kills"}}, ci_seeds=(1,),
-    xfail="F703: a late joiner after an MC restart in play gets a start but no frames",
-    xfail_invariant="kit_damage_matches_compile",
 ))
