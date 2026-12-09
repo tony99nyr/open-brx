@@ -28,6 +28,8 @@ from typing import Any
 from . import actions as _actions  # noqa: F401  (registers the built-in actions)
 from . import station_actions as _station_actions  # noqa: F401
 from . import operator_actions as _operator_actions  # noqa: F401
+from . import kit as _kit  # noqa: F401  (kit-true combat, brx-chaos-10p)
+from . import field_actions as _field_actions  # noqa: F401  (the 2026-12-06 field faults)
 from . import invariants as _invariants  # noqa: F401  (registers the built-in invariants)
 from . import scenarios as _scenarios  # noqa: F401  (registers the built-in scenarios)
 from .registry import ACTIONS, INVARIANTS, SCENARIOS, InvariantError, Scenario

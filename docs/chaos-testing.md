@@ -1,6 +1,6 @@
 # Chaos testing
 
-Updated: 2026-10-05.
+Updated: 2026-12-08.
 
 Chaos testing plays whole matches on the real Mission Control (MC) stack under hard, random conditions,
 and checks a set of rules after every step. On its first day it found five MC bugs, now fixed (F326 to
@@ -137,6 +137,56 @@ They are in `invariants.py`. Each one applies to every scenario.
 The expected values come from the `Ledger`, the harness's own record of every fact the field emitted.
 MC is not checked against its own bookkeeping.
 
+## Ten to twenty players (2026-12-08)
+
+`scenarios/ten_plus.py` plays fields of 10 to 20 phones, each on a real kit, through the 2026-12-06 field faults.
+
+The kit model is `kit.py`. With `kits=True`, every node gets a gun: a `FakeTagger` armed with the frames MC pushed to
+that node (the head, the spawn burst, the life's `$SIR` table). The first six players carry the featured kits: the
+energy rifle with the USP and armour piercing, the charge rifle with the Desert Eagle, the toxin rifle with the
+shotgun and Fast Hands, the sniper with Body Armor, the assault rifle with Easy Reload, and the shotgun with the
+Breacher and Extended Mags. The rest draw seeded kits from the real catalogue. The actions:
+
+- `kit_shot`: the shooter's active slot fires its compiled word (and its headset word), the victim's gun applies its
+  own `$SIR` row, and the phone emits `hit_taken` with the pool drop, plus a `death` at 0. A poison protocol poisons;
+  a protocol-8 word stuns when `config.stun` is on.
+- `kit_swap`, `kit_reload`, `kit_poison_tick` (a lethal tick credits the last applier), `kit_self_bounce` (an
+  indoor bounce, given back with no fact, F438), the script-only `kit_stun`, and `kit_pickup` (a heavy weapon
+  from a powerup station loads into its pickup slot).
+
+The field faults are `field_actions.py`:
+
+- `wifi_exodus`: two to five phones leave the Wi-Fi together and come back later.
+- `gun_lock` and `gun_recover`: a gun locks early (F694); the phone books the desync death and respawns.
+- `lan_move`: MC's LAN address changes (F697). The QR must follow, and every phone redials.
+- `mc_new_identity`: MC comes back with a new install identity. The trusted phones model transport.js's two dial
+  kinds. A relaunched phone (even index) makes a verify dial: the proof fails, and it waits out the stale window once
+  (`TRUST_REJOIN_S`, transport.js `reclaimRetryMs`) and enrols again. The others only lost the socket, so their
+  redial is an enrol dial that collects the new key. In a trust scenario the identity lives under the run's folder,
+  so a plain restart keeps the enrolled list.
+- `backhaul_nodes=(...)`: those phones join through a manual tunnel (`ChaosNet` reads a `Cf-Connecting-Ip` header).
+- the script-only `bench_player`: the operator benches a player in the lobby.
+
+The new invariants:
+
+- `kit_damage_matches_compile`: each live node holds the kit that a fresh compile of its rostered player gives
+  (slots and pool). Each kit hit's word is in the shooter's compiled words, and its `dmg` is the drop that the
+  victim's compiled `$SIR` row gives from its pre-hit pools, with the gun's polarity (friendly fire only in a
+  one-team FFA). MC scored each delivered kit hit with that shooter, victim and `dmg`. No hit on MC's board names
+  its victim as its shooter.
+- `trust_keys_prove_current_mc`: every connected trusted phone holds the key that the current MC identity gives it.
+- `reach_matches_path`: MC stamps each connected node `backhaul` or `lan` by the path it joined on, and its
+  coverage counts the backhaul phones. The path decision itself is the harness's (`ChaosNet` reads the tunnel header).
+- Action checks: `gun_lock_shown` (MC's row shows a locked gun within 3 s), `lan_move_follows` (the QR has the new
+  address), `identity_rejoin` (every trusted phone is back) and `bench_parks_player`.
+
+The CI scenarios run one seed each: `tdm-12p-kits`, `tdm-10v6-kits`, `ffa-14p-kits`, `koth-12p-stations` (a real
+Stick hill with phone reports, rockets and the rail gun as pickups, a late joiner and a benched player),
+`field-1206-mixed`, `field-1206-identity` and `field-1206-script`, plus `late-join-after-restart`, a strict xfail for
+F703 (a late joiner after an MC restart in play gets no frames). `domination-16p-hills` (about 20 s a run, for
+the real hill flips), `tdm-20p-field`, `ffa-20p-kits` and `koth-20p-stations` are explore-only. Trust scenarios stay at 14 phones or fewer: every
+chaos phone is on loopback, and MC allows 30 enrolments per peer a minute.
+
 ## Add a scenario, an action or an invariant
 
 - **A scenario** is data. Copy `scenarios/_template.py` to a new file in `scenarios/`, set a mode, a field
@@ -215,6 +265,19 @@ A field bug works the same way: write the actions that the field saw as a script
 
 ## Known limits
 
+- The kit model (`kit.py`) does not model weapon heat, the charge rifle's charge lock, crit words, the recoil and
+  accuracy writes, or the 1000 ms pairing gate. A stun, a poison and a respawn last a number of steps, not seconds.
+  The fake gives 0 for the measured enemy-side armour strip of fn 20 and 22 (F701). MC never sees a stun, so the
+  model enforces it and `test_chaos_stage.py` checks the engine.
+- `lan_move` runs MC's own watcher (`_follow_lan_address`, one round). The chaos phones then redial 127.0.0.1: the
+  moved address is checked on the QR, not dialled. The Stick utility nodes keep their sockets. After a restart, the
+  harness hands out the moved URL again, as a real MC on its fixed port would.
+- `kit_pickup` loads a weapon item into the gun. A health, armour or shield item changes no pool on the kit gun.
+- `pickup_credited` judges a take only when the taker was on the Wi-Fi when it took it. A take made out of range is
+  still sent and reaches MC on the redial, but nothing checks who MC credits for it.
+- A chaos match runs in a few seconds, so a clock step often lands in the check window just after a phone's
+  connect gate. There MC learns the stepped offset as the phone's baseline, and a pickup that follows names no
+  spawn (F702, `koth-12p-stations` seed 1054 in explore).
 - The fields are MockNodes, not phones. `engine.js` is covered by the stage mirror, not here.
 - Phone-scored Domination (A87) scores the owner MC knows. When every phone that heard a hill drain is out of Wi-Fi,
   the old owner scores on until one of them is back, and can reach the target first; the recap then counts the drain

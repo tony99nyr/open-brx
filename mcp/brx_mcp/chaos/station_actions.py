@@ -263,7 +263,8 @@ def _num_of(world: World, node: int) -> int:
 
 
 def _display_of(world: World, num: int) -> str:
-    return next(f"P{i:02d}" for i, p in enumerate(world.players) if int(p["player_num"]) == num)
+    # a benched player's number goes back to the pool, and a late joiner can take it: name the one on the roster
+    return next(f"P{i:02d}" for i, p in enumerate(world.players) if int(p["player_num"]) == num and i not in world.benched)
 
 
 def _feed_ids(world: World) -> set:
@@ -310,7 +311,8 @@ async def _phone_pickup(world: World, node: int, nid: str) -> None:
     # `since` plus a small advert delay. `pickup-clock-skew` covers a clock that trails by more (F473).
     since = int(world.session.powerup_ledger.rows[nid]["since"])
     player = world.nodes[node]
-    await until(lambda: player.synced_now() > since + _ADVERT_MS, 2.0)
+    # A clock that stepped back is past `since` again once MC confirms the step (2 s) and re-syncs the phone (F474).
+    await until(lambda: player.synced_now() > since + _ADVERT_MS, 4.0)
     player.emit({"type": "pickup", "station_id": station_id, "item_kind": item_kind, **_next_spawn_in_s(world, nid)})
     await world.settle()
 
@@ -329,8 +331,12 @@ async def _station_report(world: World, nid: str, player_num: int) -> None:
 async def powerup_claim(world: World, node: int, nid: str) -> None:
     """Emit the player's persisted pickup fact for an available station item. That player takes it."""
     before = _feed_ids(world)
+    online = world.nodes[node].link_up
     await _phone_pickup(world, node, nid)
-    _expect(world, nid, _num_of(world, node), False, before)
+    if online:
+        # `pickup_credited` judges a take in the step that sent it. A take queued out of Wi-Fi range is still sent (it
+        # reaches MC on the redial, and the other invariants judge it), but its credit is not judged (Known limits).
+        _expect(world, nid, _num_of(world, node), False, before)
 
 
 def _pick_powerup_station_take(world: World, rng: random.Random):
