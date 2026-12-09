@@ -414,6 +414,22 @@ def test_f702_the_post_gate_verdict_for_each_way_a_phone_comes_back():
         assert bool(ws and ws[-1].get("gate")) is gate, (case, ws)
 
 
+def test_f702_a_slow_uplink_phone_clears_after_its_resync():
+    """Review round 5: a phone whose statuses sit 5 s behind steps back 240 s after its burst. After the re-sync it reads
+    -5 s again, inside the synced band, so it clears; rule (2) used to want a drift near 0 and held it for ever."""
+    s, net, clock, ps, info = go_live_wired(2, "ffa")
+    net.simulate_hello(NODE, f"GUN-A-{demo_armory()[0]['ble']['tail']}")
+    _sample(s, net, clock, 0, dt_ms=50)
+    _burst(net, clock)
+    for _ in range(4):
+        _sample(s, net, clock, -240_000)
+    assert s.clock_watch.suspect(NODE) and len(_resyncs(net)) == 1
+    _burst(net, clock, step_ms=-5_000)                 # the re-sync burst, on the slow uplink
+    for _ in range(3):
+        _sample(s, net, clock, -5_000)
+    assert not s.clock_watch.suspect(NODE)
+
+
 def test_a_split_post_gate_check_that_comes_back_to_its_level_is_not_a_step():
     """Review round 4: two late heartbeats around one on time (off, near, off) are not a step. The split post-gate check
     keeps its samples in order, so the one back near the level starts the evidence again, as the F474 path does."""

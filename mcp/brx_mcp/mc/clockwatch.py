@@ -238,10 +238,10 @@ class ClockWatch:
         # and 2 s apart, are that level.
         if n.last_push is not None and n.burst_t is not None and n.burst_t > n.last_push:
             # ...and only a level near MC time counts: a phone whose replies never landed sits on the stepped level, and
-            # a correctly synced phone reads a drift of about 0 (latency only pulls it a little negative).
-            if abs(d) <= CLOCK_STEP_MS:
+            # a correctly synced phone reads a drift in the synced band (latency only pulls it negative, F702).
+            if -SYNCED_LAG_MS <= d <= CLOCK_STEP_MS:
                 for f in n.fresh:
-                    if t_recv - f[1] >= CLOCK_STEP_CONFIRM_GAP_MS and abs(f[0]) <= CLOCK_STEP_MS and abs(d - f[0]) <= CLOCK_STEP_MS:
+                    if t_recv - f[1] >= CLOCK_STEP_CONFIRM_GAP_MS and -SYNCED_LAG_MS <= f[0] <= CLOCK_STEP_MS and abs(d - f[0]) <= CLOCK_STEP_MS:
                         return self._close(nid, n, f[1], [f[0], d])
             n.fresh = (n.fresh + [(d, t_recv)])[-CLOCK_BASELINE_N:]
         return []
