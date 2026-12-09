@@ -374,6 +374,21 @@ def test_f702_a_first_join_whose_clock_steps_after_its_burst_is_suspect_not_a_ba
     assert not s.clock_watch.suspect(NODE)
 
 
+def test_f702_a_step_inside_the_burst_is_checked_against_mc_time():
+    """F702, Codex review: a clock that steps in the middle of the five time_req leaves no one burst level. The median
+    of [0, 0, -240 s, -240 s, -240 s] is the stepped level, which must not pass the check as the node's own."""
+    s, net, clock, ps, info = go_live_wired(2, "ffa")
+    net.simulate_hello(NODE, f"GUN-A-{demo_armory()[0]['ble']['tail']}")
+    _sample(s, net, clock, 0, dt_ms=50)
+    for step in (0, 0, -240_000, -240_000, -240_000):
+        net.simulate_time_req(NODE, clock["t"] + step, clock["t"])
+        clock["t"] += 20
+    clock["t"] += 1200
+    for _ in range(4):
+        _sample(s, net, clock, -240_000)
+    assert s.clock_watch.suspect(NODE) and len(_resyncs(net)) == 1
+
+
 def test_f702_a_reconnect_whose_clock_steps_after_its_burst_is_suspect_not_a_gate_shift():
     """F702, the reconnect form: the burst lands on the old level, then the clock steps. That is not the F476 offset
     move (a burst that fixed a stale offset ends near MC time), so the stepped level never becomes the baseline."""

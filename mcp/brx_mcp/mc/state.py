@@ -3678,10 +3678,11 @@ class Session:
 
     def _hot_join_open(self, pid: str, nid: str) -> bool:
         """May this node get this match's config and frames for this player now? After the lobby push, yes. In a match
-        resumed after an MC restart (`lobby_pushed` stays false there), only a node that did not play this player before
-        the restart: a phone in play keeps the head it has, while a late joiner, a swapped-in phone and a player whose
-        phone was off at START get frames (F703)."""
-        return self.lobby_pushed or (self._resumed_push() and self._m().resumed_nodes.get(nid) != pid)
+        resumed after an MC restart (`lobby_pushed` stays false there), every node but one that played this player before
+        the restart AND acked this head: a phone in play keeps the head it has, while a late joiner, a swapped-in phone,
+        a player whose phone was off at START and a joiner whose welcome was lost get frames (F703)."""
+        held = self._m().resumed_nodes.get(nid) == pid and self._ack_is_current(pid)
+        return self.lobby_pushed or (self._resumed_push() and not held)
 
     def _hot_join_withheld(self, p: Player, nid: str) -> bool:
         """The one gate a hot join passes before it gets frames: True (and one WITHHELD feed line) when the

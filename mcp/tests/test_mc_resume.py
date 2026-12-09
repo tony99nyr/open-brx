@@ -91,6 +91,7 @@ def test_f703_a_player_added_after_a_restart_in_play_hot_joins_with_frames_on_th
     s2, net2 = restart_session(s, clock)
     assert s2.resume_match() == "live"
     assert s2._pinned_hit_plan == pin, "the resumed match keeps the plan its guns were armed from"
+    restored = s2._pinned_hit_plan
     tail = demo_armory()[0]["ble"]["tail"]
     held = net2.simulate_hello("node0", f"GUN-A-{tail}")
     assert "frames" not in held, "control: a phone in play keeps its head"
@@ -99,15 +100,18 @@ def test_f703_a_player_added_after_a_restart_in_play_hot_joins_with_frames_on_th
     assert node is not None and node["player"]["player_id"] == late["player_id"]
     assert node["frames"] == s2.bundles[late["player_id"]] and node["config"]["config_id"] == s.config["config_id"], node
     assert node["start"]["match_id"] == info["match_id"]
-    assert s2._hit_plan() is s2._pinned_hit_plan, "the joiner compiled on the restored pin, not a re-derived plan"
+    assert s2._pinned_hit_plan is restored, "the joiner compiled on the restored pin, not a re-derived plan"
     # a player in play who swaps to a spare phone after the restart: MC holds their frames, the new phone does not
     swap = net2.simulate_hello("spare-1", f"GUN-B-{demo_armory()[1]['ble']['tail']}")
     assert swap is not None and swap["player"]["player_id"] == ps[1]["player_id"]
     assert swap["frames"] == s2.bundles[ps[1]["player_id"]] and "start" in swap, swap
     s2._persist_last = 0.0
     s2._persist()
-    s3, _net3 = restart_no_repersist(s2, clock)
+    s3, net3 = restart_no_repersist(s2, clock)
     assert s3.resume_match() == "live" and s3._pinned_hit_plan == pin, "a second restart keeps the push and the pin"
+    # the joiner never acked its head (its welcome was lost): bound before this restart is not holding the head
+    again = net3.simulate_hello("node2", f"GUN-C-{demo_armory()[2]['ble']['tail']}")
+    assert again["frames"] == s3.bundles[late["player_id"]], "a node bound but never acked gets its frames again"
     assert Plan.from_json({"cells": {"x": ["1"]}, "groups": []}) is None and Plan.from_json(None) is None
     # a saved pin MC cannot read keeps the resume closed: a joiner on a re-derived plan could mis-key every hit
     s3._persist_last = 0.0

@@ -127,7 +127,10 @@ class ClockWatch:
         if kind == "time_req":
             n.reqs = (n.reqs + [(t_recv, d)])[-BURST_N:]
             if len(n.reqs) == BURST_N and n.reqs[-1][0] - n.reqs[0][0] <= BURST_SPAN_MS:
-                n.burst_t, n.burst_d, n.reqs = t_recv, int(statistics.median(r[1] for r in n.reqs)), []
+                drifts = [r[1] for r in n.reqs]
+                # F702: a burst the clock stepped inside has no one level, so its check falls back to MC time (0)
+                n.burst_d = int(statistics.median(drifts)) if max(drifts) - min(drifts) <= CLOCK_STEP_MS else 0
+                n.burst_t, n.reqs = t_recv, []
         if n.gated:
             if n.hello_t is None:
                 n.hello_t = t_recv

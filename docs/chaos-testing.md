@@ -275,7 +275,11 @@ A field bug works the same way: write the actions that the field saw as a script
 - `kit_pickup` loads a weapon item into the gun. A health, armour or shield item changes no pool on the kit gun.
 - `pickup_credited` judges a take only when the taker was on the Wi-Fi when it took it. A take made out of range is
   still sent and reaches MC on the redial, but nothing checks who MC credits for it.
-- The fields are MockNodes, not phones. `engine.js` is covered by the stage mirror, not here.
+- The fields are MockNodes, not phones. `engine.js` is covered by the stage mirror, not here. So the order in which a
+  hot joiner's queued `config` and its welcome reach the phone is not checked (F704).
+- The clock watch (F702) checks a phone's first level against its connect burst. A phone whose gate closes with no
+  burst, or whose burst level MC's own clock step cleared, still takes its first sample as its level. A phone whose
+  burst replies never land keeps the burst's level, near MC time or not, as the F476 gate window allows.
 - Phone-scored Domination (A87) scores the owner MC knows. When every phone that heard a hill drain is out of Wi-Fi,
   the old owner scores on until one of them is back, and can reach the target first; the recap then counts the drain
   from its time, but the match has ended. `domination_hills_check` accepts a target end only in that case (a step was
