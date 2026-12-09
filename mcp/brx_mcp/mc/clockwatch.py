@@ -46,7 +46,7 @@ class _Node:
         self.hello_recv = 0                         # F476: MC's clock when the hello arrived
         self.gate_close: int | None = None          # F476: t_recv of the sample that closed the gate
         self.pre: int | None = None                 # F476: the pre-disconnect level, while the post-gate check is open
-        self.chk: list[tuple[int, int, int | None]] = []   # F476: the first accepted samples after the gate (+ seq_hi)
+        self.chk: list[tuple[int, int]] = []        # F476: the first accepted samples after the gate
         self.reqs: list[tuple[int, int]] = []       # (t_recv, drift) of the latest time_req (up to BURST_N)
         self.burst_t: int | None = None             # t_recv of the last whole burst's final time_req
         self.burst_d: int | None = None             # F702: the level of that burst's own stamps (median drift)
@@ -154,7 +154,7 @@ class ClockWatch:
             return []        # the burst's own stamps and the heartbeats right behind it still carry the old offset
         n.last = (d, t_recv)
         if n.pre is not None:
-            n.chk.append((d, t_recv, seq_hi))     # seq_hi anchors a window the split check below may open
+            n.chk.append((d, t_recv))
             if t_recv - n.chk[0][1] < CLOCK_STEP_CONFIRM_GAP_MS:
                 return []
             pre, chk, n.pre, n.chk = n.pre, n.chk, None, []
@@ -171,8 +171,7 @@ class ClockWatch:
                         pend = [c]
                     else:
                         pend.append(c)
-                n.base, n.pend_seq = base[-CLOCK_BASELINE_N:], pend[0][2] if pend else None
-                n.pend = [(c[0], c[1]) for c in pend]
+                n.base, n.pend, n.pend_seq = base[-CLOCK_BASELINE_N:], pend, None
             else:
                 level = int(statistics.median([c[0] for c in chk]))
                 # `not n.base`: `pre` is the burst's level. A burst that fixed a stale saved offset leaves the node on MC

@@ -465,7 +465,7 @@ scenario(Scenario(
         {"name": "respawn", "params": {"node": 1}},
         {"name": "clock_blind", "params": {"node": 1, "on": True}},
         {"name": "clock_jump", "params": {"node": 1, "delta_ms": 60000}},
-        {"name": "clock_wait", "params": {"ms": 2600}},
+        {"name": "clock_wait", "params": {"ms": 2600, "suspect": 1}},
         {"name": "kill", "params": {"victim": 1, "shooter": 0}},
         {"name": "respawn", "params": {"node": 1}},
         {"name": "clock_jump", "params": {"node": 1, "delta_ms": -60000}},

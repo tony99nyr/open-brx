@@ -358,20 +358,22 @@ CLOCK_TRUST_WAIT_S = 5.0
 
 
 @action("clock_wait", pick=_pick_clock_wait)
-async def clock_wait(world: World, ms: int, trusted: int | None = None) -> None:
+async def clock_wait(world: World, ms: int, trusted: int | None = None, suspect: int | None = None) -> None:
     """F474: let real time pass. MC confirms a clock step from two live statuses at least 2 s apart on its own
     clock, and the harness runs on real time. A script uses it by name; only `clock-hostile` weights it, so a
     random run lives long enough for the clock watch to work.
 
-    With `trusted` (a node index), it then waits up to CLOCK_TRUST_WAIT_S more for MC to trust that node again. Under
-    load the statuses that clear a step can arrive later than `ms`; the scenario's check still fails if MC never
-    trusts the node."""
+    With `suspect` or `trusted` (a node index), it then waits up to CLOCK_TRUST_WAIT_S more until MC holds that node
+    suspect, or trusts it again. Under load the statuses that confirm or clear a step can arrive later than `ms`; the
+    scenario's check still fails if MC never gets there."""
     await asyncio.sleep(ms / 1000.0)
-    if trusted is None:
+    node, want = (suspect, True) if suspect is not None else (trusted, False)
+    if node is None:
         return
-    nid = world.nodes[trusted].node_id
-    deadline = asyncio.get_running_loop().time() + CLOCK_TRUST_WAIT_S
-    while world.session.clock_watch.suspect(nid) and asyncio.get_running_loop().time() < deadline:
+    nid = world.nodes[node].node_id
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + CLOCK_TRUST_WAIT_S
+    while world.session.clock_watch.suspect(nid) != want and loop.time() < deadline:
         await asyncio.sleep(0.05)
 
 
