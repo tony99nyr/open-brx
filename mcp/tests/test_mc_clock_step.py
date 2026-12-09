@@ -374,6 +374,65 @@ def test_f702_a_first_join_whose_clock_steps_after_its_burst_is_suspect_not_a_ba
     assert not s.clock_watch.suspect(NODE)
 
 
+def test_f702_the_post_gate_verdict_for_each_way_a_phone_comes_back():
+    """F702, the one rule: after its gate a node is suspect when its level left BOTH its burst's level (or its old level)
+    AND the synced band (no more than SYNCED_LAG_MS behind MC time, never more than CLOCK_STEP_MS ahead)."""
+    from brx_mcp.mc.clockwatch import SYNCED_LAG_MS
+    cases = [  # (old level or None for a first join, burst drifts, post-gate level, suspect, gate window)
+        (None, [0] * 5, 0, False, False),                          # a clean first join
+        (None, [0] * 5, -5_000, False, False),                     # a slow uplink is not a step
+        (None, [20_000] * 5, 0, False, False),                     # a stale saved offset the burst fixed
+        (None, [20_000] * 5, -5_000, False, False),                # ...on a slow uplink
+        (None, [0] * 5, -240_000, True, False),                    # stepped back after the burst (seed 1054)
+        (None, [0] * 5, 60_000, True, False),                      # stepped forward after the burst
+        (None, [0, 0, -240_000, -240_000, -240_000], -240_000, True, False),   # stepped inside the burst
+        (None, [0] * 5, -SYNCED_LAG_MS + 1_000, False, False),     # inside the band
+        (0, [0] * 5, 0, False, False),                             # a normal reconnect
+        (-20_000, [-20_000] * 5, 0, False, True),                  # F476: the burst fixed a stale old level
+        (0, [0] * 5, -240_000, True, False),                       # a reconnect that stepped after its burst
+    ]
+    for old, burst, level, suspect, gate in cases:
+        w = ClockWatch()
+        t = 0
+        if old is not None:
+            for _ in range(5):
+                t += 1_000
+                w.sample("n", old, t)
+        t += 1_000
+        w.connect("n", t)
+        for d in burst:
+            w.sample("n", d, t, kind="time_req")
+            t += 20
+        t += 1_200
+        w.sample("n", level, t)                         # the gate's own sample
+        for _ in range(3):
+            t += 1_000
+            w.sample("n", level, t)
+        ws = w.windows.get("n") or []
+        case = (old, burst, level)
+        assert w.suspect("n") is suspect, case
+        assert bool(ws and ws[-1].get("gate")) is gate, (case, ws)
+
+
+def test_a_split_post_gate_check_that_comes_back_to_its_level_is_not_a_step():
+    """Review round 4: two late heartbeats around one on time (off, near, off) are not a step. The split post-gate check
+    keeps its samples in order, so the one back near the level starts the evidence again, as the F474 path does."""
+    w = ClockWatch()
+    for k in range(5):
+        w.sample("n", 0, 1000 * k)
+    w.connect("n", 10_000)
+    t = 10_000
+    for _ in range(5):
+        w.sample("n", 0, t, kind="time_req")
+        t += 20
+    t += 1200
+    w.sample("n", 0, t)                                # the gate's own sample
+    for d in (-4_000, -100, -4_000):
+        t += 1_000
+        assert w.sample("n", d, t) == []
+    assert not w.suspect("n") and not w.windows.get("n")
+
+
 def test_f702_a_step_inside_the_burst_is_checked_against_mc_time():
     """F702, Codex review: a clock that steps in the middle of the five time_req leaves no one burst level. The median
     of [0, 0, -240 s, -240 s, -240 s] is the stepped level, which must not pass the check as the node's own."""
@@ -1280,7 +1339,7 @@ def test_a_gap_fact_that_the_future_rule_misses_is_still_rescored_when_the_step_
     """The +60 s gap is caught at once now (a fact 60 s ahead). What still reaches the rescore is a step whose fact is
     NOT ahead of its arrival by more than CLOCK_STEP_MS: a slow-uplink node (baseline -5 s) that steps +6 s."""
     s, net, clock, ps, info = go_live_wired(2, "ffa")
-    _burst(net, clock, step_ms=-5_000)                  # the slow uplink delays the burst's time_req as well (F702)
+    _burst(net, clock)
     for i in range(5):
         _sample(s, net, clock, -5_000, kind="time_req" if i % 2 else "status")
     _sample(s, net, clock, 1_000)                       # drift +1 s: 6 s above the level, unconfirmed

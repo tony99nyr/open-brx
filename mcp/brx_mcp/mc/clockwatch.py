@@ -26,6 +26,9 @@ GATE_TIMEOUT_MS = 10_000     # a node that never shows a whole burst after its h
 # F495: how long a reconnect that interrupts an unresolved gate check keeps the earlier hello. A phone that flaps for
 # longer starts afresh, so one late verdict never rescores the sound minutes between its flaps.
 GATE_CARRY_MS = 30_000
+# F702: how far BEHIND MC time a synced phone's drift may sit (a slow uplink delays every status). Ahead of MC time it
+# may not sit at all: a phone cannot send from the future (F485). A post-burst level outside that band is a clock step.
+SYNCED_LAG_MS = 10_000
 
 
 class _Node:
@@ -160,22 +163,29 @@ class ClockWatch:
                 # join it, and those off it are the step's first evidence, so the normal F474 step path below goes on
                 # from them with the newest sample. A first join has no old level: its burst's level stands in (F702).
                 ref = int(statistics.median(n.base)) if n.base else pre
-                n.base = ((n.base or [pre]) + [c[0] for c in chk[:-1] if abs(c[0] - ref) <= CLOCK_STEP_MS])[-CLOCK_BASELINE_N:]
-                n.pend = [c for c in chk[:-1] if abs(c[0] - ref) > CLOCK_STEP_MS]
-                n.pend_seq = None
+                base, pend = n.base or [pre], []
+                for c in chk[:-1]:          # in order, by the F474 rules below: a sample back near the level or a
+                    if abs(c[0] - ref) <= CLOCK_STEP_MS:    # change of side starts the evidence again
+                        base, pend = base + [c[0]], []
+                    elif pend and (c[0] > ref) != (pend[0][0] > ref):
+                        pend = [c]
+                    else:
+                        pend.append(c)
+                n.base, n.pend, n.pend_seq = base[-CLOCK_BASELINE_N:], pend, None
             else:
                 level = int(statistics.median([c[0] for c in chk]))
                 # `not n.base`: `pre` is the burst's level. A burst that fixed a stale saved offset leaves the node on MC
                 # time, and it had no earlier level for a gate window to name.
-                if abs(level - pre) <= CLOCK_STEP_MS or (not n.base and abs(level) <= CLOCK_STEP_MS):
+                if abs(level - pre) <= CLOCK_STEP_MS or (not n.base and -SYNCED_LAG_MS <= level <= CLOCK_STEP_MS):
                     n.base = (n.base + [c[0] for c in chk])[-CLOCK_BASELINE_N:]      # the common reconnect: nothing to do
                     return []
                 ws = self.windows.setdefault(nid, [])
-                if (n.burst_d is not None and abs(level - n.burst_d) > CLOCK_STEP_MS and abs(level) > CLOCK_STEP_MS):
-                    # F702: the level moved away from the burst's stamps AND away from MC time, so the burst did not move
-                    # it: the clock stepped after the burst. A burst that fixed a stale offset ends near MC time (the F476
-                    # gate window below); one that never landed keeps the burst's level. The new level is not a baseline:
-                    # the node is suspect from its hello until it re-syncs, as a step after a sync is.
+                if (n.burst_d is not None and abs(level - n.burst_d) > CLOCK_STEP_MS
+                        and not -SYNCED_LAG_MS <= level <= CLOCK_STEP_MS):
+                    # F702: the level moved away from the burst's stamps AND out of the synced band, so the burst did not
+                    # move it: the clock stepped after the burst. A burst that fixed a stale offset ends in the band (the
+                    # F476 gate window below); one that never landed keeps the burst's level. The new level is not a
+                    # baseline: the node is suspect from its hello until it re-syncs, as a step after a sync is.
                     ws.append({"since": n.hello_recv, "until": None, "shift": level - pre, "ref": pre, "seq": None})
                     del ws[:-MAX_WINDOWS]
                     n.pend, n.clear, n.fresh, n.base = [], [], [], [level]
