@@ -79,6 +79,55 @@ def test_a_restart_mid_live_resumes_the_match_and_the_whistle_recaps_facts_from_
     assert ends and all(b == {"cmd": "end", "match_id": info["match_id"]} for b in ends)
 
 
+def test_f703_a_player_added_after_a_restart_in_play_hot_joins_with_frames_on_the_match_pin():
+    """F703 (chaos `late-join-after-restart`): a resumed MC held no push, so a player added after the restart got the
+    match's `start` in the welcome and no frames, and the phone went live with no head. The phones in play still get no
+    config (the test above); the new player is compiled on the match's config and its pinned hit plan."""
+    from brx_mcp.hitaudio import Plan
+    s, net, clock, ps, info = persisting_live()
+    pin = Plan(cells={"smg": ("5", "0")}, groups={("5", "0"): ("smg", 3)}, shared=["shotgun"], emp=True)
+    s._pinned_hit_plan = pin
+    clock["t"] += 5_000
+    s2, net2 = restart_session(s, clock)
+    assert s2.resume_match() == "live"
+    assert s2._pinned_hit_plan == pin, "the resumed match keeps the plan its guns were armed from"
+    restored = s2._pinned_hit_plan
+    tail = demo_armory()[0]["ble"]["tail"]
+    held = net2.simulate_hello("node0", f"GUN-A-{tail}")
+    assert "frames" not in held, "control: a phone in play keeps its head"
+    late = s2.add_player("LATE", gun_id="GUN-C")
+    node = net2.simulate_hello("node2", f"GUN-C-{demo_armory()[2]['ble']['tail']}")
+    assert node is not None and node["player"]["player_id"] == late["player_id"]
+    assert node["frames"] == s2.bundles[late["player_id"]] and node["config"]["config_id"] == s.config["config_id"], node
+    assert node["start"]["match_id"] == info["match_id"]
+    assert s2._pinned_hit_plan is restored, "the joiner compiled on the restored pin, not a re-derived plan"
+    # a player in play who swaps to a spare phone after the restart: MC holds their frames, the new phone does not
+    swap = net2.simulate_hello("spare-1", f"GUN-B-{demo_armory()[1]['ble']['tail']}")
+    assert swap is not None and swap["player"]["player_id"] == ps[1]["player_id"]
+    assert swap["frames"] == s2.bundles[ps[1]["player_id"]] and "start" in swap, swap
+    s2._persist_last = 0.0
+    s2._persist()
+    s3, net3 = restart_no_repersist(s2, clock)
+    assert s3.resume_match() == "live" and s3._pinned_hit_plan == pin, "a second restart keeps the push and the pin"
+    # the joiner never acked its head (its welcome was lost): bound before this restart is not holding the head
+    again = net3.simulate_hello("node2", f"GUN-C-{demo_armory()[2]['ble']['tail']}")
+    assert again["frames"] == s3.bundles[late["player_id"]], "a node bound but never acked gets its frames again"
+    held = net3.simulate_hello("node0", f"GUN-A-{tail}")
+    assert "frames" not in held, "control: a phone in play that acked its head keeps it"
+    s3._bind("node0", s3.players[late["player_id"]])         # the phone plays someone else for a while...
+    back = net3.simulate_hello("node0", f"GUN-A-{tail}")    # ...and returns to its own player
+    assert back["frames"] == s3.bundles[ps[0]["player_id"]], "the ack it gave before no longer proves what its gun holds"
+    assert Plan.from_json({"cells": {"x": ["1"]}, "groups": []}) is None and Plan.from_json(None) is None
+    # a saved pin MC cannot read keeps the resume closed: a joiner on a re-derived plan could mis-key every hit
+    s3._persist_last = 0.0
+    s3._persist()
+    saved = json.loads(s3._persist_path.read_text())
+    saved["match"]["hit_plan"] = {"cells": {"smg": ["5"]}, "groups": []}
+    s3._persist_path.write_text(json.dumps(saved))
+    s4, _net4 = restart_no_repersist(s3, clock)
+    assert s4.resume_match() == "live" and not s4.match.resumed_push and s4._pinned_hit_plan is None
+
+
 def test_a_released_live_station_recap_survives_an_mc_restart():
     """F184 polish: RELEASE removes the only live row, so its frozen tally belongs in the snapshot."""
     s, net, clock, ps = mk_stored_session(2, "tdm", {"respawn": {"type": "scanner", "delay_s": 15}})

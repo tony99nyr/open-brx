@@ -18,6 +18,7 @@ from . import gamepick as _gamepick
 from . import policy as _policy
 from . import presentation as _pres
 from .failures import FailureTrack
+from ..hitaudio import Plan
 from .match import Match
 from ..modes.registry import validate_mode_params as _validate_mode_params
 from .stations import StationRegistry
@@ -74,6 +75,8 @@ class SnapshotHost(Protocol):
     clock_watch: ClockWatch
     bundles: dict[str, FrameBundle]
     acks: dict[str, dict]
+    lobby_pushed: bool
+    _pinned_hit_plan: Plan | None
     store: Any
 
     @property
@@ -95,6 +98,7 @@ class SnapshotHost(Protocol):
     def loadout_pool(self) -> LoadoutPool: ...
     def policy(self) -> LoadoutPolicy: ...
     def in_play(self) -> bool: ...
+    def _resumed_push(self) -> bool: ...
     def is_adopted(self) -> bool: ...
     def current_match_id(self) -> str | None: ...
     def mono_ms(self) -> int: ...
@@ -211,6 +215,13 @@ class SnapshotCodec:
             acks=self.host.acks,
             sync_mono_ms=self.host.mono_ms(),
             store_path=str(self.host.store.path) if self.host.store is not None and getattr(self.host.store, "path", None) else None)
+        # F703: whether this match's config was pushed, and the hit plan it was compiled with, so a resumed MC can hot-join
+        # a player who arrives after the restart with frames that match every armed gun
+        pushed = self.host.lobby_pushed or self.host._resumed_push()
+        snap["lobby_pushed"] = pushed
+        if pushed:
+            pin = self.host._pinned_hit_plan
+            snap["hit_plan"] = pin.to_json() if pin is not None else None
         if self.host._end_delivery:
             snap["end_delivery"] = {nid: dict(row) for nid, row in self.host._end_delivery.items()}
         return snap

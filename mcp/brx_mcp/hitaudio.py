@@ -276,6 +276,27 @@ class Plan:
     def cell_for(self, weapon_id: str) -> tuple[str, str] | None:
         return self.cells.get(weapon_id)
 
+    def to_json(self) -> dict:
+        """The plan as plain JSON, for session.json: a resumed match keeps the pin its guns were armed from (F703)."""
+        return {"cells": {w: list(c) for w, c in self.cells.items()},
+                "groups": [[*cell, cls, fn] for cell, (cls, fn) in self.groups.items()],
+                "shared": list(self.shared), "emp": self.emp}
+
+    @classmethod
+    def from_json(cls, raw: object) -> "Plan | None":
+        """`to_json` read back. None for anything malformed, whole: a partial plan would key some guns differently."""
+        if not isinstance(raw, dict):
+            return None
+        try:
+            if any(len(c) != 2 for c in raw["cells"].values()) or any(len(g) != 4 for g in raw["groups"]):
+                return None
+            cells = {str(w): (str(c[0]), str(c[1])) for w, c in raw["cells"].items()}
+            groups = {(str(g[0]), str(g[1])): (str(g[2]), int(g[3])) for g in raw["groups"]}
+            return cls(cells=cells, groups=groups, shared=[str(x) for x in raw.get("shared") or []],
+                       emp=raw.get("emp") is True)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None
+
 
 def plan(entries, max_rows: int = MAX_SIR_ROWS, base_cells=()) -> Plan:
     """Give every (class, function) pair in the match its own `$SIR` cell, budget permitting.
