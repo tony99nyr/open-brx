@@ -1,6 +1,6 @@
 # Followups: open MVP work only
 
-Updated: 2026-12-08. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
+Updated: 2026-12-10. See [`experiment-log/2026-12.md`](experiment-log/2026-12.md) and [`HANDOFF.md`](HANDOFF.md) for the day's changes.
 
 **What's done:** [`archive/followups-closed.md`](archive/followups-closed.md), one dated line per closed row, newest last.
 **Not for MVP:** [`post-mvp.md`](post-mvp.md), the ideas and roadmap list (ids unchanged, not scheduled for MVP).
@@ -12,10 +12,10 @@ This file holds the open MVP work and nothing else, in three groups. A row moves
 The lander regenerates this block when it lands a batch. Do not edit it by hand. Run `node scripts/followups-index.mjs --check` to see the diff without writing.
 
 <!-- index:start -->
-**MVP open: 119.** Desk 7 · bench 105 · decision 7.
+**MVP open: 120.** Desk 8 · bench 105 · decision 7.
 
-**MVP DESK (7),** a keyboard is enough:
-- 🟡 **F676** · **F679** · **F128** · **F691** · **F701** · **F704**
+**MVP DESK (8),** a keyboard is enough:
+- 🟡 **F676** · **F679** · **F128** · **F691** · **F701** · **F704** · **F705**
 - 🟢 **F680**
 
 **MVP BENCH (105),** needs a gun, a Stick, phones or a field (the order is the bench plan):
@@ -33,7 +33,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 **Ids.** One capital letter + number, unique across this file, `post-mvp.md` and the archive. **Claim an id by
 writing its row first, before doing the work:** a stub row and the bumped "next free" below, committed, then the
 investigation. Ids collided four times on 2026-09-18, each time because two sessions read
-"next free" at the same moment. **Next free: B32 · D6 · E8 · F705 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
+"next free" at the same moment. **Next free: B32 · D6 · E8 · F706 · G11 · H10 · K9 · P28 · Q26 · R6 · S61.** The id
 history (every collision, renumber and range agreement) is in
 [`archive/followups-closed.md`](archive/followups-closed.md) → *Id history*. Old aliases still in use: F15/F16 are
 **F26/F27**, the 2026-09-01 field findings G1–G7 are **F28–F32**, and main's F254 is **F275**. The old bench-sheet
@@ -51,6 +51,7 @@ A keyboard is enough. Highest value first.
 
 - **F701 🟡 THE BREACHER GRANTS ARMOUR TO A TEAMMATE, AND TO ANYONE IN A ONE-TEAM FFA.** brx-chaos-10p 2026-12-08, from the kit chaos model (`chaos/kit.py`). The Breacher's word is `$SIR` fn 20, which the gun applies as an armour GRANT from its own team (protocol §3, the "Add armor" row). FFA plays as one team with friendly fire on (`team_damage_on`), so in FFA every Breacher hit adds up to 9 armour (to the cap) to its victim, and in a team mode a Breacher hit on a teammate does the same. The chaos explore showed both (`ffa-14p-kits` seed 1017, `tdm-10v6-kits` seed 1097, before the oracle learned the polarity). What the gun does under `$GSET` t1 = 1 is unmeasured: the 2026-09-18 bench measured fn 20 with friendly fire off only. Separately, the FakeTagger does not model the measured enemy-side strip (armour only, inert at 0), so the fake and the chaos oracle give 0 for an enemy Breacher hit. To do: bench one Breacher hit in FFA (friendly fire on) on a gun with armour below its cap; then drop the Breacher from FFA kits or remap its row there, and teach `fake.py` the enemy-side strip.
 
+- **F705 🟡 A FACT MADE JUST AFTER A CLOCK STEP CAN KEEP ITS STEPPED TIME.** brx1 2026-12-10, from Codex on the brx-chaos-fix wrap-up; reproduced at the desk on `ClockWatch` directly (backward step of 20 s, statuses every 2 s). The F474 window opens at the FIRST off-level status, and its seq anchor is MC's `seq_hi` at that moment (`clockwatch.py` sample, `pend_seq`). Two facts escape it: (1) a fact made after the step that reaches MC before that status (up to one status interval) is judged before any window exists, so only F485 catches it, and F485 sees forward steps only: a backward step keeps its stepped `t`; (2) a fact made after the step that fills a seq hole after the window closes has a seq at or below the anchor, so `verdict` trusts its stepped `t` (seq 11 below anchor 12: `None`; seq 13: `ambiguous`). Rare: it needs a mid-match backward step and a fact in that gap. To do: take the anchor at the LAST on-level sample (its `seq_hi`), so every later seq is suspect, and re-judge the facts received between that sample and `since` when the window opens. Pin both with a `test_clockwatch` case and a chaos seed.
 - **F704 🟡 A HOT JOIN SENDS THE HEAD TWICE, AND THE QUEUED COPY CAN LAND AFTER THE WELCOME.** brx-chaos-fix 2026-12-08, from the F703 cross-review (Codex). On a late joiner's first hello, `_bind`'s hot join queues a `config` and a `start` (`net.push` schedules each send as a task), and `_hydrate`'s welcome carries the same config, frames and start. The welcome is sent inline, so the queued `config` can reach the phone after it. `engine.js _applyConfig` then rewrites the head and clears `spawned` on a phone that the welcome already spawned. This is the normal hot-join path since A5.6 (with `lobby_pushed`), and F703 gives a resumed match the same path. MockNodes do not model the engine's order, so chaos cannot see it. To do: send the hot join on one ordered path (the welcome alone when the bind came from a hello), and pin it with a stage or engine test.
 
 - **F676 🟡 DOMINATION'S PRESENTATION LEFTOVERS (FROM F666).** brx-desk-reds 2026-11-16, split from F666 items (2), (3) and (4). (1) The Stick's station screen shows no hill letter: MC sets `config.stations[].letter`, but the station config does not carry it, and `station_render.h` shows only RED HOLDS, CAPTURING and CONTESTED. It needs a contract field, the firmware parse, and a screen layout that Tony picks. (2) Domination mode art for both asset folders (`test_ui_contract.py` `mode_gaps`). (3) A voice line with the hill letter needs clips. Owner: brx1 routes it. `desk`. [log 2026-11-16](experiment-log/2026-11.md).
