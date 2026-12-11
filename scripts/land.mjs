@@ -1285,7 +1285,10 @@ async function withdraw() {
 
 async function status() {
   await guard();
-  await fetchRemote();
+  // A read-only report: an unreachable remote (offline, a dropped SSH link) shows the refs from the last fetch instead
+  // of failing, and says so.
+  const f = await fetchRemote({ ok: true });
+  if (f.code !== 0) console.log(`land: fetch failed (${(f.err || `exit ${f.code}`).split('\n')[0]}); showing the refs from the last fetch`);
   const q = await queue();
   console.log(`land: queue (${q.length})`);
   for (const [i, id] of q.entries()) {
