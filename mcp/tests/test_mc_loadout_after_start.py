@@ -177,18 +177,33 @@ def test_a_late_joiner_still_hot_joins_a_running_match():
     """A30 locks the kit of a gun IN PLAY; it does not close the door on a phone that was never in this
     match. Contracts §5 `start` / node.md M-START E5: `assign` → `config` → the SAME `start`, and
     `engine.js resumeSchedule()` — whose phase is not `live` for a node that never took this config —
-    reaches `_spawn()` and logs the hot join. So the arriving node gets both, in that order."""
+    reaches `_spawn()` and logs the hot join. So the arriving node gets both, in that order.
+    F704: the hot join comes on ONE ordered path, the push. The welcome of the same hello carries no head, no start
+    and no match: a copy in the welcome could land either side of the queued push, and `engine.js _welcome` applies a
+    head only from KITTED or for a new game, so a phone in LOBBY on another player's head would hot-join on it."""
     s, net, clock, ps = _live_session()
     late = s.add_player("OP2", gun_id="GUN-C")
     assert not net.pushes("config", "node2"), "nothing to push until the phone is actually there"
     tail = demo_armory()[2]["ble"]["tail"]
-    net.simulate_hello("node2", f"GUN-C-{tail}")
+    node = net.simulate_hello("node2", f"GUN-C-{tail}")
+    assert node and node["player"]["player_id"] == late["player_id"]
+    assert not {"config", "frames", "start", "match_id"} & set(node), f"F704: the welcome carries no second copy: {set(node)}"
     kinds = [k for n, k, _b in net.pushes(None, "node2") if n == "node2"]   # not the broadcast start of the match itself
-    assert "config" in kinds and "start" in kinds, kinds
+    assert kinds.count("config") == 1 and kinds.count("start") == 1, kinds
     assert kinds.index("config") < kinds.index("start"), f"the head first, then the schedule: {kinds}"
+    cfg = [b for n, _k, b in net.pushes("config", "node2") if n == "node2"][-1]
+    assert cfg["frames"] == s.bundles[late["player_id"]], "the pushed head is the joiner's compiled bundle"
+    mine = next(r for r in s.roster() if r["player_id"] == late["player_id"])
+    assert mine in node["roster"] and mine in cfg["roster"], "the rosters were built after the joiner's compile"
+    assert "score" not in node and kinds.index("start") < kinds.index("score"), f"F704: the board after the start: {kinds}"
     started = [b for n, _k, b in net.pushes("start", "node2") if n == "node2"][-1]
     assert started == s._start_body(), "the SAME start (seq + match_id), or the node treats it as a new match"
-    assert late["player_id"] in s.bundles and s.phase == "live"
+    assert s.phase == "live"
+    # CONTROL: a reconnect of a phone that already holds its head gets it in the welcome, and no push
+    net.pushed.clear()
+    node = net.simulate_hello("node2", f"GUN-C-{tail}")
+    assert node.get("frames") == s.bundles[late["player_id"]] and node.get("start") == s._start_body(), set(node)
+    assert not [k for n, k, _b in net.pushes(None, "node2") if n == "node2" and k in ("config", "start")]
 
 
 def test_but_a_node_that_already_took_this_config_is_refused():

@@ -64,6 +64,8 @@ F694 to F700 and CONNECT AND SYNC (F699, A93): log 12-06; bench P25, P26, P27
 Chaos at 10 to 20 players on real kits, field 12-06 faults: log 12-08; F701, F702, F703 open
 ## Lane: brx-chaos-fix
 F703 (late join after a restart) and F702 (clock step at the gate) fixed: log 12-08; F704 open
+## Lane: brx-desk-follow
+F705, F704 and p26 (land status offline) fixed: log 12-11; F706, F707, F708 open
 
 ## Start here
 
