@@ -74,6 +74,8 @@ because the lander stands in for CI's pyright pass, so a venv without it fails e
 
 `node scripts/land.mjs status [id]` prints the queue, the running lander (pid and start time), recent results and the
 flake summary. Like `wait`, it runs the lander when none runs and the queue is not empty (`--no-drive` stops that).
+When the fetch fails (offline, a dropped SSH link), `status` says so, reports from the refs of the last fetch and runs
+no lander; `wait` still needs the remote.
 `node scripts/land.mjs run [--batch 4]` runs the lander directly. If another lander holds the lock, `run` exits 0.
 
 After the merges, the lander regenerates the FOLLOWUPS index block (`scripts/followups-index.mjs`) and commits it.
