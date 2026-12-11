@@ -4120,8 +4120,8 @@ class Session:
             self.net.push(nid, "control", {"cmd": "clock_resync"})
 
     def _rescore_clock_gap(self, nid: str, since: int) -> None:
-        """F474: the facts a node sent between its first shifted sample and MC's confirmation were scored at their own
-        (stepped) time. Re-derive the board from the stored facts, which now read the window, exactly as a restart
+        """F474: the facts a node sent between its last sample on the level (F705: not its first shifted one) and MC's
+        confirmation were scored at their own (stepped) time. Re-derive the board from the stored facts, which now read the window, exactly as a restart
         would, so the live board and a replay agree. Nothing to re-date, nothing rebuilt: a rebuild is a `t`-order
         replay, which can reorder medals (A63), so it runs only when the gap holds a fact whose time moves."""
         sc = self._m().scorer
