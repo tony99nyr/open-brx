@@ -15,7 +15,7 @@ The lander regenerates this block when it lands a batch. Do not edit it by hand.
 **MVP open: 120.** Desk 8 · bench 105 · decision 7.
 
 **MVP DESK (8),** a keyboard is enough:
-- 🟡 **F676** · **F679** · **F128** · **F691** · **F701** · **F704** · **F705**
+- 🟡 **F676** · **F679** · **F128** · **F691** · **F701** · **F704** · **F706**
 - 🟢 **F680**
 
 **MVP BENCH (105),** needs a gun, a Stick, phones or a field (the order is the bench plan):
