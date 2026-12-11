@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -19,18 +20,19 @@ def _iso(minutes_ago: int) -> str:
     return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes_ago)).isoformat()
 
 
-def _status(rows: list[dict]) -> str:
+def _status(rows: list[dict], *flags: str) -> str:
     """`land.mjs status` with no network: GIT_ALLOW_PROTOCOL=file refuses every ssh or https fetch at once, so the
     status falls back to the local refs (p26: it used to die there, and these tests needed the network)."""
     with tempfile.TemporaryDirectory() as d:
         (pathlib.Path(d) / "flakes.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-        r = subprocess.run([NODE, "scripts/land.mjs", "status", "--no-drive"], cwd=REPO, capture_output=True,
+        r = subprocess.run([NODE, "scripts/land.mjs", "status", *flags], cwd=REPO, capture_output=True,
                            text=True, timeout=60, env={**os.environ, "LAND_STATE_DIR": d, "GIT_ALLOW_PROTOCOL": "file"})
+        assert r.returncode == 0, r.stdout + r.stderr
         return r.stdout + r.stderr
 
 
 def _summary(rows: list[dict]) -> str:
-    return next((l for l in _status(rows).splitlines() if "last 7 days" in l), "")
+    return next((l for l in _status(rows, "--no-drive").splitlines() if "last 7 days" in l), "")
 
 
 def test_flakes_inside_an_incident_window_leave_the_counts():
@@ -54,7 +56,8 @@ def test_without_an_incident_every_flake_counts():
 def test_status_reports_from_the_local_refs_when_the_fetch_fails():
     needs(NODE, "node")
     url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-    needs(url and ":" in url and not url.startswith("file:"), "an ssh or https origin, so the fetch is refused")
-    out = _status([])
+    local = url.startswith(("file:", "/")) or re.match(r"^[A-Za-z]:[\\/]", url) or ":" not in url
+    needs(url and not local, "an ssh or https origin, so the fetch is refused")
+    out = _status([])                       # no --no-drive: a failed fetch must not start a lander, and exits 0
     assert "land: fetch failed" in out and "showing the refs from the last fetch" in out, out
     assert "land: queue (" in out and "last 7 days" in out, out

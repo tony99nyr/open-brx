@@ -903,10 +903,12 @@ async function drive({ batch = 4, dry = false } = {}) {
   if (error) die(error.message, EXIT.error);
   return true;
 }
-/** `wait` and `status` serve a queue nobody is serving (a crashed lander leaves a stale lock and a queue behind). */
-async function driveIfIdle() {
+/** `wait` and `status` serve a queue nobody is serving (a crashed lander leaves a stale lock and a queue behind).
+ *  `fetched`: the caller has just fetched (status), so one fetch serves both and a link that drops between two cannot fail
+ *  a report that already printed. */
+async function driveIfIdle({ fetched = false } = {}) {
   if (holder()) return false;
-  await fetchRemote();
+  if (!fetched) await fetchRemote();
   if (!(await queue()).length) return false;
   if (readMainRed()?.main_sha === await revParse(MAIN) && !(await untriedFixes(await queue())).length) return false;
   // A lander started by `wait` or `status` must run main's lander code, not a branch's (2026-10-10: one ran a
@@ -1286,9 +1288,12 @@ async function withdraw() {
 async function status() {
   await guard();
   // A read-only report: an unreachable remote (offline, a dropped SSH link) shows the refs from the last fetch instead
-  // of failing, and says so.
+  // of failing, says so, and drives no lander from those stale refs.
   const f = await fetchRemote({ ok: true });
-  if (f.code !== 0) console.log(`land: fetch failed (${(f.err || `exit ${f.code}`).split('\n')[0]}); showing the refs from the last fetch`);
+  if (f.code !== 0) {
+    const why = lines(f.err || '').find(l => /^(fatal|error):/.test(l)) || lines(f.err || '')[0] || `exit ${f.code}`;
+    console.log(`land: fetch failed (${why}); showing the refs from the last fetch`);
+  }
   const q = await queue();
   console.log(`land: queue (${q.length})`);
   for (const [i, id] of q.entries()) {
@@ -1319,7 +1324,7 @@ async function status() {
     }
     else console.log(`land: ${id}: unknown`);
   }
-  if (!flag('--no-drive')) await driveIfIdle();
+  if (f.code === 0 && !flag('--no-drive')) await driveIfIdle({ fetched: true });
 }
 
 /** The time an id was submitted, from its UTC stamp (submit()), or NaN. */
