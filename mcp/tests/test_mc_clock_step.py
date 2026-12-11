@@ -77,12 +77,12 @@ def test_a_forward_step_marks_the_node_suspect_after_two_samples_and_asks_for_on
     s, net, clock, ps, info = go_live_wired(2, "ffa")
     _baseline(s, net, clock)
     assert not s.clock_watch.suspect(NODE) and _resyncs(net) == [], "control: a steady phone is trusted"
+    last_on = clock["t"]
     _sample(s, net, clock, 60_000)
     assert not s.clock_watch.suspect(NODE), "one shifted sample is not a step"
-    first = clock["t"]
     _sample(s, net, clock, 60_000)
     assert s.clock_watch.suspect(NODE)
-    assert s.clock_watch.windows[NODE][-1]["since"] == first, "suspect from the FIRST shifted sample"
+    assert s.clock_watch.windows[NODE][-1]["since"] == last_on, "F705: suspect from the LAST sample on the level"
     for _ in range(3):
         _sample(s, net, clock, 60_000)          # still inside the 10 s rate limit
     assert len(_resyncs(net)) == 1, "exactly one clock_resync inside the rate-limit gap"
@@ -203,7 +203,8 @@ def test_the_watch_alone_judges_a_window_by_arrival_and_by_stepped_time():
     assert w.sample("n", 60_000, 10_000) == []
     assert w.sample("n", 60_000, 12_000) == ["suspect"]
     assert w.stepped("n", 0, 11_000) and w.stepped("n", 0, 99_000), "an open window covers every later arrival"
-    assert not w.stepped("n", 5_000, 9_000), "before the first shifted sample"
+    assert not w.stepped("n", 5_000, 3_000), "before the last sample on the level"
+    assert w.stepped("n", 5_000, 9_000), "F705: after the last sample on the level, before the first shifted one"
     assert w.sample("n", 0, 14_000) == [] and w.sample("n", 0, 16_000) == ["cleared"]
     assert w.stepped("n", 0, 13_000) and not w.stepped("n", 0, 17_000)
     snap = w.to_snapshot()
@@ -550,7 +551,7 @@ def test_an_offline_fact_from_before_the_step_keeps_its_own_time_after_the_clear
     t0 = since + 2_000 + 2_000 * 40
     assert w.sample("n", 0, t0) == [] and w.sample("n", 0, t0 + 2_000) == ["cleared"]
     until = w.windows["n"][-1]["until"]
-    pre_step = since - 5_000                                      # stamped before the step, flushed after the clear
+    pre_step = since - 7_000          # stamped before the last sample on the level (4 s), flushed after the clear
     assert w.stepped("n", pre_step, until + 5_000) is False, "genuine pre-step time keeps its own t"
     w2 = ClockWatch()
     for k in range(5):
@@ -561,6 +562,9 @@ def test_an_offline_fact_from_before_the_step_keeps_its_own_time_after_the_clear
     assert w2.sample("n", 0, since + 12_000) == ["cleared"]
     inside = since + 5_000 + 60_000                               # stamped during the window (stepped copy), flushed late
     assert w2.stepped("n", inside, since + 20_000) is True
+    # F705, accepted: with no seq, a flush stamped after the last sample on the level (4 s) cannot be placed before or
+    # after the step, so it is ambiguous even when it was made before it
+    assert w.verdict("n", since - 5_000, until + 5_000) == "ambiguous"
 
 
 def _all_status(net, clock, n, step_by_node=None):
@@ -953,12 +957,87 @@ def _short_back_step_watch(seq_at_first_shifted=9):
 
 
 def test_an_offline_pre_step_fact_keeps_its_t_and_a_post_step_one_is_stepped():
-    # fact 9 was made after the step and reached MC before the first shifted sample; fact 8 was made BEFORE the step
+    # MC had seq 7 at the last sample on the level and seq 9 at the first shifted one. Fact 6 was made before the step
     # and is still queued; fact 10 was made after the step and is queued too.
     w, since, until = _short_back_step_watch(seq_at_first_shifted=9)
     in_band = since - 45_000
-    assert w.stepped("n", in_band, until + 5_000, seq=8) is False, "below a seq MC had already received: older than the step"
+    assert w.stepped("n", in_band, until + 5_000, seq=6) is False, "below a seq MC had on the level: older than the step"
     assert w.stepped("n", since + 5_000 - 60_000, until + 5_000, seq=10) is True, "above it: made after the step"
+
+
+def test_f705_a_seq_between_the_last_level_sample_and_the_first_shifted_one_is_not_trusted():
+    # Fact 8 fills a hole after the window closed. MC had seq 9 at the first shifted sample, so the old anchor (9)
+    # trusted 8, but 8 can have been made after the step: the step falls anywhere after the last sample on the level.
+    w, since, until = _short_back_step_watch(seq_at_first_shifted=9)
+    assert w.windows["n"][-1]["seq"] == 7, "the anchor is MC's seq_hi at the last sample on the level"
+    assert w.verdict("n", since - 45_000, until + 5_000, seq=8) == "ambiguous"
+    assert w.verdict("n", since - 45_000, until + 5_000, seq=7) is None, "CONTROL: MC already held seq 7 on the level"
+
+
+def test_f705_a_live_fact_on_the_old_level_before_the_first_shifted_status_keeps_its_time():
+    w = ClockWatch()
+    for k in range(5):
+        w.sample("n", 0, 1000 * k)
+    w.sample("n", -20_000, 6_000)
+    assert w.sample("n", -20_000, 8_000) == ["suspect"]
+    assert w.verdict("n", 5_000 - 150, 5_000) is None, "made before the step: its drift is still the old level"
+    assert w.verdict("n", 5_000 - 20_000, 5_000) == "stepped", "made after it"
+    assert w.verdict("n", 7_000 - 150, 7_000) == "stepped", "after the first shifted sample the window holds as before"
+
+
+def test_f705_a_split_check_after_a_gate_opens_at_the_gate_s_own_sample():
+    w = ClockWatch()
+    for k in range(5):
+        w.sample("n", 0, 1000 * k, seq_hi=3)
+    w.connect("n", 10_000)
+    t = 10_000
+    for _ in range(5):
+        w.sample("n", 0, t, kind="time_req")
+        t += 20
+    t += 1200
+    gate = t
+    w.sample("n", 0, gate, seq_hi=5)                  # the gate's own sample, on the level
+    edges = [w.sample("n", d, gate + 1_000 * k, seq_hi=6) for k, d in ((1, -20_000), (2, -20_000), (3, -25_000))]
+    assert edges[-1] == ["suspect"], edges
+    assert (w.windows["n"][-1]["since"], w.windows["n"][-1]["seq"]) == (gate, 5)
+
+
+def test_f705_a_pickup_before_the_first_shifted_status_books_the_right_spawn():
+    for step in (-60_000, 0):
+        s, clock = powerup_session()
+        _wire_mono(s, clock)
+        powerup_station(s, "u1", 5, "overshield")
+        go = powerup_live(s, clock)
+        clock.t = go + 70_000
+        s.tick()
+        _pu_burst(s, clock)
+        _pu_phone_samples(s, clock, 0, n=5)
+        clock.t = go + 121_000
+        s.tick()
+        powerup_pickup(s, clock, 5, seq=1, t=clock.t + step, next_spawn_in_s=59)
+        assert len([line for line in powerup_feed(s) if "TOOK" in line]) == 1, (step, powerup_feed(s))
+        assert s._station_view("u1")["item_available"] is False, f"step {step}: the take hit the wrong spawn"
+
+
+def test_f705_a_fact_received_just_before_the_first_shifted_status_is_re_scored():
+    # A backward step of 20 s: the kill made just after it reaches MC before the first shifted status. F485 sees
+    # forward steps only, so before F705 nothing moved it off its stepped time.
+    for step in (-20_000, 0):
+        s, net, clock, ps, info = go_live_wired(2, "ffa")
+        _baseline(s, net, clock)
+        clock["t"] += 500
+        arrival = clock["t"]
+        _death_at(net, clock, ps, info, arrival + step, seq=1)
+        assert _kill_times(s) == [arrival + step], "judged before any sample saw the step"
+        _sample(s, net, clock, step, dt_ms=1500)
+        _sample(s, net, clock, step)
+        if step == 0:
+            assert not s.clock_watch.suspect(NODE) and _kill_times(s) == [arrival], "CONTROL: a steady phone keeps its t"
+            continue
+        assert s.clock_watch.suspect(NODE)
+        assert _kill_times(s) == [arrival], _kill_times(s)
+        sc = s._replay(scorer_of(s), s._match_facts(info["match_id"]))
+        assert [k["t"] for k in sc.kills] == [arrival], "the live board and a replay agree"
 
 
 def test_the_seq_anchor_survives_an_mcrestart_session():
@@ -966,7 +1045,7 @@ def test_the_seq_anchor_survives_an_mcrestart_session():
     w2 = ClockWatch()
     w2.restore(w.to_snapshot())
     assert w2.windows == w.windows
-    assert w2.stepped("n", since - 45_000, until + 5_000, seq=8) is False
+    assert w2.stepped("n", since - 45_000, until + 5_000, seq=6) is False
     assert w2.stepped("n", since + 5_000 - 60_000, until + 5_000, seq=10) is True
 
 
@@ -1070,7 +1149,7 @@ def test_the_watch_tells_an_ambiguous_late_flush_from_a_clean_stepped_fact():
     w, since, until = _short_back_step_watch(seq_at_first_shifted=9)
     assert w.verdict("n", since + 5_000, since + 5_000) == "stepped", "it arrived while the node was suspect"
     assert w.verdict("n", since + 5_000 - 60_000, until + 5_000, seq=10) == "ambiguous", "a late flush made after the anchor"
-    assert w.verdict("n", since - 45_000, until + 5_000, seq=8) is None
+    assert w.verdict("n", since - 45_000, until + 5_000, seq=6) is None
     assert w.stepped("n", since + 5_000 - 60_000, until + 5_000, seq=10) is True
 
 
@@ -1164,7 +1243,7 @@ def test_a_fresh_process_hello_drops_a_restored_anchor():
     net = NetServer()
     s = Session(Compiler(), net, FakeArmory(demo_armory()))
     s.clock_watch.restore(w.to_snapshot())
-    assert s.clock_watch.windows["n"][-1]["seq"] == 9
+    assert s.clock_watch.windows["n"][-1]["seq"] == 7
     seen = []
     net.on_node(lambda info: seen.append(info))
     rec = NodeRecord(node_id="n", node_type="phone", app_ver="x")      # this process has never heard of it: seq_hi is 0
@@ -1175,7 +1254,7 @@ def test_a_fresh_process_hello_drops_a_restored_anchor():
     heard = NodeRecord(node_id="n", node_type="phone", app_ver="x")
     heard.seq_hi = 12
     net._fire_node(heard)
-    assert s.clock_watch.windows["n"][-1]["seq"] == 9
+    assert s.clock_watch.windows["n"][-1]["seq"] == 7
 
 
 def test_a_hello_with_a_seq_next_below_seq_hi_drops_the_anchor_end_to_end():
@@ -1517,3 +1596,11 @@ def test_f476_a_step_just_after_a_sound_gate_is_not_read_as_a_step_during_it():
     w = s.clock_watch.windows.get(NODE) or []
     assert len(w) == 1 and not w[0].get("gate") and w[0]["until"] is None, w
     assert _kill_times(s) == kills and live_own in kills, (kills, _kill_times(s))
+
+
+def test_f705_behind_rests_after_mc_s_own_clock_step():
+    w = ClockWatch()
+    w.note_clock(0, 0)
+    assert w.note_clock(10_000, 0) is True                # MC's wall clock jumped 10 s forward
+    assert w.behind("n", 2_000, 10_500) is False, "a genuine pickup reads 10 s behind MC's new clock"
+    assert w.behind("n", 2_000, 10_000 + MC_STEP_QUIET_MS + 1) is True, "CONTROL: after the quiet period the rule holds"
