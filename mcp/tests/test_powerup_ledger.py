@@ -40,7 +40,7 @@ class FakePowerupMatch:
     def powerup_active_match(self):
         return self.match_id
 
-    def powerup_pickup_time(self, src, raw, t_recv, seq):
+    def powerup_pickup_time(self, src, raw, t_recv, seq, live):
         return None, False
 
     def powerup_t_match(self, now):

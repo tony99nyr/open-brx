@@ -73,7 +73,7 @@ class PowerupMatch(Protocol):
     def powerup_enabled(self) -> bool: ...
     def powerup_context(self) -> tuple[str, int] | None: ...
     def powerup_active_match(self) -> str | None: ...
-    def powerup_pickup_time(self, src: str, raw: int, t_recv: int, seq: int | None) -> tuple[str | None, bool]: ...
+    def powerup_pickup_time(self, src: str, raw: int, t_recv: int, seq: int | None, live: bool) -> tuple[str | None, bool]: ...
     def powerup_t_match(self, now: int) -> int: ...
     def powerup_game_byte(self) -> int: ...
 
@@ -213,11 +213,11 @@ class PowerupLedger:
                 changed = True
         return changed
 
-    def pickup(self, ev: Event, t_recv: int, parked: bool, nid: str = "") -> None:
+    def pickup(self, ev: Event, t_recv: int, parked: bool, nid: str = "", live: bool = False) -> None:
         """A56: a player's `pickup` fact. Stored by the caller and NEVER scored; here it only empties the
         station until its next spawn time on the schedule and tells the station. A second report of an item
         already taken (the station's own `taken`, or another pickup), or a late fact about an item that has
-        spawned or been reset since, changes nothing."""
+        spawned or been reset since, changes nothing. `live`: it arrived on its own, not in an offline flush."""
         if parked or self.match.powerup_active_match() is None or self.match_id is None or ev.get("match_id") != self.match_id:
             return   # integration review (Low): a pickup flushed in RECAP or LOBBY changes nothing
         sid = ev.get("station_id")
@@ -232,7 +232,7 @@ class PowerupLedger:
         raw = raw if isinstance(raw, int) and not isinstance(raw, bool) else t_recv
         # The verdict reads the fact's OWN time: a pickup queued during a forward step is stamped ahead of its arrival, and
         # the clamp below would hide that it sits in the stepped band (round 3).
-        verdict, pending = self.match.powerup_pickup_time(src, raw, t_recv, ev.get("seq"))     # F485: an MC step seen first, so a genuine pickup is not read as future-dated
+        verdict, pending = self.match.powerup_pickup_time(src, raw, t_recv, ev.get("seq"), live)     # F485: an MC step seen first, so a genuine pickup is not read as future-dated
         t = min(raw, t_recv)
         if verdict == "ambiguous":
             # Queued across the node's clock step: it may be about the spawn before or the one after, and a take cannot be

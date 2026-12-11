@@ -476,3 +476,42 @@ scenario(Scenario(
     checks=(stepped_facts_scored_at_arrival,),
     ci_seeds=(1,),
 ))
+
+
+def kills_dated_at_arrival(world: World) -> None:
+    """F705: every credited kill is dated within a few seconds of its victim's death fact's arrival at MC. Every phone
+    here is synced, so a kill dated far from each of them kept a stepped phone's own time."""
+    sc = match_scorer(world.session)
+    if sc is None:
+        raise InvariantError("kills_dated_at_arrival", "the match has no scorer")
+    deaths = [(r["body"].get("player_id"), r["t_recv"]) for r in world.session._match_facts(sc.match_id)
+              if r.get("kind") == "death"]
+    off = [(k["victim"], k["t"]) for k in sc.kills
+           if not any(v == k["victim"] and abs(k["t"] - a) <= 3000 for v, a in deaths)]
+    if off:
+        raise InvariantError("kills_dated_at_arrival", f"kills dated away from their own death's arrival (victim, t): {off}")
+
+
+scenario(Scenario(
+    name="clock-step-back-before-status", mode="tdm", nodes=4,
+    doc="F705: node 1's wall clock steps BACK 20 s, and its death reaches MC before the first status that shows the "
+        "step. F485 catches only a forward step, and the window used to open at that first shifted status, so the "
+        "kill kept its stepped time, 20 s early. The window now opens at the last status on the level, and the "
+        "confirmation re-scores the kill at arrival.",
+    script=[
+        # nodes 0 and 2 are blue, 1 and 3 are yellow
+        {"name": "kill", "params": {"victim": 1, "shooter": 0}},
+        {"name": "respawn", "params": {"node": 1}},
+        {"name": "clock_blind", "params": {"node": 1, "on": True}},
+        {"name": "clock_jump", "params": {"node": 1, "delta_ms": -20000}},
+        {"name": "kill", "params": {"victim": 1, "shooter": 0}},
+        {"name": "clock_wait", "params": {"ms": 2600, "suspect": 1}},
+        {"name": "respawn", "params": {"node": 1}},
+        {"name": "clock_jump", "params": {"node": 1, "delta_ms": 20000}},
+        {"name": "clock_wait", "params": {"ms": 2600, "trusted": 1}},
+        {"name": "kill", "params": {"victim": 1, "shooter": 2}},
+        {"name": "end", "params": {}},
+    ],
+    checks=(kills_dated_at_arrival,),
+    ci_seeds=(1,),
+))
