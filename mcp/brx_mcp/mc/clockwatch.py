@@ -32,15 +32,17 @@ SYNCED_LAG_MS = 10_000
 
 
 class _Node:
-    __slots__ = ("base", "pend", "pend_seq", "on", "clear", "fresh", "last_push", "gated", "hello_t", "hello_recv", "gate_close", "pre", "chk", "reqs", "burst_t", "burst_d", "last")
+    __slots__ = ("base", "pend", "pend_seq", "on", "gate_on", "clear", "fresh", "last_push", "gated", "hello_t", "hello_recv", "gate_close", "pre", "chk", "reqs", "burst_t", "burst_d", "last")
 
     def __init__(self) -> None:
         self.base: list[int] = []                   # the last accepted drifts (median = the node's level)
         self.pend: list[tuple[int, int]] = []       # (drift, t_recv) samples that left the level the same way
         self.pend_seq: int | None = None            # the node's seq_hi when the first of `pend` was taken
         # F705: (t_recv, seq_hi) of the LAST sample taken on the level. The step happened after it, so a window opens
-        # there: a fact received or sent after it may carry the stepped clock. None when no such sample is known.
+        # there: a fact received or sent after it may carry the stepped clock. None when no such sample is known. The seq
+        # anchor rests on one ordered socket per node: a fact sent after the status cannot be processed before it.
         self.on: tuple[int, int | None] | None = None
+        self.gate_on: tuple[int, int, int | None] | None = None   # F705: (drift, t_recv, seq_hi) of the gate's own sample
         self.clear: list[tuple[int, int]] = []      # while suspect: samples back near the reference level
         self.fresh: list[tuple[int, int]] = []      # while suspect: samples after the burst MC asked for
         self.last_push: int | None = None
@@ -91,7 +93,7 @@ class ClockWatch:
             n.hello_recv = t_recv
         n.pre, n.chk = None, []
         n.gated, n.hello_t, n.burst_t, n.reqs, n.pend, n.clear, n.fresh = True, None, None, [], [], [], []
-        n.burst_d, n.on = None, None
+        n.burst_d, n.on, n.gate_on = None, None, None
 
     def note_clock(self, wall_ms: int, mono_ms: int) -> bool:
         """MC's OWN wall clock stepping (WSL2 TimeSync, an NTP step on the laptop) moves every node's drift at once, and
@@ -110,7 +112,7 @@ class ClockWatch:
         self._mc_step_t = wall_ms
         for n in self._n.values():
             n.base, n.pend, n.clear, n.fresh = [], [], [], []
-            n.reqs, n.burst_d, n.pre, n.chk, n.on = [], None, None, [], None
+            n.reqs, n.burst_d, n.pre, n.chk, n.on, n.gate_on = [], None, None, [], None, None
             for f in ("last_push", "burst_t", "hello_t"):
                 v = getattr(n, f)
                 if v is not None:
@@ -122,6 +124,8 @@ class ClockWatch:
         for ws in self.windows.values():
             for w in ws:
                 w["since"] += delta
+                if "off" in w:
+                    w["off"] += delta
                 if w["until"] is not None:
                     w["until"] += delta
                 w["ref"] -= delta
@@ -149,7 +153,7 @@ class ClockWatch:
                 # clock step inside the gate became the node's level.
                 pre = int(statistics.median(n.base)) if n.base else n.burst_d
                 if pre is not None and not self.suspect(nid):
-                    n.pre, n.chk, n.last = pre, [], (d, t_recv)
+                    n.pre, n.chk, n.last, n.gate_on = pre, [], (d, t_recv), (d, t_recv, seq_hi)
                     return []
             else:
                 return []
@@ -167,9 +171,11 @@ class ClockWatch:
                 # from them with the newest sample. A first join has no old level: its burst's level stands in (F702).
                 ref = int(statistics.median(n.base)) if n.base else pre
                 base, pend = n.base or [pre], []
+                if n.gate_on is not None and abs(n.gate_on[0] - ref) <= CLOCK_STEP_MS:
+                    n.on = n.gate_on[1:]       # the gate's own sample was on the level: the step came after it
                 for c in chk[:-1]:          # in order, by the F474 rules below: a sample back near the level or a
                     if abs(c[0] - ref) <= CLOCK_STEP_MS:    # change of side starts the evidence again
-                        base, pend, n.on = base + [c[0]], [], (c[1], c[2])
+                        base, pend, n.on = base + [c[0]], [], c[1:]
                     elif pend and (c[0] > ref) != (pend[0][0] > ref):
                         pend = [(c[0], c[1])]
                     else:
@@ -181,7 +187,7 @@ class ClockWatch:
                 # time, and it had no earlier level for a gate window to name.
                 if abs(level - pre) <= CLOCK_STEP_MS or (not n.base and -SYNCED_LAG_MS <= level <= CLOCK_STEP_MS):
                     n.base = (n.base + [c[0] for c in chk])[-CLOCK_BASELINE_N:]      # the common reconnect: nothing to do
-                    n.on = (chk[-1][1], chk[-1][2])
+                    n.on = chk[-1][1:]
                     return []
                 ws = self.windows.setdefault(nid, [])
                 if (n.burst_d is not None and abs(level - n.burst_d) > CLOCK_STEP_MS
@@ -199,7 +205,7 @@ class ClockWatch:
                 ws.append({"since": n.hello_recv, "until": n.gate_close, "shift": level - pre, "ref": pre, "seq": None, "gate": True})
                 del ws[:-MAX_WINDOWS]
                 n.base = [c[0] for c in chk][-CLOCK_BASELINE_N:]
-                n.on = (chk[-1][1], chk[-1][2])
+                n.on = chk[-1][1:]
                 return ["gate"]
         if self.suspect(nid):
             return self._sample_suspect(nid, n, d, t_recv, seq_hi)
@@ -230,7 +236,7 @@ class ClockWatch:
         # Session re-judges the facts received since `since` when it sees the "suspect" edge.
         since, wseq = n.on if n.on is not None else (first[1], n.pend_seq)
         ws = self.windows.setdefault(nid, [])
-        ws.append({"since": since, "until": None, "shift": shifted - level, "ref": level, "seq": wseq})
+        ws.append({"since": since, "until": None, "shift": shifted - level, "ref": level, "seq": wseq, "off": first[1]})
         del ws[:-MAX_WINDOWS]
         n.pend, n.clear, n.fresh, n.base = [], [], [], [shifted]
         return ["suspect"]
@@ -294,6 +300,10 @@ class ClockWatch:
         window longer than the step overlaps the time before it."""
         for w in self.windows.get(nid, ()):
             if t_recv >= w["since"] and (w["until"] is None or t_recv <= w["until"]):
+                # F705: before the first shifted sample, a LIVE fact whose own drift is still on the old level was made
+                # before the step. (A late flush in that gap reads its own time here too: it is not re-scored anyway.)
+                if "off" in w and t_recv < w["off"] and abs(t - t_recv - w["ref"]) <= CLOCK_STEP_MS:
+                    continue
                 return "stepped"
             if w.get("gate"):
                 continue     # F476: a gate window dates arrival only; a late flush after it keeps its own time
@@ -325,6 +335,18 @@ class ClockWatch:
         if t - t_recv > CLOCK_STEP_MS + max(0, level):
             return "stepped"
         return None
+
+    def behind(self, nid: str, t: int, t_recv: int) -> bool:
+        """F705: a LIVE fact dated more than CLOCK_STEP_MS behind the node's level (its usual lag) was stamped by a clock
+        that stepped back, before any sample showed it. The backward twin of F485, for the one fact that cannot be
+        re-scored when the window opens: a pickup. An offline flush is behind by design and is never asked. A live fact
+        held up in transit for more than CLOCK_STEP_MS past the node's usual lag reads as behind too; the pickup's own
+        `next_spawn_in_s` still names its spawn. Rests for MC_STEP_QUIET_MS after MC's own clock stepped, as F485 does."""
+        if self._mc_step_t is not None and 0 <= t_recv - self._mc_step_t <= MC_STEP_QUIET_MS:
+            return False
+        n = self._n.get(nid)
+        level = int(statistics.median(n.base)) if n is not None and n.base else 0
+        return t - t_recv < level - CLOCK_STEP_MS
 
     def drop_seq(self, nid: str) -> None:
         """The phone reset its storage (it restarts its counter at `welcome.seq_hi + 1`, which MC no longer remembers), or
@@ -358,5 +380,8 @@ class ClockWatch:
                         ok[-1]["gate"] = True
                     if w.get("reset") is True:
                         ok[-1]["reset"] = True
+                    off = w.get("off")
+                    if isinstance(off, int) and not isinstance(off, bool):
+                        ok[-1]["off"] = off
             if ok:
                 self.windows[nid] = ok

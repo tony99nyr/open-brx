@@ -479,15 +479,17 @@ scenario(Scenario(
 
 
 def kills_dated_at_arrival(world: World) -> None:
-    """F705: every credited kill is dated within a few seconds of the death fact's arrival at MC. Every phone here is
-    synced, so a kill dated far from every arrival kept a stepped phone's own time."""
+    """F705: every credited kill is dated within a few seconds of its victim's death fact's arrival at MC. Every phone
+    here is synced, so a kill dated far from each of them kept a stepped phone's own time."""
     sc = match_scorer(world.session)
     if sc is None:
         raise InvariantError("kills_dated_at_arrival", "the match has no scorer")
-    arrivals = [r["t_recv"] for r in world.session._match_facts(sc.match_id) if r.get("kind") == "death"]
-    off = [(k["victim"], k["t"]) for k in sc.kills if not any(abs(k["t"] - a) <= 3000 for a in arrivals)]
+    deaths = [(r["body"].get("player_id"), r["t_recv"]) for r in world.session._match_facts(sc.match_id)
+              if r.get("kind") == "death"]
+    off = [(k["victim"], k["t"]) for k in sc.kills
+           if not any(v == k["victim"] and abs(k["t"] - a) <= 3000 for v, a in deaths)]
     if off:
-        raise InvariantError("kills_dated_at_arrival", f"kills dated away from every death's arrival (victim, t): {off}")
+        raise InvariantError("kills_dated_at_arrival", f"kills dated away from their own death's arrival (victim, t): {off}")
 
 
 scenario(Scenario(

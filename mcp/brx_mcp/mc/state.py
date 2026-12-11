@@ -2927,10 +2927,12 @@ class Session:
     def powerup_active_match(self) -> str | None:
         return self.current_match_id() if self.in_play() else None
 
-    def powerup_pickup_time(self, src: str, raw: int, t_recv: int, seq: int | None) -> tuple[str | None, bool]:
+    def powerup_pickup_time(self, src: str, raw: int, t_recv: int, seq: int | None, live: bool) -> tuple[str | None, bool]:
         self._note_mc_clock()     # F485: sample MC's clock before a phone fact's verdict
         verdict = self.clock_watch.verdict(src, raw, t_recv, seq) if src else None
-        return verdict, self.clock_watch.pending(src) if src and verdict is None else False
+        if not src or verdict is not None:
+            return verdict, False
+        return None, self.clock_watch.pending(src) or (live and self.clock_watch.behind(src, raw, t_recv))
 
     def powerup_t_match(self, now: int) -> int:
         return self._operator_t_match(now)
@@ -4121,9 +4123,10 @@ class Session:
 
     def _rescore_clock_gap(self, nid: str, since: int) -> None:
         """F474: the facts a node sent between its last sample on the level (F705: not its first shifted one) and MC's
-        confirmation were scored at their own (stepped) time. Re-derive the board from the stored facts, which now read the window, exactly as a restart
-        would, so the live board and a replay agree. Nothing to re-date, nothing rebuilt: a rebuild is a `t`-order
-        replay, which can reorder medals (A63), so it runs only when the gap holds a fact whose time moves."""
+        confirmation were scored at their own (stepped) time. Re-derive the board from the stored facts, which now read
+        the window, exactly as a restart would, so the live board and a replay agree. Nothing to re-date, nothing
+        rebuilt: a rebuild is a `t`-order replay, which can reorder medals (A63), so it runs only when the gap holds a
+        fact whose time moves."""
         sc = self._m().scorer
         if sc is None or self.store is None or not self.in_play():
             return
@@ -5629,7 +5632,7 @@ class Session:
             is_parked = parked(ev)
             self._log(nid, "pickup", ev, t_recv, seq=ev.get("seq"), parked=is_parked)
             if nid not in self._m().evicted:     # an evicted phone never takes an item (0.4.19 polish r3)
-                self.powerup_ledger.pickup(ev, t_recv, is_parked, nid)
+                self.powerup_ledger.pickup(ev, t_recv, is_parked, nid, live=not batch)
         if pickups:
             if not batch:
                 return None

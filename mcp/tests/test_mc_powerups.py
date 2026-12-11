@@ -527,9 +527,9 @@ def test_operator_reset_from_the_station_makes_the_item_available_now_on_the_fix
     assert "OPERATOR RESET · STATION #5" in powerup_feed(s)
     # the pickup the player made BEFORE the reset, replayed late from its outbox, does not take the new item
     p = s.players[s.node_player["phone-0"]]
-    s.net.simulate_event("phone-0", {"type": "pickup", "t": go + 70_000, "match_id": head_of(s)["match_id"],
-                                     "node_id": "phone-0", "player_id": p["player_id"], "station_id": 5,
-                                     "item_kind": "overshield", "seq": 9}, clock.t)
+    s.net.simulate_batch("phone-0", [{"type": "pickup", "t": go + 70_000, "match_id": head_of(s)["match_id"],
+                                      "node_id": "phone-0", "player_id": p["player_id"], "station_id": 5,
+                                      "item_kind": "overshield", "seq": 9}], clock.t)
     assert s._station_view("u1")["item_available"] is True
     # no restart and no stacking: the next spawn is still 2:00
     clock.t = go + 120_000; s.tick()
