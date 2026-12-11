@@ -98,8 +98,10 @@ def test_f703_a_player_added_after_a_restart_in_play_hot_joins_with_frames_on_th
     late = s2.add_player("LATE", gun_id="GUN-C")
     node = net2.simulate_hello("node2", f"GUN-C-{demo_armory()[2]['ble']['tail']}")
     assert node is not None and node["player"]["player_id"] == late["player_id"]
-    assert node["frames"] == s2.bundles[late["player_id"]] and node["config"]["config_id"] == s.config["config_id"], node
-    assert node["start"]["match_id"] == info["match_id"]
+    pushed = {k: b for n, k, b in net2.pushed if n == "node2" and k in ("config", "start")}    # F704: the push, not the welcome
+    assert pushed["config"]["frames"] == s2.bundles[late["player_id"]], pushed
+    assert pushed["config"]["config"]["config_id"] == s.config["config_id"]
+    assert pushed["start"]["match_id"] == info["match_id"]
     assert s2._pinned_hit_plan is restored, "the joiner compiled on the restored pin, not a re-derived plan"
     # a player in play who swaps to a spare phone after the restart: MC holds their frames, the new phone does not
     swap = net2.simulate_hello("spare-1", f"GUN-B-{demo_armory()[1]['ble']['tail']}")

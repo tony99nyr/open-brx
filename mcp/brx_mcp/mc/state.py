@@ -3717,10 +3717,10 @@ class Session:
                                        f"START, SO NO GUN WOULD REGISTER ITS HITS. THEY JOIN THE NEXT MATCH",
                                        at_ms=self.now_ms()))
 
-    def _bind(self, nid: str, p: Player, *, welcome: bool = False):
-        """Bind node `nid` to player `p`. `welcome`: the bind comes from `_hydrate`, whose welcome carries the hot join's
-        config, frames and start, so nothing is pushed here (F704: a queued `config` could land after the welcome and
-        rewrite the head of a phone the welcome had already spawned)."""
+    def _bind(self, nid: str, p: Player) -> bool:
+        """Bind node `nid` to player `p`. True when the bind hot-joined the node: it pushed the head (and the running
+        `start`), so a welcome built for the same hello must not carry them again (F704)."""
+        joined = False
         # Whoever loses this socket loses the record of what it was told along with it: the phone
         # speaks for somebody else now, so "their phone has the game" is no longer a fact about them.
         old = self.node_player.get(nid)
@@ -3772,14 +3772,14 @@ class Session:
         # has already run by the time we get here (the node rebound, the previous holder cleared, the
         # scorer rebased), so an exception escaping from HERE leaves a half-bound node, and the route is
         # real: a bundle-less player added mid-match adopting a phone that is already playing.
-        if (not welcome and self._hot_join_open(p["player_id"], nid) and p["player_id"] not in self.bundles
-                and not self._took_this_config(p)):
+        if self._hot_join_open(p["player_id"], nid) and p["player_id"] not in self.bundles and not self._took_this_config(p):
             # Polish review #2 (2026-09-18): this hot join is exactly the moment F121 named -- a node
             # that connects mid-lobby-push or mid-match on an app `compatible()` cannot vouch for. Send
             # it nothing playable and say so on the feed, rather than arm a gun that never turns spawn
             # protection off.
             if not self._hot_join_withheld(p, nid):
                 self._push_config_to(p)
+                joined = True
                 if self._m().head:
                     self.net.push(nid, "start", self._start_body())
         if new_match_binding:
@@ -3788,6 +3788,7 @@ class Session:
             # facts then scored for nobody.
             self._persist_dirty = True
             self.persist_now()
+        return joined
 
     def evict_node(self, nid: str) -> bool:
         """Operator recovery: kick a node (e.g. a stranger that hello'd with a live gun name before its owner's phone).
@@ -4032,7 +4033,11 @@ class Session:
                 p = cand
         if not p:
             return None
-        self._bind(hello["node_id"], p, welcome=True)
+        # F704: a bind that hot-joins pushes the head and the start itself, queued behind this welcome. The welcome then
+        # carries neither (nor the match): a second copy could land either side of the push, and `engine.js` applies a
+        # welcome's head only from KITTED or for a new game, so the push is the one path that works in every phase. The
+        # order rests on `net.py` writing the welcome inside `send` before its first await, ahead of the queued pushes.
+        joined = self._bind(hello["node_id"], p)
         node = self._assign_body(p, welcome=True)            # A10: welcome carries catalog + policy too
         # ...and it carries `game_brief()` exactly as an `assign` does (`engine.js _welcome` stores
         # `node.game` from both), so this IS a delivery of the announced game and is recorded as one.
@@ -4047,7 +4052,7 @@ class Session:
         blocked = self._hot_join_withheld(p, hello["node_id"])
         if not blocked:
             self._app_blocked_alerted.pop(hello["node_id"], None)   # F121: an upgraded app can say WITHHELD again if it ever regresses
-        if self._hot_join_open(p["player_id"], hello["node_id"]) and not blocked:
+        if self._hot_join_open(p["player_id"], hello["node_id"]) and not blocked and not joined:
             if p["player_id"] not in self.bundles:          # A5.6 late joiner hydrated on first hello
                 self.bundles[p["player_id"]] = self._compile_rolled(p)
                 self._head_sent_t[p["player_id"]] = self.now_ms()
@@ -4055,7 +4060,7 @@ class Session:
             node["config"] = self._wire_config()
             node["frames"] = self.bundles[p["player_id"]]
         head = self._m().head
-        if head and not self.is_adopted() and not blocked:
+        if head and not self.is_adopted() and not blocked and not joined:
             # A RESUMED match re-sends the same match and seq, which a phone in play takes as a no-op. An
             # ADOPTED one has a seq and config this MC made up, and must never reach a phone as a start.
             node["start"] = self._start_body()
@@ -4067,6 +4072,12 @@ class Session:
             row = next((r for r in rows if r["player_id"] == p["player_id"]), None)
             if row:
                 node["score"] = dict(row, board=self._score_board(sc), rows=rows)   # same shape as the live push: the swapped phone's DOWN recap has the race
+                if joined:
+                    # F704: the pushed `start` resets the phone's score (`engine.js startAt`, a new match), so the board
+                    # goes after it on the same ordered path, as `_push_scores` would send it
+                    body = dict(node.pop("score"), shots_total=sc.shots_total(p["player_id"]))
+                    if self.net.push(hello["node_id"], "score", body) is not False:
+                        self._score_pushed[p["player_id"]] = body
         if (self.phase == "recap" and self.match is not None and self.match.released
                 and self.last_recap and self._played_this_match(p["player_id"])
                 and not self._sync_owes(str(hello.get("node_id", "")))):
