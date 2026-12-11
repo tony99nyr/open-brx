@@ -3717,7 +3717,10 @@ class Session:
                                        f"START, SO NO GUN WOULD REGISTER ITS HITS. THEY JOIN THE NEXT MATCH",
                                        at_ms=self.now_ms()))
 
-    def _bind(self, nid: str, p: Player):
+    def _bind(self, nid: str, p: Player, *, welcome: bool = False):
+        """Bind node `nid` to player `p`. `welcome`: the bind comes from `_hydrate`, whose welcome carries the hot join's
+        config, frames and start, so nothing is pushed here (F704: a queued `config` could land after the welcome and
+        rewrite the head of a phone the welcome had already spawned)."""
         # Whoever loses this socket loses the record of what it was told along with it: the phone
         # speaks for somebody else now, so "their phone has the game" is no longer a fact about them.
         old = self.node_player.get(nid)
@@ -3769,7 +3772,8 @@ class Session:
         # has already run by the time we get here (the node rebound, the previous holder cleared, the
         # scorer rebased), so an exception escaping from HERE leaves a half-bound node, and the route is
         # real: a bundle-less player added mid-match adopting a phone that is already playing.
-        if self._hot_join_open(p["player_id"], nid) and p["player_id"] not in self.bundles and not self._took_this_config(p):
+        if (not welcome and self._hot_join_open(p["player_id"], nid) and p["player_id"] not in self.bundles
+                and not self._took_this_config(p)):
             # Polish review #2 (2026-09-18): this hot join is exactly the moment F121 named -- a node
             # that connects mid-lobby-push or mid-match on an app `compatible()` cannot vouch for. Send
             # it nothing playable and say so on the feed, rather than arm a gun that never turns spawn
@@ -4028,7 +4032,7 @@ class Session:
                 p = cand
         if not p:
             return None
-        self._bind(hello["node_id"], p)
+        self._bind(hello["node_id"], p, welcome=True)
         node = self._assign_body(p, welcome=True)            # A10: welcome carries catalog + policy too
         # ...and it carries `game_brief()` exactly as an `assign` does (`engine.js _welcome` stores
         # `node.game` from both), so this IS a delivery of the announced game and is recorded as one.

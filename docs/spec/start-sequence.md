@@ -217,4 +217,6 @@ schedule (E1) makes resume and relaunch the same code path (`resumeSchedule()`).
 
 **E11 — Late joiner mid-match** (A5.6). MC `assign`s them → `config` (node writes `frames.head`, LOBBY) → MC
 re-pushes the **same** `start` → the node's `startAt()` sees `synced_now() > go_live_t` and hot-joins per E5.
-The lobby's "every node acked" start gate does **not** apply to a late joiner.
+The lobby's "every node acked" start gate does **not** apply to a late joiner. When the late joiner's bind comes from its own hello, the
+welcome carries the config, the frames and the same `start`, and MC pushes no second copy (F704: a queued `config`
+could reach the phone after the welcome and rewrite the head that the welcome had spawned).
