@@ -96,9 +96,10 @@ def test_to_record_sticker_uses_gun_name_stripped_of_whitespace():
     assert r["sticker"] == "Reaper"
 
 
-def test_to_record_gen_is_gen1_only_for_the_exact_lowercase_string():
+def test_to_record_gen_matches_gen1_case_insensitively():
     assert A._to_record("SN1", {"gen": "gen1"})["gen"] == "gen1"
-    assert A._to_record("SN1", {"gen": "Gen1"})["gen"] == "gen2_3"   # case-sensitive on purpose (pinned, not endorsed)
+    assert A._to_record("SN1", {"gen": "Gen1"})["gen"] == "gen1"
+    assert A._to_record("SN1", {"gen": "GEN1"})["gen"] == "gen1"
     assert A._to_record("SN1", {"gen": "gen2"})["gen"] == "gen2_3"
     assert A._to_record("SN1", {})["gen"] == "gen2_3"
 

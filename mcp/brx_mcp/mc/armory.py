@@ -22,7 +22,7 @@ def _to_record(serial: str, r: dict) -> ArmoryRecord:
         else:
             ble["address"] = addr
     return {"gun_id": serial, "sticker": (r.get("gun_name") or f"Tactix-{tail}").strip(), "headset_pin": serial,
-            "ble": ble, "gen": "gen1" if r.get("gen") == "gen1" else "gen2_3", "fw": r.get("firmware") or r.get("fw"),
+            "ble": ble, "gen": "gen1" if isinstance(r.get("gen"), str) and r["gen"].lower() == "gen1" else "gen2_3", "fw": r.get("firmware") or r.get("fw"),
             "labeled": bool(r.get("labeled")), "notes": r.get("notes", "")}
 
 
