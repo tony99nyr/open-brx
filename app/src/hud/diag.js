@@ -43,12 +43,40 @@ export function _diagShell() {
         <h3>WARNINGS</h3><div class="dgwarn" id="dg-warn">${this._warnHtml || '<span class="mut">NONE</span>'}</div>${sec('PREFLIGHT', 'dg-pf')}${sec('LINK', 'dg-link')}
         <div class="dgdev" id="dg-dev" hidden><h3>DEVELOPER</h3><div class="devrow"><span id="dg-webdebug-state" role="status" aria-live="polite"></span><button data-act="onToggleWebDebug" id="dg-webdebug" aria-describedby="dg-webdebug-state"></button></div></div>${sec('ENGINE', 'dg-eng')}${sec('TIMINGS', 'dg-tim')}
         ${sec('LAST FRAMES', 'dg-frames', true)}${sec('HISTORY', 'dg-hist')}${sec('LOG', 'dg-log', true)}
+        <button class="licence-link" data-act="onOpenLicences">Open-source licences</button>
       </div>
       <div class="gunhint" id="dg-gunhint" role="status" aria-live="assertive"></div>
-      <div class="btns"><button data-act="onCloseDiag" class="closex">CLOSE</button><button data-act="onChangeGun" id="dg-changegun" ${changeGun ? '' : 'disabled aria-disabled="true"'}>${changeGun ? 'CHANGE TAGGER' : 'TAGGER LOCKED'}</button><button data-act="onReconnectGun" id="dg-relinkgun">RELINK GUN</button><button data-act="onReconnectMc">RELINK MC</button><button data-act="onShareLog">SHARE LOG</button></div>`;
+      <div class="btns"><button data-act="onCloseDiag" class="closex">CLOSE</button><button data-act="onChangeGun" id="dg-changegun" ${changeGun ? '' : 'disabled aria-disabled="true"'}>${changeGun ? 'CHANGE TAGGER' : 'TAGGER LOCKED'}</button><button data-act="onReconnectGun" id="dg-relinkgun">RELINK GUN</button><button data-act="onReconnectMc">RELINK MC</button><button data-act="onShareLog">SHARE LOG</button></div>
+      <div class="licence-view" hidden><div class="licence-head"><span>Open-source licences</span><button data-act="onCloseLicences">Close</button></div><pre class="licence-text" role="document"></pre></div>`;
     // Office test 2026-09-19: the debug NIGHT button was redundant -- the ☾/☀ switch (`#skin`, top right,
     // every screen) already flips the same `onToggleNight` handler, and NIGHT OPS (config.night) sets the
     // default from Mission Control's venue on its own. Removed here, not the handler: `#skin` still calls it.
+  }
+
+/** @this {any} the Hud (these methods are mixed into it) */
+export async function openLicences() {
+    if (!this.diag.classList.contains('open')) return;
+    const view = this.diag.querySelector('.licence-view');
+    const body = this.diag.querySelector('.licence-text');
+    this._licenceScroll = this.diag.querySelector('.dbody')?.scrollTop || 0;   // the wider panel reflows the readouts
+    this.diag.classList.add('licences-open');
+    view.hidden = false;
+    body.textContent = 'Loading licences…';
+    try {
+      const response = await fetch('licences.txt');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = await response.text();
+      if (!view.hidden) body.textContent = text;
+    } catch (_) {
+      if (!view.hidden) body.textContent = 'Could not load licences. See THIRD_PARTY_NOTICES.md on GitHub.';
+    }
+  }
+
+/** @this {any} the Hud */
+export function closeLicences() {
+    this.diag.querySelector('.licence-view').hidden = true;
+    this.diag.classList.remove('licences-open');
+    const readouts = this.diag.querySelector('.dbody'); if (readouts) readouts.scrollTop = this._licenceScroll || 0;
   }
 export function renderDiag() {
     this._diagShell();
@@ -118,4 +146,4 @@ export function renderDiag() {
     for (const p of pres) { const want = p.bottom ? p.el.scrollHeight - p.el.clientHeight : p.top; if (p.el.scrollTop !== want) p.el.scrollTop = want; }
   }
 
-export const methods = { _diagShell, renderDiag };
+export const methods = { _diagShell, renderDiag, openLicences, closeLicences };

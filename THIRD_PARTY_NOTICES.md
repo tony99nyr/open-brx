@@ -1,8 +1,8 @@
 # Third-party notices
 
 Open BRX is MIT licensed (see `LICENSE`). This file lists the third-party material that the repository itself
-contains, and the licence of each. Packages that the build installs (npm and Python dependencies) keep their own
-licences in their own packages.
+contains, and the licence of each. Python packages keep their licences in their own packages; the phone app and
+Mission Control builds also carry notices for their production npm packages.
 
 ## Fonts
 

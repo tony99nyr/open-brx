@@ -734,9 +734,8 @@ button,[data-act],[role="button"]{transition:scale 70ms ease-out,filter 70ms eas
 
 /* ============ setup screens ============ */
 .idle .l{position:absolute;top:0;bottom:0;left:0;width:46%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px}
-.idle .wm{font-family:var(--fd);font-style:italic;font-weight:700;font-size:54px;letter-spacing:.16em;text-indent:.16em}
-.idle .wm b{color:var(--glow)}
-.idle .sub{font-size:11px;letter-spacing:.4em;color:var(--mut);font-weight:600}
+.idle .wm{font-family:var(--fd);font-style:italic;font-weight:700;font-size:58px;line-height:1.1;letter-spacing:.02em}
+.idle .sub{font-size:16px;letter-spacing:.04em;color:var(--mut);font-weight:600}
 /* F422: SET MY GUN gave no sign the phone had joined Mission Control — MC can bind over Wi-Fi before any
    gun is even picked (an mDNS auto-join, no tap). Minimal: a dot + a word, the same shape as the live
    HUD's own GUN/MC pair (`.topright`), never hidden — a NOT JOINED phone needs to say so as plainly. */
@@ -922,6 +921,14 @@ button.pill{font-family:inherit;cursor:pointer;min-height:44px;pointer-events:au
 /* ============ diagnostics ============ */
 #diag{position:absolute;top:0;right:0;bottom:0;width:60%;background:#04080e;border-left:1px solid var(--edge);overflow:hidden;font:11px/1.5 ui-monospace,monospace;color:var(--mut);display:none;flex-direction:column;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #diag.open{display:flex}
+#diag.licences-open{left:0;width:100%;border-left:0}
+#diag .licence-link{display:block;margin:12px 0 0;padding:8px 0;min-height:44px;border:0;background:none;color:var(--mut);font:12px ui-monospace,monospace;text-align:left;text-decoration:underline}
+#diag .licence-view{position:absolute;inset:0;z-index:20;background:#04080e;color:var(--num);display:flex;flex-direction:column;font:14px/1.5 ui-monospace,monospace}
+#diag .licence-view[hidden]{display:none}
+#diag .licence-head{display:flex;align-items:center;justify-content:space-between;padding:6px 16px;border-bottom:1px solid var(--edge)}
+#diag .licence-head button{min-height:44px;min-width:64px;color:var(--num);background:rgba(12,28,44,.85);border:1px solid var(--edge);font:14px var(--fl)}
+#diag .licence-text{flex:1;min-height:0;max-height:none;overflow:auto;margin:0;padding:12px 16px;white-space:pre-wrap;word-break:normal;overflow-wrap:anywhere;background:transparent;font:13px/1.5 ui-monospace,monospace;-webkit-overflow-scrolling:touch}
+[data-env="night"] #diag .licence-view,[data-env="night"] #diag .licence-head button{background:#000}
 #diag .dbody{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 24px 10px;-webkit-overflow-scrolling:touch}   /* F122: the readouts scroll, the actions do not */
 #diag h3{margin:12px 0 4px;font:700 11px var(--fl);letter-spacing:.2em;color:var(--glow)}
 #diag .kv{display:grid;grid-template-columns:150px 1fr;gap:2px 10px}

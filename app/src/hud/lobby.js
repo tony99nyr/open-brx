@@ -77,7 +77,7 @@ export function _idleMcLine() {
   }
 export function _idle(st = {}) {
     return `<div class="idle"><div class="scan"></div>
-      <div class="l"><span class="wm">BRX<b>/</b></span><span class="sub">COMBAT HUD</span>
+      <div class="l"><span class="wm">Open BRX</span><span class="sub">Laser tag</span>
         ${this._idleMcLine()}
         ${st.rejoin ? '<span class="note" style="color:var(--warn)">MATCH IN PROGRESS — SET YOUR GUN TO REJOIN</span>' : ''}
         <button class="bigbtn" data-act="onSetGun"><span class="unskew">SET MY GUN ▸</span></button>

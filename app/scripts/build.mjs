@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import * as esbuild from 'esbuild';
+import { writeLicences } from './gen-licences.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
@@ -66,6 +67,7 @@ const ENTRIES = [['src/app.js', 'www/app.js'], ['src/utility.js', 'www/utility.j
 export const TARGET = 'chrome111';
 
 export async function build() {
+  writeLicences(ROOT, path.join(ROOT, 'www/licences.txt'), true);
   const APP_VER = appVer();
   await Promise.all(ENTRIES.map(([entry, out]) => esbuild.build({
     entryPoints: [path.join(ROOT, entry)],

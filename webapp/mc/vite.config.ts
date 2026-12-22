@@ -1,5 +1,9 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+// Shared build script lives in the phone app and is plain JavaScript.
+// @ts-expect-error No declaration is needed for this build-only import.
+import { writeLicences } from '../../app/scripts/gen-licences.mjs';
+import path from 'node:path';
 
 // Dev: the Python MC server (python -m brx_mcp.mc) listens on :8765; proxy the API + UI feed to it.
 //
@@ -14,7 +18,7 @@ const MC = process.env.MC_PROXY_PORT || '8765';
 // parallel runs answer 504 Outdated Optimize Dep (2026-10-04).
 export default defineConfig({
   cacheDir: '.vite-cache',
-  plugins: [react()],
+  plugins: [react(), { name: 'licences', closeBundle() { writeLicences(import.meta.dirname, path.join(import.meta.dirname, 'dist/licences.txt')); } }],
   server: {
     // 127.0.0.1, not localhost (F574): MC binds IPv4 (`--host`, 0.0.0.0 by default), and where localhost also
     // names ::1 (a GitHub runner), the proxy tried ::1 first and reached whatever held that port there: another
