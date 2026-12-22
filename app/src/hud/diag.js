@@ -53,6 +53,7 @@ export function _diagShell() {
     // default from Mission Control's venue on its own. Removed here, not the handler: `#skin` still calls it.
   }
 
+/** @this {any} the Hud (these methods are mixed into it) */
 export async function openLicences() {
     if (!this.diag.classList.contains('open')) return;
     const view = this.diag.querySelector('.licence-view');
@@ -71,6 +72,7 @@ export async function openLicences() {
     }
   }
 
+/** @this {any} the Hud */
 export function closeLicences() {
     this.diag.querySelector('.licence-view').hidden = true;
     this.diag.classList.remove('licences-open');

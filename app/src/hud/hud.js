@@ -127,8 +127,8 @@ export class Hud {
     }
     const el = e.target.closest('[data-act]'); if (!el) return;
     const act = el.dataset.act, arg = el.dataset.arg;
-    if (act === 'onOpenLicences') { this.openLicences(); return; }
-    if (act === 'onCloseLicences') { this.closeLicences(); return; }
+    if (act === 'onOpenLicences') { /** @type {any} */ (this).openLicences(); return; }
+    if (act === 'onCloseLicences') { /** @type {any} */ (this).closeLicences(); return; }
     // The results / history screens are a VIEW of what the engine already holds — reopening them changes nothing
     // on the gun or the wire, so they are handled here and never round-trip through the app's handler map.
     // Re-rendered from the last state IMMEDIATELY: the app's loop is 250 ms and a toggle that lags a quarter of a
