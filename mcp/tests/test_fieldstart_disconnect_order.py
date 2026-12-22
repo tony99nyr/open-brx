@@ -1,0 +1,87 @@
+"""Offline tests for HOST DISCONNECTED banner ordering in brx_mcp.__main__._fieldstart."""
+
+from __future__ import annotations
+
+import asyncio
+import sys
+import types
+from contextlib import redirect_stderr
+from unittest.mock import patch
+
+from brx_mcp import __main__ as cli
+
+
+class _OrderRecorder:
+    def __init__(self) -> None:
+        self.events: list[str] = []
+
+    def write(self, s: str) -> int:
+        if "HOST DISCONNECTED" in s:
+            self.events.append("banner")
+        return len(s)
+
+    def flush(self) -> None:
+        pass
+
+
+def _make_fake_ble(events: list[str], *, fail_on: str | None = None):
+    class FakeConnectionManager:
+        def __init__(self) -> None:
+            self.sessions: dict[str, str] = {}
+
+        async def connect(self, addr: str, alias: str) -> None:
+            if alias == fail_on:
+                raise RuntimeError("connect failed")
+            self.sessions[alias] = addr
+            events.append(f"connect:{alias}")
+
+        async def send(self, alias: str, cmd: str, reply_window_ms: int = 0) -> None:
+            pass
+
+        async def disconnect(self, alias: str) -> None:
+            events.append(f"disconnect:{alias}")
+            self.sessions.pop(alias, None)
+
+    return types.SimpleNamespace(ConnectionManager=FakeConnectionManager)
+
+
+def test_fieldstart_prints_host_disconnected_after_all_disconnects() -> None:
+    rec = _OrderRecorder()
+    fake_ble = _make_fake_ble(rec.events)
+
+    async def _no_sleep(_s: float) -> None:
+        pass
+
+    with (
+        patch.dict(sys.modules, {"brx_mcp.ble": fake_ble}),
+        patch.object(cli.asyncio, "sleep", _no_sleep),
+        redirect_stderr(rec),
+    ):
+        asyncio.run(cli._fieldstart(["AA:BB", "CC:DD"]))
+
+    assert "banner" in rec.events
+    banner_idx = rec.events.index("banner")
+    assert rec.events.index("disconnect:p0") < banner_idx
+    assert rec.events.index("disconnect:p1") < banner_idx
+
+
+def test_fieldstart_failed_start_does_not_print_host_disconnected() -> None:
+    rec = _OrderRecorder()
+    fake_ble = _make_fake_ble(rec.events, fail_on="p1")
+
+    async def _no_sleep(_s: float) -> None:
+        pass
+
+    try:
+        with (
+            patch.dict(sys.modules, {"brx_mcp.ble": fake_ble}),
+            patch.object(cli.asyncio, "sleep", _no_sleep),
+            redirect_stderr(rec),
+        ):
+            asyncio.run(cli._fieldstart(["AA:BB", "CC:DD"]))
+        raise AssertionError("expected RuntimeError from failed connect")
+    except RuntimeError as exc:
+        assert "connect failed" in str(exc)
+
+    assert "disconnect:p0" in rec.events
+    assert "banner" not in rec.events
