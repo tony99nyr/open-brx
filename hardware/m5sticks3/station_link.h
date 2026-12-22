@@ -1575,7 +1575,7 @@ class StationLink {
 
   Backoff& backoff() { return backoff_; }
 
-  // MC accepts `station_action` since A56 (f3fe3cf6), so the default is ON; the .ino persists the
+  // MC accepts `station_action` since A56 (c60b5cc6), so the default is ON; the .ino persists the
   // choice (`ACTIONS ON|OFF`), and OFF is for an older MC that would count every one as a malformed
   // frame toward its per-socket quarantine (net.md §8). Gates only the REPORT to MC
   // (`maybe_build_reset_action`/`maybe_build_taken_action`, station_ui.h): a reset still runs its
@@ -2406,7 +2406,7 @@ class StationLink {
   uint32_t epoch_ = 0;
   PendingActionQueue pending_actions_;
   Backoff backoff_;
-  bool actions_enabled_ = true;   // MC accepts station_action since A56 landed (f3fe3cf6); `ACTIONS OFF` for an older MC
+  bool actions_enabled_ = true;   // MC accepts station_action since A56 landed (c60b5cc6); `ACTIONS OFF` for an older MC
   bool dropped_for_match_ = false;
   bool lock_deadline_known_ = false;
   MatchLock lock_;  // A58, the glue restores this from NVS at boot

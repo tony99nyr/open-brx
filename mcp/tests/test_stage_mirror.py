@@ -1809,7 +1809,7 @@ def test_bug3a_spawn_echoes_leave_the_trigger_and_last_loadout_on_slot_0():
         await st.connect(GUN); await st.arm(); await st.spawn(); await settle(st)
         await flush_fake_ammo(st, mgr)
         assert (st.active_slot, st._last_loadout) == (0, 0), (st.active_slot, st._last_loadout)
-        st._on_rx("$BUT,0,1,*"); st._on_rx("$BUT,0,0,*")   # F445 (3d07b60f): the gun takes ALT only after a pull this life
+        st._on_rx("$BUT,0,1,*"); st._on_rx("$BUT,0,0,*")   # F445 (ea855883): the gun takes ALT only after a pull this life
         st._on_rx("$BUT,1,1,*")
         assert st.switching and st.switching["to"] == 1, st.switching
     asyncio.run(go())
@@ -2506,7 +2506,7 @@ KNOWN_UNMIRRORED = {
     # Bench 2026-11-14: a write our own JS code threw on (`_writeFault`) and the revive hold after it (`_writeBugged`). The
     # stage runs no JS write path and its batches never fail, so there is no code fault for it to model.
     "_writeFault", "_writeBugged",
-    # F542: keeps a `$SPAWN`'s own `$LCD` echo from answering a slot query (`_askSlot`, no caller since d7194e82) asked
+    # F542: keeps a `$SPAWN`'s own `$LCD` echo from answering a slot query (`_askSlot`, no caller since 4b248d49) asked
     # before the burst reached the gun. The stage needs no filter: `_ask_slot` refuses while a life burst is queued.
     "_spawnLcdEcho",
     "_stunArmAtSend",   # cross-lane r2 C1: arms a stunned burst the PLAY queue held past the expiry; the stage has no play queue

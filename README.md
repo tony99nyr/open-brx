@@ -8,7 +8,7 @@ public doors built from one static-site generator: the platform landing/docs (`d
 <https://open-brx.iamrossi.workers.dev/>, and **The Ultimate BRX Manual**, the public reference for the tagger
 and headset, built from `docs/manual/` and served at <https://open-brx.iamrossi.workers.dev/manual/>.
 
-Today the per-player phone app (the BRX Companion) and the Mission Control console run whole matches on
+Today the per-player phone app (Open BRX Laser Tag) and the Mission Control console run whole matches on
 real taggers. On 2026-10-17 four players played four matches: Free For All, Team Deathmatch and two King of
 the Hill games, with two phones as respawn stations. Each match ran for 10 to 14 minutes. [`docs/field-2026-10-17.md`](docs/field-2026-10-17.md) lists the issues the day found. The phone-node path
 is what lifts the laptop's BLE-range limit.
@@ -60,7 +60,7 @@ the manual, the spec of record (`docs/spec/`), the ADRs and the open-work list.
 | `docs/` | **[`docs/README.md`](docs/README.md)** index: the platform pages (`docs/platform/`), the manual (`docs/manual/`, canonical BRX facts), the spec of record (`docs/spec/`), ADRs, followups, reference notes, the lab notebook |
 | `protocol/` | The serial command reference (`brx-protocol.md`), the IR word (`brx-ir-protocol.md`), the Callsign APK teardown (`callsign-extract/`: command/field maps, `$WEAP` token map) and the decoded captures |
 | `mcp/` | **brx-mcp**, the MCP server + CLI that drives taggers over BLE, and **`mcp/brx_mcp/mc/`**, the Mission Control server (game modes, scoring, the frame compiler; `API.md` is the server⇄UI contract) |
-| `app/` | **BRX Companion**, the native per-player phone app (Capacitor: one codebase → Android + iOS, native BLE). See [`app/README.md`](app/README.md) |
+| `app/` | **Open BRX Laser Tag**, the native per-player phone app (Capacitor: one codebase → Android + iOS, native BLE). See [`app/README.md`](app/README.md) |
 | `webapp/` | The site generator's output lands here, git-ignored (built from `docs/platform/` + `docs/manual/` by `site/`). `webapp/mc/` (the Mission Control console, Vite/React) and `webapp/download/build.json` (the Android build sidecar, which points at the GitHub Release) are hand-kept and tracked |
 | `scripts/` | Repo scripts: start, the test runner, the land lane. [`scripts/README.md`](scripts/README.md) is the index |
 | `site/` | The static-site generator (two doors, one source: `docs/site/FORMAT.md`) and its Playwright verification suite |

@@ -61,7 +61,7 @@ RESULT_MARK = "@@run_tests-result@@ "
 # parallel run for 10 minutes (the node suite, 2026-09-16); the slowest file here takes ~10 s. RUN_TESTS_TIMEOUT_S overrides.
 FILE_TIMEOUT_S = float(os.environ.get("RUN_TESTS_TIMEOUT_S", "300"))
 # A few files have one chunk that is CPU-bound and slow on a busy CI runner: test_balance_review chunk 16 took 163 to
-# 297 s in CI (58 s here), and one run killed it at 300 s (2026-12-21, main 49a1a590a). These files get a longer cap.
+# 297 s in CI (58 s here), and one run killed it at 300 s (2026-12-21, main 85c502cf0). These files get a longer cap.
 # RUN_TESTS_TIMEOUT_S still overrides every file.
 SLOW_FILE_TIMEOUT_S = {"test_balance_review": 600.0}
 

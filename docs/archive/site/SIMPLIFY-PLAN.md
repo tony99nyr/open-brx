@@ -43,7 +43,7 @@ These are verified, not hypothetical:
 - **Template edits produce 80-to-135-file commits.** Content and output are committed together, so
   the git history of the manual is mostly generated noise.
 - **A retracted fact sat in the canonical manual marked verified** until a sweep found it
-  (commit `bd7768b`). 1,524 badges is more provenance surface than one person can keep true.
+  (commit `072e7bd`). 1,524 badges is more provenance surface than one person can keep true.
 - **The data explorers scrape the manual's own prose.** `buildSounds()` finds sound-family meanings
   by matching column names (`family`/`prefix` + `meaning`/`category`/`what it holds`…) inside
   `04-sound.md`. Renaming a table column silently changes published data.

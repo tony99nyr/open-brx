@@ -110,7 +110,7 @@ test('gameNow: in KOTH the hold chips never carry MC\'s score age, as the live b
   assert.equal((h.match(/40 S AGO/g) || []).length, 1, 'the age sits on the kills, not on the hold');
 });
 
-// Old outputs taken from 6f5b0453 (the parent of the one-chip change): result.js `_teamChip` and deathscreen.js's inline chip.
+// Old outputs taken from 99d8014a (the parent of the one-chip change): result.js `_teamChip` and deathscreen.js's inline chip.
 const body = h => h.match(/<span class="unskew">(.*?)<\/span><\/span>/)[1];
 const down = t => body(gameNow({ clockMs: 0, scoreAt: 1, mode: 'TDM', deaths: 0, board: { teams: [t] } }, now).match(/<span class="tms">(.*?)<\/span><\/span><\/span>/)[1] + '</span></span>');
 test('teamChip keeps each old caller\'s output for odd inputs (result strict, DOWN lenient)', () => {

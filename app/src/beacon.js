@@ -471,7 +471,7 @@ export function migrateThreshold(saved) {
  * was never present on the station side (field 2026-09-24: a phone station at -74 counted neither of two
  * revives). The margin covers the TX gap plus 2 dB.
  *
- * Review of a10eed0c: only a player the station serves counts (its own team, or anyone at a STATION_TEAM_ANY station; M1),
+ * Review of 03641975: only a player the station serves counts (its own team, or anyone at a STATION_TEAM_ANY station; M1),
  * and only a 0 -> 1 edge after the station has SEEN that player die, alive then down (M2). So go-live beside the
  * base station (down in the lobby, alive at the start) and a first-heard-down player coming up (a resync, a reload)
  * never count. `memory` (player id -> { alive, died }) is the caller's, for ONE game: clear it when the game

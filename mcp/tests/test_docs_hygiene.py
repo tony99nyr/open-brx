@@ -869,7 +869,7 @@ _CITED_ID_ALLOW: set = {
 
 
 # Ids that only the pre-2026-09-06 FOLLOWUPS snapshot named, and that living pages still cite. The snapshot was
-# deleted on 2026-10-27 (read it with `git show c55119667:docs/archive/pre-2026-09-06-followups-snapshot.md`).
+# deleted on 2026-10-27 (read it with `git show cbbb45b66:docs/archive/pre-2026-09-06-followups-snapshot.md`).
 # P1 and P2 are also the bench sheets' part labels, and G9/G10 the Stick's pins. B13 (the IR bit layout, closed
 # 2026-08-26) joined on 2026-10-27, when the scan first read hardware/. Never add an id: a new cite needs a living row.
 _SNAPSHOT_IDS = frozenset({"B13", "D2", "D3", "D4", "F11", "G4", "G6", "G7", "G8", "G9", "G10", "K5", "P1", "P2"})
@@ -1543,7 +1543,7 @@ def test_the_firmware_address_scan_can_actually_fail():
         assert _fw_addr_problems(rel, bad), bad
     assert _fw_addr_problems(rel, "header 0x3412"), "an allowed value is allowed in its own file only"
     assert not _fw_addr_problems("docs/firmware-image-research-plan.md", "header 0x3412")
-    assert not _fw_addr_problems(rel, "HCI reason 0x3E, PMIC 0x49, byte 0xFF, sha 9bd77564d")
+    assert not _fw_addr_problems(rel, "HCI reason 0x3E, PMIC 0x49, byte 0xFF, sha 52776e63f")
 
 
 # Privacy: a private LAN host address or an account's home path never goes in the docs. The address names one

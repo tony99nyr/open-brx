@@ -64,7 +64,7 @@ export const OBJECTIVE = new Set(['hill_captured', 'hill_lost', 'enemy_down']);
  *  card still shows in its turn. Outside a streak these play as usual. */
 export const STREAK_SILENT = new Set(['lead_taken', 'lead_lost', 'hill_captured', 'hill_lost']);
 /** What survives my respawn from the dead queue: my kill confirm and the lead change. The medal and hill lines left are
- *  dropped, so nothing waits to flush over the spawn line (review of 7173d400, M2). */
+ *  dropped, so nothing waits to flush over the spawn line (review of 54f59cc6, M2). */
 export const KEEP_AT_RESPAWN = new Set(['kill_confirmed', 'lead_taken', 'lead_lost']);
 
 /** The shortest slot each kind holds: its banner's hold in hud.js, so the NEXT item's banner never lands on a

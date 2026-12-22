@@ -32,7 +32,7 @@ not as a field result.
 
 ## 2026-10-18: s75_2200
 
-- Verdict: **FAIL** (scenario version 1, seed 7, git `0b30c24ae`, fingerprint `b3a838ca6f86a22f`).
+- Verdict: **FAIL** (scenario version 1, seed 7, git `366d626c5`, fingerprint `b3a838ca6f86a22f`).
 - Tony's call: Ok lets do 2.2s bolt and 75. Yes bench it.  Next real match ill play it and see how it feels
 - Command: `--record-from s75_2200.v.json`
 - Fails: balance_kept, marksman_rush_counter.
@@ -98,7 +98,7 @@ Candidate:
 
 ## 2026-10-24: F579 USP damage 10 at field pace
 
-- Verdict: **PASS** (scenario version 13, seed 7, git `2b5ab96b7`, fingerprint `ed3d11a64c650421`).
+- Verdict: **PASS** (scenario version 13, seed 7, git `9fa0f9b86`, fingerprint `ed3d11a64c650421`).
 - Tony's call: sounds good
 - Command: `--record-from verdict2-usp.json`
 
@@ -134,7 +134,7 @@ Candidate:
 
 ## 2026-10-24: F579 Shotgun gun word 19 at field pace
 
-- Verdict: **PASS** (scenario version 13, seed 7, git `2b5ab96b7`, fingerprint `ed3d11a64c650421`).
+- Verdict: **PASS** (scenario version 13, seed 7, git `9fa0f9b86`, fingerprint `ed3d11a64c650421`).
 - Tony's call: yeah sounds good
 - Command: `--record-from verdict2-sg.json`
 - Caveat: the mid-range gain assumes only the gun word reaches past headset range. Past it a kill needs 7 gun
@@ -176,15 +176,15 @@ Candidate:
 ## 2026-10-24: corrections to earlier sections (F583)
 
 The log is append-only, so these corrections do not edit the sections they name.
-- **s75_2200 (2026-10-18).** Commit `781164436` rewrote the `s75_2000` section in place, which this log forbids.
-  The rewritten section keeps the 2 s run's git (`0b30c24ae`) and fingerprint (`b3a838ca6f86a22f`). Tony's 2 s
+- **s75_2200 (2026-10-18).** Commit `6f09180f4` rewrote the `s75_2000` section in place, which this log forbids.
+  The rewritten section keeps the 2 s run's git (`366d626c5`) and fingerprint (`b3a838ca6f86a22f`). Tony's 2 s
   call, as first recorded: "Ok so 2s still fits. If sniper misses shot it dies. If it hits twice peaking it wins.
   That seems ok to me". The 2 s verdict failed `marksman_rush_counter` too (rushers from 20 m won 31%). The
   shipped bolt is 2200 ms, which matches the section as it reads now. The full 2 s text is in
-  `git show 781164436^:docs/balance-decisions.md`.
+  `git show 6f09180f4^:docs/balance-decisions.md`.
 - **The Charge Rifle 55/14 half (s75_2200, last bullet).** "Withdrawn before it shipped" is true: 55/14 was on
-  main from `e75f1fdbc` to `324b1a869` (2026-10-18, 01:51 to 08:46), and no APK came from that window (0.4.25 is
-  from `e91600c2`, 2026-10-17; 0.4.26 is from `29c755645`, 2026-10-24).
+  main from `5484c38ef` to `1dcc07e1f` (2026-10-18, 01:51 to 08:46), and no APK came from that window (0.4.25 is
+  from `4760f22a`, 2026-10-17; 0.4.26 is from `f1c462570`, 2026-10-24).
 - **F576.** The USP's 2.10 s is the figure at 12 damage. Since F579 (10 damage) the USP publishes 2.56 s.
 
 ## 2026-10-25: balance review sign-off (0.4.31)
@@ -225,8 +225,8 @@ The log is append-only, so these corrections do not edit the sections they name.
   rush is the AMR, which would make the bar lenient). Peek-kill, "near the top at long range" and the old
   absolute 0.50 bar are reported only.
 - Verdict for the 0.4.31 AMR change (fire interval 350 to 450 ms): **PASS** (scenario version 26 with the flip
-  rule at `64c406fad`, seed 7, full scale, fingerprint `622e16401616c81a`). The run read the catalogue from before
-  the 0.4.31 set (`edfe7319b^`), so the tree was dirty and `--record-from` refuses it. Version 27 changes only how a
+  rule at `859fab249`, seed 7, full scale, fingerprint `622e16401616c81a`). The run read the catalogue from before
+  the 0.4.31 set (`e3d8c00fd^`), so the tree was dirty and `--record-from` refuses it. Version 27 changes only how a
   new marksman picks its baseline, so this verdict reads the same under 27. Kept off the repo in
   `~/reviews-2026-10-18-sandbox/phase-c/f578/`.
 - Rush success from 20 m, baseline (350 ms) to candidate (450 ms): plain AR 0.002 to 0.018, AR with Body Armor
@@ -259,7 +259,7 @@ The log is append-only, so these corrections do not edit the sections they name.
 
 ## 2026-11-02: F646 Charge Rifle: bench heat fit (per_tap 14 to 2) with charge 60, tap 16
 
-- Verdict: **FAIL** (scenario version 27, seed 7, git `0b9ff89fd`, fingerprint `07922ca023a7f964`).
+- Verdict: **FAIL** (scenario version 27, seed 7, git `278fae47d`, fingerprint `07922ca023a7f964`).
 - Tony's call: Tony, 2026-11-02, relayed by brx1: "F646 Charge Rifle: option A, the bench heat fit (per_tap to about 2) plus charge 60 and tap 16. It stays banned in presets until this ships." Note (brx3): the one failure, marksman_rush_counter, is the heat fit against the shipped per_tap 14 (an AR rush from 20 m: 0.099 to 0.007 plain, 0.158 to 0.016 with Body Armor). Against the fitted-heat baseline, charge 60 passes every test (the 2026-11-01 balance page). The fit corrects the model to the gun's measured heat; the gun in the field already behaves this way.
 - Command: `--record-from v_f646.json`
 - Fails: marksman_rush_counter.
@@ -290,7 +290,7 @@ Candidate:
 
 ## 2026-11-02: F649 Melee: damage 90 to 60 and one swing every 3 s (t14 3000 ms), day and night
 
-- Verdict: **FAIL** (scenario version 27, seed 7, git `0b9ff89fd`, fingerprint `07922ca023a7f964`).
+- Verdict: **FAIL** (scenario version 27, seed 7, git `278fae47d`, fingerprint `07922ca023a7f964`).
 - Tony's call: Tony, 2026-11-02, relayed by brx1: "F649 Melee: cut damage 90 to 60, day and night." Then: "one swing every 3 s, day and night, so set the swing cooldown (t14) to 3000 ms. This replaces the 1.5 s night-only idea. The 90 to 60 damage cut stands." Note (brx3): value_addition fails because melee is carried by every player and is not a kit choice; balance_kept passes. The gun blocking a second swing inside 3 s is unproven: bench-plan.md MN1.
 - Command: `--record-from v_f649.json`
 - Fails: value_addition.
@@ -321,7 +321,7 @@ Candidate:
 
 ## 2026-11-02: AMR crit chance 30 to 20 %
 
-- Verdict: **PASS** (scenario version 27, seed 7, git `0b9ff89fd`, fingerprint `07922ca023a7f964`).
+- Verdict: **PASS** (scenario version 27, seed 7, git `278fae47d`, fingerprint `07922ca023a7f964`).
 - Tony's call: Tony, 2026-11-02, relayed by brx1: "AMR: crit chance 30 to 20 %."
 - Command: `--record-from v_amr.json`
 
@@ -350,7 +350,7 @@ Candidate:
 
 ## 2026-11-02: F661 Energy Shotgun (option A2): 450 ms, lock on the 8th blast, 1400 ms lever refill, replaces the SMG
 
-- Verdict: **PASS** (scenario version 27, seed 7, git `0b9ff89fd`, fingerprint `07922ca023a7f964`).
+- Verdict: **PASS** (scenario version 27, seed 7, git `278fae47d`, fingerprint `07922ca023a7f964`).
 - Tony's call: Tony, 2026-11-02, relayed by brx1: "F661 Energy Shotgun: approved as a replacement for the SMG, 'comparable but different trigger feel'. Build it behind the bench result, so it ships only after ES0-ES5 passes. Keep the SMG row hidden, never deleted." Note (brx3): the row lands hidden until bench-plan.md ES0-ES5 passes; unhiding it is the ship step.
 - Command: `--record-from v_f661.json`
 
@@ -491,7 +491,7 @@ Candidate:
 
 ## 2026-11-02: correction: the F661 verdict, re-run on the Energy Shotgun row as it ships
 
-- Verdict: **PASS** (scenario version 27, seed 7, git `7c6972b1b`, fingerprint `07922ca023a7f964`), judged as a
+- Verdict: **PASS** (scenario version 27, seed 7, git `af9bd44dc`, fingerprint `07922ca023a7f964`), judged as a
   visible row. The F661 section above judged the option A2 candidate. The shipped row differs: t38 1 (not 150), a
   t24 13 override, `captured: false` with `based_on` the Shotgun, and its own desc, rof 17 and ttk 1074. The sim reads
   the `heat` block, not t38 or t24, so the verdict is the same.

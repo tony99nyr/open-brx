@@ -44,7 +44,7 @@ For Mission Control plus phones, all of the above, and:
 
 - A Wi-Fi router for the field. It needs no internet. A battery travel router is the recommended
   option and is what the first two live matches used. The laptop's own hotspot works for a small game.
-- One phone per player, with the BRX Companion installed and paired to that player's tagger
+- One phone per player, with the Open BRX app installed and paired to that player's tagger
   **before** match day. Install it at home, where there is internet.
 - The armory map for your taggers (`~/.brx-mcp/armory.json`) on the machine that will host.
 - Keep `~/.brx-mcp/mc-install-secret` on the machine that hosts. A new one makes every phone scan the QR again.

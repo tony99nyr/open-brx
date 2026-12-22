@@ -122,7 +122,7 @@ describe('updatePiece (review MEDIUM 3): only a value change on a PICKED piece r
     const b = new MockBackend();
     const life = await b.createPiece({ kind: 'life', name: 'CUSTOM LIFE', value: { max_hp: 50, max_armor: 60, max_shield: 0 } });
     await b.pick({ pieces: { life: life.piece_id } });
-    // Review MEDIUM (brx1, 222b1a81): `ok`/`errors` no longer ride a successful reply at all -- a
+    // Review MEDIUM (brx1, 83510f43): `ok`/`errors` no longer ride a successful reply at all -- a
     // refusal now throws instead (below), so a resolved call is unconditionally applied.
     const r = await b.updatePiece(life.piece_id, { name: 'CUSTOM LIFE', value: { max_hp: 80, max_armor: 60, max_shield: 0 } });
     expect((r as { ok?: boolean }).ok, 'a successful reply carries no ok/errors at all now').toBeUndefined();
@@ -159,7 +159,7 @@ describe('updatePiece (review MEDIUM 2): a value that fails to COMPOSE refuses o
   });
 });
 
-describe('checkPieceValue LIFE (review Low, brx1 222b1a81): a numeric STRING is refused, not coerced', () => {
+describe('checkPieceValue LIFE (review Low, brx1 83510f43): a numeric STRING is refused, not coerced', () => {
   it('"45" fails Number.isInteger on the RAW value, matching state.py’s own isinstance(v, int) guard', async () => {
     const b = new MockBackend();
     await expect(b.createPiece({ kind: 'life', name: 'X', value: { max_hp: '45', max_armor: 0, max_shield: 0 } }))

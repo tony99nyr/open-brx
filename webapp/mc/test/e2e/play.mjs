@@ -682,7 +682,7 @@ step('teams', async ({ browser, base }) => {
   expect(await pg.locator('[aria-label="team count"]').count() === 0, 'KOTH fixes the count, no control shown');
   ok(`TEAMS: KOTH fixes the count at 2 and never offers yellow   ${await shot(pg, 'teams-koth-no-yellow')}`);
 
-  // Review MEDIUM 2 (brx1, e8811fea): back on TDM (teams share the count control again), bump to 4 --
+  // Review MEDIUM 2 (brx1, acfe6c69): back on TDM (teams share the count control again), bump to 4 --
   // every colour is then already spoken for. Screenshot: each slot reads TEAM 1..TEAM 4, each dropdown
   // wears its own colour, and (bench 2026-09-28) the other three colours are listed but not selectable.
   await pickMode(pg, 'TEAM DEATHMATCH');
@@ -709,7 +709,7 @@ step('hold', async ({ browser, base }) => {
   await until(async () => (await pg.evaluate(() => window.__MC_MOCK__.getState())).config.mode === 'koth', 4000, 'KOTH applied');
   await until(() => pg.getByTestId('match-hold-value').count().then(n => n > 0), 4000, 'the HOLD item');
   expect(await pg.getByTestId('match-hold-value').innerText().then(t => t.includes('NO TARGET')), 'NO TARGET by default');
-  // Review MEDIUM 2 (brx1, e8811fea): NO TARGET said nothing about what it was NO TARGET *of* -- a
+  // Review MEDIUM 2 (brx1, acfe6c69): NO TARGET said nothing about what it was NO TARGET *of* -- a
   // leading HOLD label now prefixes the whole item, the same way TEAMS labels its own.
   expect(await pg.getByText(/^HOLD$/).first().isVisible(), 'the item carries a leading HOLD label');
   await pg.getByTestId('match-hold-value').click();

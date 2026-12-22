@@ -977,7 +977,7 @@ describe('PLAY — F415: HOLD strip item (KOTH only)', () => {
     m.unmount();
   });
 
-  // Review MEDIUM (brx1, e8811fea): NO TARGET on its own says nothing about what it is NO TARGET *of*.
+  // Review MEDIUM (brx1, acfe6c69): NO TARGET on its own says nothing about what it is NO TARGET *of*.
   it('the item carries a leading HOLD label, not just the value', async () => {
     const api = new MockBackend();
     await api.pick({ pieces: { mode: 'builtin:mode:koth' } });
@@ -1030,7 +1030,7 @@ describe('PLAY — F413/F415: LAST MATCH and FAVOURITES carry teams and the hold
     expect(after.game_pick?.match.teams).toEqual(['red', 'purple']);
   });
 
-  // Review MEDIUM (brx1, e8811fea): a last match played on TDM with 3 teams (or a yellow pick) used to
+  // Review MEDIUM (brx1, acfe6c69): a last match played on TDM with 3 teams (or a yellow pick) used to
   // send that array straight into a KOTH pick, which koth's own exactly-2/never-yellow rules refuse --
   // and since it is ONE pick() call, that refusal used to roll back the OTHER four fields too. The mode
   // sharing the 'teams' item is not the same as the last match's own teams being LEGAL for it.
@@ -1138,7 +1138,7 @@ describe('PLAY — F413/F415: LAST MATCH and FAVOURITES carry teams and the hold
     expect((await api.getState()).config.scoring.hold_target_s).toBe(1000);
   });
 
-  // brx1's review of 4275fad2: the yellow half of `kothLegal` had no test (a 2-team array that is legal
+  // brx1's review of 756cf9fb: the yellow half of `kothLegal` had no test (a 2-team array that is legal
   // by COUNT but carries yellow, KOTH's neutral team, F82).
   it('LAST MATCH drops a 2-team array that includes YELLOW when the current mode is KOTH', async () => {
     const api = new MockBackend();

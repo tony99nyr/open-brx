@@ -1,4 +1,4 @@
-"""scripts/mc.mjs stops Mission Control gracefully first (2026-10-10, with brx3's POST /api/shutdown, a23d8b2f).
+"""scripts/mc.mjs stops Mission Control gracefully first (2026-10-10, with brx3's POST /api/shutdown, e5573e38).
 
 On Windows Node's child.kill() is a hard TerminateProcess that skips Python's handlers, so a Stop lost up to 2 s of
 edits. The launcher now POSTs /api/shutdown with `X-BRX-Shutdown: 1` and the operator token, waits for MC to exit,

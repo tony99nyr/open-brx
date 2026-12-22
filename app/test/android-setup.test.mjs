@@ -68,8 +68,8 @@ test('review 2026-09-19: the IMMERSIVE patch exits non-zero when onCreate alread
   assert.equal(readFileSync(file, 'utf8'), WITH_ONCREATE, 'nothing is half-applied when the patch refuses');
 });
 
-// F395 splash transform: android-setup.sh's plain-colour splash fix (00fdff1e) only recognised the
-// pristine Capacitor stock styles.xml. A tree that already ran the EARLIER F395 fix (4fb379d8, which
+// F395 splash transform: android-setup.sh's plain-colour splash fix (355af216) only recognised the
+// pristine Capacitor stock styles.xml. A tree that already ran the EARLIER F395 fix (e51273f7, which
 // pointed AppTheme.NoActionBarLaunch at @drawable/splash_background) hit the "not found" branch and
 // exited 1, and `set -e` aborted the rest of android-setup.sh (the MainActivity patch and the version
 // stamp never ran). This runs the EXACT bash+python the script ships for that block (extracted from the
@@ -78,8 +78,8 @@ test('review 2026-09-19: the IMMERSIVE patch exits non-zero when onCreate alread
 //
 // Fixture provenance: STOCK_STYLES is a byte-for-byte copy of @capacitor/cli's
 // assets/android-template.tar.gz -> app/src/main/res/values/styles.xml (confirmed 2026-09-26 against
-// this repo's own app/node_modules install). INTERMEDIATE_STYLES is what 4fb379d8's transform produces
-// when run against that same stock file (`git show 4fb379d8` -- the diff replaces the NoActionBarLaunch
+// this repo's own app/node_modules install). INTERMEDIATE_STYLES is what e51273f7's transform produces
+// when run against that same stock file (`git show e51273f7` -- the diff replaces the NoActionBarLaunch
 // style's android:background from @drawable/splash to @drawable/splash_background, verbatim).
 function splashBashBlock() {
   const src = readFileSync(SCRIPT, 'utf8');
@@ -146,7 +146,7 @@ test('android-setup.sh SPLASH patch: a fresh Capacitor stock styles.xml upgrades
   assert.doesNotMatch(patched, /@drawable\/splash/, 'the drawable reference must be gone, not just recoloured');
 });
 
-test('android-setup.sh SPLASH patch: the intermediate 4fb379d8 shape (@drawable/splash_background) also upgrades to current, and exits 0', () => {
+test('android-setup.sh SPLASH patch: the intermediate e51273f7 shape (@drawable/splash_background) also upgrades to current, and exits 0', () => {
   const { status, file } = runOnStyles(INTERMEDIATE_STYLES);
   assert.equal(status, 0, 'a tree that already ran the earlier F395 fix must still upgrade, not abort android-setup.sh');
   const patched = readFileSync(file, 'utf8');

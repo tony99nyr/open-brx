@@ -29,7 +29,7 @@ const HOLD_VALUE_W = 136;
  *  possession at the clock wins), or 3/5/10 MIN quick-picks with ±1 MIN steppers. Stepping down from a
  *  low value lands on NO TARGET (KillsControl's own idiom, minutes instead of a kill count); stepping
  *  up from NO TARGET starts a fresh target at 1 MIN. */
-// Low (b), review e8811fea: the server's own ceiling is 1s..2:00:00 (checkHoldTargetShape's own sibling
+// Low (b), review acfe6c69: the server's own ceiling is 1s..2:00:00 (checkHoldTargetShape's own sibling
 // check in mock/backend.ts) -- the stepper must not invite a value it would only send back refused.
 const HOLD_MAX_S = HOLD_TARGET_MAX_S;
 

@@ -420,7 +420,7 @@ mirror image of the same mistake.
 **And two traps that come with a SHARED WORKING TREE, both hit on 2026-09-07:**
 - ⚠ **`git commit --only <path>` does NOT mean "only my changes to that file".** It means "that file, WHOLE,
   including anyone else's in-flight hunks". Tonight it swept one lane's uncommitted A16.3 LED work into another
-  lane's commit about hit audio (`e5539de`), and earlier the reverse. Nothing is lost, but the commit message
+  lane's commit about hit audio (`4fa3a85`), and earlier the reverse. Nothing is lost, but the commit message
   stops describing the contents — which is exactly what someone relies on months later. **Before committing a
   shared file, `git diff <path>` and read it**: if there are hunks you did not write, either wait, or say so in
   your commit message and name the symbols so a later `git log -S` lands somewhere that explains itself.

@@ -76,7 +76,7 @@ async function j<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOU
   if (r.status === 401) { notifyAuth(true); throw new AuthError(method !== 'GET' && !!getToken()); }
   if (!r.ok) {
     let msg = r.statusText || `HTTP ${r.status}`, body: unknown;
-    // Review MEDIUM (brx1, 222b1a81): a 400 refusal can carry `{errors: [...]}` with no singular
+    // Review MEDIUM (brx1, 83510f43): a 400 refusal can carry `{errors: [...]}` with no singular
     // `error` at all (PUT /api/pieces/:id's own shape, mirrored in mock/backend.ts) -- that used to fall
     // through to `msg`'s own default (`r.statusText`, "Bad Request"), losing the server's own words.
     try {

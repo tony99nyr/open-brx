@@ -94,8 +94,8 @@ if [ "${APK_PUBLISH:-1}" = "1" ] && [ "$OUT" = "$REPO/webapp/download" ]; then
         && echo "    release: uploaded to existing $TAG" \
         || echo "    WARNING: could not upload to $TAG; the sidecar keeps its previous url" >&2
     else
-      gh release create "$TAG" "$OUT/$NAME" --title "BRX Companion ${VERSION} (Android ${VARIANT:-debug})" \
-        --notes "Android build of the BRX Companion, the per-player phone node. Built from ${GIT_SHA}." >/dev/null 2>&1 \
+      gh release create "$TAG" "$OUT/$NAME" --title "Open BRX phone app ${VERSION} (Android ${VARIANT:-debug})" \
+        --notes "Android build of Open BRX Laser Tag, the per-player phone app. Built from ${GIT_SHA}." >/dev/null 2>&1 \
         && echo "    release: created $TAG" \
         || echo "    WARNING: could not create release $TAG; the sidecar keeps its previous url" >&2
     fi

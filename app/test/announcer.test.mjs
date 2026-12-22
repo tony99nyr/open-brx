@@ -757,7 +757,7 @@ test('death: the trade through the engine: the scream first (it interrupts my ki
   assert.ok(dk && dk.t >= ll.t + CLIP_MS[LEAD_LOST], 'then the medal');
 });
 
-// ---------- review of 7173d400 (death-wins) ----------
+// ---------- review of 54f59cc6 (death-wins) ----------
 const die = h => { h.eng.feedFrame('$HIR,4,0,19,2,60,0,0,*'); h.eng.feedFrame('$HP,0,0,0,*'); };
 const screamOf = h => h.eng._psetSounds[10].trim();
 const stopsIn = (h, from, to = Infinity) => h.writes.slice(from).filter(w => w.f === '$PLAYX,0,*' && w.t < to);

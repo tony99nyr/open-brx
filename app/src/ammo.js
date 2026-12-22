@@ -448,7 +448,7 @@ export class Ammo {
     const oldSlotReload = !!r0 && r0.swapTo != null && slot === r0.slot && slot !== r0.swapTo && prev != null && mag > prev && !ownEcho && !lcd;
     // F542 (bench 2026-11-01, Tony on 0.4.32): ALT does swap, but until the new weapon fires once the lever reloads the
     // slot that FIRED LAST, and that reload's `$ALCD` names the last-fired slot (the `$LCD` slot is the last shot's too,
-    // 644d8a89). So a rise on the other loadout slot, when that slot fired last this life, is that reload: it books on its
+    // 7890c7e4). So a rise on the other loadout slot, when that slot fired last this life, is that reload: it books on its
     // own slot and never moves the trigger, the ALT pointer or the ammo block. A round still moves the trigger below.
     const ls = this.lastShot;
     const lastFiredReload = !oldSlotReload && !ownEcho && !lcd && prev != null && mag > prev && slot < 2 && this.host.activeSlot < 2

@@ -35,7 +35,7 @@ describe('F413: match.teams validation', () => {
     await expect(b.pick({ match: { teams: ['red', 'green'] as unknown as ['red'] } })).rejects.toMatchObject({ status: 400, message: SHAPE_ERR });
   });
 
-  // Review (brx1, e8811fea): koth's own exactly-2/never-yellow rules are COMPOSE-level refusals on the
+  // Review (brx1, acfe6c69): koth's own exactly-2/never-yellow rules are COMPOSE-level refusals on the
   // real server (state.py `_merge_config`), not a thrown exception -- `ok:false` in a resolved reply,
   // the same shape a refused `time_limit_s`/`station_source` already answers with. "ok:false changes
   // nothing" (pick()'s own rollback) still applies: `config.teams` below proves it stayed at the
@@ -56,7 +56,7 @@ describe('F413: match.teams validation', () => {
     await b.pick({ pieces: { mode: 'builtin:mode:koth' } });
     const bad = await b.pick({ match: { teams: ['blue', 'yellow'] } });
     expect(bad.ok).toBe(false);
-    // Low (f) correction (brx1, cc87483f): the ALL-CAPS house style, not the technical F82/$TID
+    // Low (f) correction (brx1, 800a82c9): the ALL-CAPS house style, not the technical F82/$TID
     // sentence a raw config PUT gets -- this reaches the console through PLAY/FAVOURITES too.
     expect(bad.errors).toEqual(["YELLOW IS KING OF THE HILL'S NEUTRAL TEAM: PICK RED, BLUE OR PURPLE"]);
     expect((await b.getState()).config.teams.map(t => t.team_id), 'the refusal changed nothing').toEqual(['blue', 'red']);
@@ -92,7 +92,7 @@ describe('F413: a TEAMS change that reshapes the roster goes through the SAME re
 });
 
 describe('F415: match.hold_target_s validation', () => {
-  // Review (brx1, e8811fea): the koth-only gate and the range are COMPOSE-level checks on the real
+  // Review (brx1, acfe6c69): the koth-only gate and the range are COMPOSE-level checks on the real
   // server too (state.py `_merge_config`) -- `ok:false`, not a thrown exception, same as teams above.
   it('does not apply a hold target when the picked mode does not offer one', async () => {
     const b = new MockBackend();

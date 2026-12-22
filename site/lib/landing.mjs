@@ -136,7 +136,7 @@ ${w.pickupOnly ? '<span class="badge">Pickup only</span>' : ''}
   release(ctx) {
     const r = ctx.facts.release;
     return `<ul class="cards" data-reveal>
-<li class="card c-app"><span class="eyebrow">Android</span><span class="name">BRX Companion</span><p>The HUD. One phone per tagger, mounted on the rail. iOS builds from source.</p><dl><dt>Version</dt><dd>${esc(r.version)}</dd><dt>From</dt><dd><a href="${esc(r.releases)}">GitHub Releases</a></dd></dl><a class="btn btn-acc" href="/download/">Get the app <span class="v">v${esc(r.version)}</span></a></li>
+<li class="card c-app"><span class="eyebrow">Android</span><span class="name">Open BRX app</span><p>The HUD. One phone per tagger, mounted on the rail. iOS builds from source.</p><dl><dt>Version</dt><dd>${esc(r.version)}</dd><dt>From</dt><dd><a href="${esc(r.releases)}">GitHub Releases</a></dd></dl><a class="btn btn-acc" href="/download/">Get the app <span class="v">v${esc(r.version)}</span></a></li>
 <li class="card c-mc"><span class="eyebrow">Laptop</span><span class="name">Mission Control + brx-mcp</span><p>Clone the repository and run one command. It sets everything up and starts Mission Control.</p><pre class="term small"><span class="t-l" style="white-space:pre-wrap;word-break:break-all"><span class="t-p">$</span> git clone https://github.com/tony99nyr/open-brx\n</span>\
 <span class="t-l"><span class="t-p">$</span> cd open-brx\n</span>\
 <span class="t-l"><span class="t-p">$</span> ./start.sh\n</span>\

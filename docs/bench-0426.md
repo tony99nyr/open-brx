@@ -18,7 +18,7 @@ run works with Tony: the [`bench-session` skill](../.claude/skills/bench-session
 
 - **The APK** is `~/apk-0.4.26/brx-companion-0.4.26-android-release.apk`. Its sha256 must be
   `1e7aa24b4c5397a57bac5e464a2e36fb276cb10c148fc6430e71e9585a3473a7` (`~/apk-0.4.26/build.json`, which also
-  reads `"dirty": false` and `"git": "29c755645"`). Each phone's `versionName` reads 0.4.26. If brx3 cuts 0.4.27
+  reads `"dirty": false` and `"git": "f1c462570"`). Each phone's `versionName` reads 0.4.26. If brx3 cuts 0.4.27
   tonight, use `~/apk-0.4.27/` instead and check its `build.json` the same way.
 - **Volume 65** (`$VOL,65`) for every laptop-held gun. MC runs with `--bench-volume 65`. Never use a venue volume on
   the bench.
@@ -54,7 +54,7 @@ hardware/m5sticks3/tools/stick.py status`. Once the Stick joins MC, read its `ap
 `GET /api/state` (the serial `STATUS` line does not carry it). **Pass:** `app_ver` reads `h8-0.3+` and the first 10
 characters of that checkout's sha (`git rev-parse --short=10 HEAD`), with no `_dirty`, and MC's station list shows no
 STICK FIRMWARE TOO OLD line. **Control:** `python3 hardware/m5sticks3/tools/stick.py ports` lists the Stick before
-the flash. MC must run from a checkout at or after e6399e22b (floor h8-0.3). Before the first flash, check that one
+the flash. MC must run from a checkout at or after f8a9d3298 (floor h8-0.3). Before the first flash, check that one
 Stick on its old build appears in MC's `stations` list: a Stick below h8-0.3 shows STICK FIRMWARE TOO OLD: REFLASH IT
 in MC's station list (MC's floor is h8-0.3), and the line goes once it is reflashed. Unplug each Stick when it is
 done: an unassigned Stick on USB moved a presence reading on 2026-10-16.

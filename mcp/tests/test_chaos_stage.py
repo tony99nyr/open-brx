@@ -266,7 +266,7 @@ def test_death_mid_swap_cancels_the_bind_and_revive_starts_on_slot_zero():
         await _settle_all(st)
         assert st.active_slot == 0
 
-        st._inject_rx("$BUT,0,1,*"); st._inject_rx("$BUT,0,0,*")   # F445 (3d07b60f): the gun takes ALT only after a pull
+        st._inject_rx("$BUT,0,1,*"); st._inject_rx("$BUT,0,0,*")   # F445 (ea855883): the gun takes ALT only after a pull
         st._inject_rx("$BUT,1,1,*")                  # ALT pressed: a swap starts
         await _settle_all(st)
         assert st.switching is not None, "the swap is in flight"

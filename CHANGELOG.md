@@ -6,7 +6,7 @@ change.
 
 ## Versions
 
-- **The phone app** (the BRX Companion) has a semantic version, today 0.4.x, in `app/package.json`. The download
+- **The phone app** (Open BRX Laser Tag) has a semantic version, today 0.4.x, in `app/package.json`. The download
   page always names the newest build. From 0.4.6 on, a new build installs over the old one.
 - **Mission Control and brx-mcp** have no separate releases. Run them from the same `main` commit that the phone
   app was built from. The release notes say so when a phone build needs a newer Mission Control.

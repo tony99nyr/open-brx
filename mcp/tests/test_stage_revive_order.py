@@ -1,4 +1,4 @@
-"""The stage's mirror of engine.js 0e28ddbd (revive order) where no golden trace reaches. A life is numbered when its
+"""The stage's mirror of engine.js 2dc03161 (revive order) where no golden trace reaches. A life is numbered when its
 burst is QUEUED (`_life_queued`, engine.js `_lifeSeq`); `_life` follows once the write returns. So while a held burst is
 still being written, the B5 settle window and the respawn paint already belong to the new life, as on the phone."""
 import asyncio

@@ -1117,7 +1117,7 @@ class GunStage:
         self._probe_seen: dict[str, bool] = {}
         self._probe_seq = 0
         # F542 (engine.js `_magQuery`): the one `$QUERY` in flight, {at, queued_at, why, on_reply, on_timeout}. `at` is
-        # None until the write starts. The cure's magazine read owns it; `_ask_slot` (no caller since d7194e82) shares it.
+        # None until the write starts. The cure's magazine read owns it; `_ask_slot` (no caller since 4b248d49) shares it.
         self._mag_query: dict | None = None
         self._life_ask_at: float | None = None   # engine.js `_lifeAskAt`: the last `$LIFE` probe (its `$HP` token stays open past a later `$QUERY`)
         self._operator_resync_pending: dict | None = None   # F287: `$LIFE` sent; burst waits for its `$HP`
@@ -2960,7 +2960,7 @@ class GunStage:
 
     def _life_burst_sent(self, b: dict, how: str, capped: bool = False) -> None:
         """engine.js `_lifeBurstSent`: move each timer stamped by the burst's queue time on by the time it waited."""
-        # F493 trace port (engine.js 0e28ddbd): the respawn paint a burst carries goes +1.0 s from its send, as on a normal
+        # F493 trace port (engine.js 2dc03161): the respawn paint a burst carries goes +1.0 s from its send, as on a normal
         # spawn; a burst that settles unsent lets it go from then. Only for the light generation it was queued in: a
         # teardown bumps `_light_gen` before a cancelled burst settles. The life is checked again when it paints.
         if b.get("flash") and (how == "sent" or not capped):
@@ -3404,7 +3404,7 @@ class GunStage:
 
     async def _ask_magazine(self, why: str) -> bool:
         """engine.js `_askMagazine`: send `$QUERY` alone. The callers are the cure's 'mag' step, once `$LIFE` has
-        answered `$HP` with health above 0, and `_ask_slot` (no caller since d7194e82), on a gun proved alive.
+        answered `$HP` with health above 0, and `_ask_slot` (no caller since 4b248d49), on a gun proved alive.
         Never at a gun that might be dead: see `_on_rx`'s `QUERY` frame handler for why. A dead gun's status-array
         body arrives ~2 s late and unterminated, the `$DPLAY`-shaped failure this avoids asking into.
         False when another `$QUERY` already owns the reply (`_mag_query`)."""
@@ -3438,7 +3438,7 @@ class GunStage:
             await self.write([QUERY_FRAME], q["why"], gap_ms=0, on_start=started,
                              should_send=lambda: self._mag_query is q and self.alive and self.spawned and self.connected)
         finally:
-            # engine.js 36f03987: a write that never started, refused or rejected, releases the owner now. On a real send
+            # engine.js 9bb5ba7f: a write that never started, refused or rejected, releases the owner now. On a real send
             # exception `_deliver_group`'s drop has already cleared the owner and the swap (engine.js `onBleDropped`), so only
             # a raise before the send reaches this branch.
             if self._mag_query is q and q["at"] is None:
@@ -3462,7 +3462,7 @@ class GunStage:
             q["on_timeout"]()
 
     def _ask_slot(self, why: str, on_reply: Callable[[int], None], on_timeout: Callable[[], None]) -> bool:
-        """engine.js `_askSlot` (F542): read a live gun's slot through the solicited `$LCD`. Nothing calls it since d7194e82:
+        """engine.js `_askSlot` (F542): read a live gun's slot through the solicited `$LCD`. Nothing calls it since 4b248d49:
         that slot is the slot of the LAST SHOT, not the selected one (bench 2026-10-17). False, with nothing
         sent, while the game state forbids a `$QUERY`. The caller then keeps the last confirmed slot. The stage has
         no reconcile, reconnect resync, F416 spawn check, reboot check or gun lock, so those refusals are not here."""
@@ -4245,7 +4245,7 @@ class GunStage:
         if not self_hit:   # S53 (engine.js `_revive`): at the queue, as `spawn()`; a self-hit revive is the same life
             self._smoke_clear("respawn"); self.gun_acc = None; self._acc_zero_at = None; self._smoke_hir_at = None
         self._recoil_arm("revive")   # S42 (engine.js `_revive`): a respawn resets to the weapon's crisp value
-        # F493 trace port (engine.js 0e28ddbd): the paint rides the burst and goes +1.0 s from its SEND (a death before it
+        # F493 trace port (engine.js 2dc03161): the paint rides the burst and goes +1.0 s from its SEND (a death before it
         # is due cancels it; 2026-09-19: skipped while the shield shows, since the shield IS the light). Scheduled from
         # here, a burst held behind the death scream let it reach a still-dead gun before `$SPAWN`, which cleared it. A
         # burst that is not held starts at once, so the paint goes when it did before.
@@ -4453,10 +4453,10 @@ class GunStage:
     async def _gun_take(self, life: int, g: dict, sent_ago: float = 0.0) -> None:
         """A11.7: blank + paint `after_spawn_s` after $SPAWN -- inside the burst it does not take (ladder 2026-09-04).
         Scheduled by `_after_spawn`, which runs once the burst's write RETURNS; `sent_ago` moves the timer back to the send,
-        as engine.js 0e28ddbd times `_gunTake` from a queued burst's send."""
+        as engine.js 2dc03161 times `_gunTake` from a queued burst's send."""
         lg = self._light_gen
         # `sent_ago`: how long the burst has been on the wire when `_after_spawn` runs; the take is timed from its SEND,
-        # as engine.js `_gunTake` is (0e28ddbd), not from the end of the write
+        # as engine.js `_gunTake` is (2dc03161), not from the end of the write
         await self.sleep(max(0.0, float(g.get("after_spawn_s", 2.5)) - sent_ago))
         if life != getattr(self, "_life", 0) or not self.alive or self._light_gen != lg:
             return                                   # died, respawned again or torn down before the timer
@@ -4626,7 +4626,7 @@ class GunStage:
 
     def _headset_delayed(self, seq: list, why: str, delay_s: float = HEADSET_DELAY_S, life: int | None = None) -> None:
         """engine.js `_headsetDelayed`: paint `seq` `delay_s` from now, unless a teardown (`_light_gen`) or a death came first.
-        `life`: the life this paint is for (engine.js 0e28ddbd checks `_lifeSeq` when it writes): a second respawn inside
+        `life`: the life this paint is for (engine.js 2dc03161 checks `_lifeSeq` when it writes): a second respawn inside
         the delay is a new life with its own paint. The stage's `_life` moves in `_after_spawn`, after the burst, so a
         caller passes the queue-time life (`_life_queued`, engine.js `_lifeSeq`), which the burst write does not wait for."""
         if not seq:
@@ -5028,7 +5028,7 @@ class GunStage:
         # `_solicited` to `$ALCD` and a shot landing inside the poll's window would read as OUR reply, and
         # the pull behind it would never be cleared.
         solicited = self._solicited(cmd)
-        # EFF-3 (engine.js cdd90010): an ANSWERED `$LIFE` read IS this cadence's divergence poll, whoever asked (the
+        # EFF-3 (engine.js b2be6ca5): an ANSWERED `$LIFE` read IS this cadence's divergence poll, whoever asked (the
         # cure, the spawn read-back, a pool repair, the poll). A solicited `$HP` only answers `_ask_gun`; an unanswered
         # probe stamps nothing, so the poll stays due.
         if solicited and cmd == "HP":
@@ -6038,7 +6038,7 @@ class GunStage:
             if down is None:
                 return
             await self.sleep(CALLOUT_NAME_GAP_S)
-            # F493 trace port (engine.js 0e28ddbd): a revive inside the gap ends this life, so the name word is dropped;
+            # F493 trace port (engine.js 2dc03161): a revive inside the gap ends this life, so the name word is dropped;
             # written after it, it told every gun in range that a living player was down.
             if self._life_queued != life or self.alive:
                 self._log("S57: the victim's name word dropped: a revive came first", "info")

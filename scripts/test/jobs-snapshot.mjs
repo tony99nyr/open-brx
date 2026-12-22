@@ -1,5 +1,5 @@
 // The identity fixture for scripts/lib/jobs.mjs (mcp/tests/test_test_all_jobs.py). The fixture was first written by the
-// runner as it stood before the registry (rawJobs in test-all.mjs at 17b9d4ee, through a throwaway dump with the same
+// runner as it stood before the registry (rawJobs in test-all.mjs at 96dd34dd, through a throwaway dump with the same
 // projection), so the registry's first commit proves it changed no job. After that the fixture pins every job: an
 // intended change to one is a regenerated fixture, read as a diff.
 import fs from 'node:fs';

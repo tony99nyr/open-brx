@@ -208,7 +208,7 @@ def test_a_value_the_current_rules_refuse_is_kept_invalid_not_dropped():
 
 
 def test_low_respawn_and_slot_rule_errors_are_hand_written_not_raw_uppercased():
-    """Lows (brx1 review of 222b1a81): a bad respawn `protect_s`/`weapon_delay_ms`/`station_protect_s`,
+    """Lows (brx1 review of 83510f43): a bad respawn `protect_s`/`weapon_delay_ms`/`station_protect_s`,
     or a bad `loadout_policy` slot rule, used to surface as the underlying `ValueError` blindly
     uppercased -- a raw "RESPAWN.PROTECT_S MUST BE ONE OF (0, 1, 2)" reads like a stack trace leaking a
     Python attribute path, not the house "WHAT: DO" copy every other message here already uses. Now a
@@ -358,7 +358,7 @@ def test_high1_put_with_a_valid_value_clears_invalid():
 
 
 def test_medium_attach_pieces_falls_back_a_restored_pick_naming_an_invalid_piece():
-    """MEDIUM (brx1 review of 222b1a81): `attach_pieces`'s own docstring says a session must never sit
+    """MEDIUM (brx1 review of 83510f43): `attach_pieces`'s own docstring says a session must never sit
     on a pick `POST /api/play/pick` itself would refuse to resolve -- but its ok-check only tested
     kind/post_mvp, not `invalid` (HIGH 1's own rule-drift casualty), so a RESTORED `game_pick` naming an
     invalid piece stayed picked, breaking the very rule the docstring states. Fixed by reusing

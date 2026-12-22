@@ -511,7 +511,7 @@ def test_adopting_notes_but_does_not_end_a_draft_cap_the_replayed_facts_already_
 
 
 def test_adopting_notes_a_draft_hold_target_the_replayed_facts_already_reach_not_frag_limit():
-    """Low (brx1 review of e8811fea): the adopt-orphan note named FRAG LIMIT unconditionally, even for
+    """Low (brx1 review of acfe6c69): the adopt-orphan note named FRAG LIMIT unconditionally, even for
     a koth draft whose own hold target is what the replay actually reached (the same fix as
     `resume_match`'s crossed-limit branch, above)."""
     s, net, clock, ps, before = fresh_mc_with_phones_in(2, ["m-old", "m-old"])
@@ -705,7 +705,7 @@ def test_a_resume_ignores_a_cap_only_the_t_order_replay_passes_and_a_real_cap_st
 
 
 def test_a_restart_after_a_crossed_hold_target_labels_and_records_it_correctly():
-    """Low (brx1 review of e8811fea): three bugs in one path, all frag_limit-only where koth's own
+    """Low (brx1 review of acfe6c69): three bugs in one path, all frag_limit-only where koth's own
     hold_target_s needed the same treatment.
 
     1. `_arrival_cap_recv` (F356/F363's own "did the LIVE board really cross this" check) was

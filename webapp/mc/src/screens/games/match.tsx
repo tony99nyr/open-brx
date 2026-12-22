@@ -77,7 +77,7 @@ export function MatchItem({ itemKey, pick, locked, runwayVal, pickMatch, mode, c
       // invented default that could disagree with who is on what team right now.
       return guarded(<TeamsControl teams={pick.match.teams ?? currentTeams} mode={mode} onChange={pickTeams} />);
     case 'hold':
-      // Review MEDIUM (brx1, e8811fea): NO TARGET said nothing about what it was NO TARGET *of* --
+      // Review MEDIUM (brx1, acfe6c69): NO TARGET said nothing about what it was NO TARGET *of* --
       // the same leading label TEAMS already carries.
       if (isOwnershipScored(mode)) {
         // Domination: the target is hill points, not a time.

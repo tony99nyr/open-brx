@@ -7,7 +7,7 @@ not recognise, must select everything, never a guess that quietly skips a job. T
 one invariant mcp/tests/test_suite_registry.py's registration test cannot check on its own: every job that
 exists can actually be reached by some rule here (see test_every_job_is_reachable_by_changed below).
 
-An independent review of the first cut (d93f0f24) found two HIGHs, both about missed cross-directory readers
+An independent review of the first cut (6ba5d798) found two HIGHs, both about missed cross-directory readers
 and edges, fixed here:
   - HIGH: the selector only mapped a changed path to jobs in the SAME tree. In fact about 40 mcp/tests files
     read app/ or webapp/mc/ sources (test_contract_generated, test_stage_mirror, test_suite_registry), and

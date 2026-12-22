@@ -90,7 +90,7 @@ export interface Api {
   /** `fallbacks` is only present when `value` was sent for a PICKED piece (the one case that recomposes
    *  the config) -- mirrors `mcp/brx_mcp/mc/routes/config_game.py pieces_update` exactly. Omit `value` entirely for a
    *  name/note-only edit; sending it unchanged is indistinguishable, server-side, from sending it
-   *  changed, and recomposes the config either way. Review MEDIUM (brx1, 222b1a81): a value that fails
+   *  changed, and recomposes the config either way. Review MEDIUM (brx1, 83510f43): a value that fails
    *  to COMPOSE refuses outright (a 400 the caller catches) and saves NOTHING -- never an `ok:false`
    *  in a 200, which used to still commit the piece and the config it composed. */
   updatePiece(id: string, p: { name?: string; note?: string; value?: Record<string, unknown> }):

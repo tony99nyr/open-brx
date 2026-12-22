@@ -489,7 +489,7 @@ test('S57 control: with no revive the DOWN word follows the DOWN_BY', async () =
   assert.ok(idx(w, DOWN_ME) > idx(w, DOWN_BY));
 });
 
-// Revive order review r1 (Codex on a9551cb4). The flash a queued burst carries is armed only for the life and the light
+// Revive order review r1 (Codex on d5308c49). The flash a queued burst carries is armed only for the life and the light
 // generation it was queued in: a teardown (link drop, match end) cancels it. Its timer checks the life again when it
 // writes, so a second respawn inside the 1.0 s never gets the first life's flash.
 const count = (w, frame) => w.filter(([, f]) => f === frame).length;
@@ -539,7 +539,7 @@ test('review r1: two respawns inside 1 s: exactly one flash, for the second life
   assert.ok(b.indexOf(FLASH) > b.indexOf(SPAWN) && b.indexOf(SPAWN) >= 0, 'the flash is life B\'s, after its $SPAWN');
 });
 
-// Opus round 2 (on dadec4f4): the A11.7 gun take (`_gunTake`) ran `after_spawn_s` from the revive CALL. With the burst
+// Opus round 2 (on c98e51af): the A11.7 gun take (`_gunTake`) ran `after_spawn_s` from the revive CALL. With the burst
 // queued it landed about 1.3 s after `$SPAWN`, where the bench ladder says the spawn animation's breathing overwrites
 // it (only +2.0 s holds). A queued burst now carries the take, timed from its send.
 const TAKE = golden.gun.take, TAKE_MS = Math.round((golden.gun.after_spawn_s || 2.5) * 1000);

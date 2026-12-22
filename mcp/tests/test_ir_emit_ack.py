@@ -1,7 +1,7 @@
 """F538: `ir-emit` must read the emitter's ack and say when the board sent the wrong word.
 
 `--repeat 4 --gap 600` landed 0/4 hits on 2026-10-16 while single shots landed 4/4. An `ir_emit.ino` older than
-the TXN gap (c69206a21) reads the gap as more bits and sends a longer, garbled word, and its ack says so
+the TXN gap (e139b66c5) reads the gap as more bits and sends a longer, garbled word, and its ack says so
 (`bits=29` for a 25-bit word). The old host check could not tell that from a new board still mid-run.
 Plain-function style (no pytest); the bridge is faked, so nothing here touches a serial port.
 """

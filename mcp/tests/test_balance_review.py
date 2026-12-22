@@ -2665,7 +2665,7 @@ def test_the_kit_engine_fires_the_leaked_round_at_the_held_rung():
 
 
 def test_the_phone_chain_pace_matches_the_app_tick():
-    # 2cc490e63: the phone loads a chain in hand one shell a tick at most, so the sheet's stated pace is the app's tick
+    # 6ad60b0c6: the phone loads a chain in hand one shell a tick at most, so the sheet's stated pace is the app's tick
     app = (pathlib.Path(__file__).resolve().parents[2] / "app" / "src" / "app.js").read_text()
     tick = re.search(r"setInterval\(\(\) => \{[^\n]*\bengine\.tick\(\);[^\n]*\}, (\d+)\);", app)
     assert tick, "app.js no longer ticks the engine with a literal interval"

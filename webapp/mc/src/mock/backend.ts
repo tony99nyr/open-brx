@@ -907,7 +907,7 @@ export class MockBackend implements Api {
       else unplaced.push(p);
     }
     for (const p of unplaced) p.team_id = this.leastCountTeam();
-    // The even re-split (brx1 review of e8811fea) fires only when the team COUNT changed, or on a one-team
+    // The even re-split (brx1 review of acfe6c69) fires only when the team COUNT changed, or on a one-team
     // fault. A colour-only change and an edit that leaves the set alone never rebalance an operator's split.
     if (countChanged || this.oneTeamFault()) this.rebalanceSides();
   }
@@ -1805,7 +1805,7 @@ export class MockBackend implements Api {
    *  changed, exactly as this checks `p.value !== undefined`, never comparing against the old value
    *  itself (the server cannot tell "sent but unchanged" from "sent and changed" either).
    *
-   *  Review MEDIUM (brx1, 222b1a81): a value that passes `checkPieceValue`'s own shape check can still
+   *  Review MEDIUM (brx1, 83510f43): a value that passes `checkPieceValue`'s own shape check can still
    *  fail to COMPOSE (a bench-gate rule, a cross-field conflict) -- this used to save the piece and
    *  commit the config regardless, reporting `ok:false` in a 200. The server refuses outright and saves
    *  NOTHING; test-compose the checked value before committing anything, so a refusal here rolls back
@@ -1890,7 +1890,7 @@ export class MockBackend implements Api {
         // one number a player cannot have none of (0 HP is not "hardcore", it is dead on arrival).
         const RANGE = { max_hp: [1, 255], max_armor: [0, 255], max_shield: [0, 255] } as const;
         const keys = ['max_hp', 'max_armor', 'max_shield'] as const;
-        // Review Low (brx1, 222b1a81): `Number(v[k])` coerced a STRING ("45") into a passing integer --
+        // Review Low (brx1, 83510f43): `Number(v[k])` coerced a STRING ("45") into a passing integer --
         // the server's own equivalent (state.py `_check_loadout`'s `overrides.max_hp`/`max_armor`)
         // checks the RAW value's type first (`isinstance(v, bool) or not isinstance(v, int)`); the raw
         // type check here is `typeof n !== 'number'`, which a string OR a boolean both fail outright.

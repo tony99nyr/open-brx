@@ -2430,7 +2430,7 @@ class Session:
             if pid:
                 try:
                     piece = store.get(pid)
-                    # MEDIUM (brx1 review of 222b1a81): `_usable` also refuses `invalid` (HIGH 1) -- a
+                    # MEDIUM (brx1 review of 83510f43): `_usable` also refuses `invalid` (HIGH 1) -- a
                     # bare kind/post_mvp check here left a RESTORED pick free to sit on a piece a fresh
                     # `POST /api/play/pick` would itself refuse to resolve, the exact thing this
                     # method's own docstring says never happens.
@@ -2513,7 +2513,7 @@ class Session:
           3. **Rebalance to a spread <= 1 whenever the team COUNT changed** (Tony, 2026-09-27; it first
              fired on any change of the declared set, count or colours: an explicit `{"teams": [...]}` PUT or
              a mode switch to a set of a different size) --
-             Tony's decision (brx1 review of e8811fea): the OLD rule only rebalanced on
+             Tony's decision (brx1 review of acfe6c69): the OLD rule only rebalanced on
              `one_team_fault()` (everyone crammed onto ONE team), so a 2-team 4/4 roster growing a
              third team gave 4/4/0 -- every existing player's team was ALREADY legal in the bigger
              set, so step 1 left them exactly where they were, and nobody was on only one side for
@@ -2848,7 +2848,7 @@ class Session:
             self.config_warnings.append(notice)          # round-3 MERGE-4: never a silent re-fit
         if self._policy_notice:
             self.config_warnings.append(self._policy_notice)     # A10: the host sees the overwrite
-        # Low (brx1 review of e8811fea, F415): a hold target at or past the time limit can never fire --
+        # Low (brx1 review of acfe6c69, F415): a hold target at or past the time limit can never fire --
         # the clock always ends the match first, and `game_brief()`'s own "FIRST TO HOLD ... WINS" copy
         # would be a promise the config cannot keep. A config error would refuse the pick outright; this
         # is playable (the clock still ends it, exactly as a mode with no target does), so it is a
@@ -5045,7 +5045,7 @@ class Session:
                                            t_match_s=max(0, (now - go) // 1000)))
         elif scorer.limit_reached_t is not None:
             scorer.set_end(scorer.limit_reached_t)
-            # Low (brx1 review of e8811fea): this used to say frag_limit and FRAG LIMIT unconditionally,
+            # Low (brx1 review of acfe6c69): this used to say frag_limit and FRAG LIMIT unconditionally,
             # so a koth match whose HOLD TARGET was reached while MC was down resumed mislabelled.
             hold_ended = scorer.win_by == "objective"
             self.end_reason = "hold_target" if hold_ended else "frag_limit"
@@ -5064,7 +5064,7 @@ class Session:
         if self.in_play():
             # The restored powerup schedule is adopted NOW, not on the first tick, in EVERY branch that leaves the match
             # in play (an adopted match and an old untimed one too, Opus review): between the two the console showed a
-            # powerup station with no item state (CI red at a501537f, the T2 restart guard), and the snapshot written
+            # powerup station with no item state (CI red at f17115f9, the T2 restart guard), and the snapshot written
             # just below carried no schedule, so a second crash before the first tick lost a taken item for good. The
             # station pushes it makes go nowhere until the stations say hello again, which is when they are re-told.
             self.powerup_ledger.tick(now)
@@ -5186,7 +5186,7 @@ class Session:
         # adopted match is never ended by MC on it (see `tick()` and `_on_frag_limit`) — the phones end
         # themselves, or the operator presses END.
         if scorer.limit_reached_t is not None:
-            # Low (brx1 review of e8811fea): named FRAG LIMIT unconditionally, even for an adopted
+            # Low (brx1 review of acfe6c69): named FRAG LIMIT unconditionally, even for an adopted
             # koth draft whose own hold target was what the replay actually reached.
             if scorer.win_by == "objective":
                 label = "SCORE TARGET" if self.config.get("mode") in OWNERSHIP_SCORED_MODES else "HOLD TARGET"
@@ -6021,7 +6021,7 @@ class Session:
         frag cap -- the moment the live scorer's whistle blew. None when they never do (or no cap is set).
         A scratch scorer with no callbacks, so nothing is cued, fed or ended.
 
-        F415 (Low, brx1 review of e8811fea): this used to be `kills`/`frag_limit` only, so a koth match's
+        F415 (Low, brx1 review of acfe6c69): this used to be `kills`/`frag_limit` only, so a koth match's
         own `hold_target_s` could never be CONFIRMED here -- `_build_scorer`'s `derive_cap` check reads
         "no `cap_recv`" as "the t-order replay passed the cap only in passing" (F356/F363's own kills
         edge case) and wipes a REACHED limit rather than risk announcing one the live board never truly

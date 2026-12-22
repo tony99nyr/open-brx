@@ -44,7 +44,7 @@ for players), follow *Public release* below first.
 Builds before 0.4.6 were signed with a test key, and Android refuses an update across different keys.
 From 0.4.6 on, a new release installs over the old one.
 
-1. **Uninstall** "BRX Companion" (long-press the icon, then Uninstall). Uninstalling clears the app's saved
+1. **Uninstall** "Open BRX" ("BRX Companion" up to 0.4.50) (long-press the icon, then Uninstall). Uninstalling clears the app's saved
    settings, so the player rejoins the game Wi-Fi's Mission Control once, which is the normal join.
 2. Install `app-v<version>` from the releases page. Allow "install unknown apps" for the browser if Android asks.
 3. Open it once and grant Bluetooth and Nearby devices when asked.

@@ -1,6 +1,6 @@
 // ARCH-4: what each MC message writes to or erases from the Stick's saved state, and in what order
 // (station_controller.h). Every expected trace below was read off mc_link_glue.h's mcHandleFrame and
-// mcClearSavedLock / mcSaveLockIfDue as they stood before the move (85373b0b), so these tests pin the
+// mcClearSavedLock / mcSaveLockIfDue as they stood before the move (6f4e7b33), so these tests pin the
 // behaviour the Stick had, not a new one. FakeStation writes the same "brxmc" keys the glue's mc*
 // functions write, into a FakePrefs, and records every call in order.
 // Build + run: g++ -std=c++17 -I.. test_controller.cpp -o /tmp/tctl && /tmp/tctl
@@ -528,7 +528,7 @@ static void test_fill_status_matches_the_glue_heartbeat() {
   CHECK(fill_status(link, 2000, true, 7, 0).assoc == "muster");
 }
 
-// Review of 320e667f: four decisions the first tests did not pin.
+// Review of cd86b7c0: four decisions the first tests did not pin.
 
 // The lock running out clears its snapshot from flash, or a reboot would restore a dead lock.
 static void test_the_lock_running_out_clears_the_snapshot() {

@@ -4,7 +4,7 @@
 14-17. Steps 10-12b, 13b and 13c did not run. Do not run from this sheet: the unrun steps, and the repeats of 8b
 and 16 (11.8), are in [`bench-rebench-2026-10-04.md`](bench-rebench-2026-10-04.md).
 The `bench-plan.md` Group and GAMES CHECK sections this sheet cites were removed on 2026-10-13. To read them, run
-`git show 5280d67e:docs/bench-plan.md`.
+`git show 9c28c400:docs/bench-plan.md`.
 
 Updated: 2026-09-29. One of three independent sheets for today; the index is [`bench-plan.md`](bench-plan.md) →
 *Part 3*. The other two are [`bench-stick-2026-09-29.md`](bench-stick-2026-09-29.md) and
@@ -40,7 +40,7 @@ powerup station.
 
 1. Tony turns on wireless debugging on the three Pixels and reads out each `ip:port`. Then run
    `adb connect <ip:port>` for each one.
-2. Install the unpublished, release-signed 0.4.16 APK on all three (built from `release/app-0.4.16` at `6a435152`,
+2. Install the unpublished, release-signed 0.4.16 APK on all three (built from `release/app-0.4.16` at `f1d70154`,
    not on `main`): `adb -s <ip:port> install -r ~/apk-0.4.16/brx-companion-0.4.16-android-release.apk`. Log each phone's version:
    `adb -s <ip:port> shell dumpsys package com.openbrx.companion | grep versionName`.
 3. Start MC from the latest `main`, with no match ARMED or LIVE anywhere, detached from the agent shell (a harness

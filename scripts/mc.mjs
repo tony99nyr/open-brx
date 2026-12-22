@@ -156,7 +156,7 @@ const redactors = [child.stdout, child.stderr].map(stream => {
 });
 child.on('error', error => fail(error.message));
 // Registered as soon as MC runs: a stop during start-up must not kill the launcher before it can stop MC.
-// Stop MC gracefully first: POST /api/shutdown (brx3, a23d8b2f) lets uvicorn stop and the lifespan write the session
+// Stop MC gracefully first: POST /api/shutdown (brx3, e5573e38) lets uvicorn stop and the lifespan write the session
 // snapshot, then MC exits 0. Only if that fails or MC is still up 5 s later does the launcher kill it. On Windows
 // child.kill() is a hard TerminateProcess that skips every Python handler, so without this a Stop lost up to 2 s of
 // edits (the debounced snapshot). The token is the one in MC's own printed URL; with --no-auth MC accepts loopback.

@@ -1,7 +1,7 @@
 # Privacy policy
 Last verified: 2026-12-20
 
-This policy covers the BRX Companion phone app and Mission Control, the laptop program, both from the Open BRX
+This policy covers the Open BRX Laser Tag phone app and Mission Control, the laptop program, both from the Open BRX
 project. Open BRX is free, open-source software. It has no accounts, no ads, no analytics and no tracking.
 
 ## What the developer receives

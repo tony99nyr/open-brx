@@ -211,7 +211,7 @@ test('ARCH-2: a weapon switch inside REDEPLOYED replaces the card, and no reader
   assert.equal(h.eng.state().presented.lanes.heroUntil, k + LANE_HERO_MS, 'and the engine does not hold it open behind an unseen card');
 });
 
-// Review r1 (Codex sol, 07c58537): REDEPLOYED ended at the PLANNED trigger time (`tp.due`), so a card could fade with the
+// Review r1 (Codex sol, 6958a698): REDEPLOYED ended at the PLANNED trigger time (`tp.due`), so a card could fade with the
 // trigger still held. It now follows the trigger going live (`_triggerLive`, after the burst reached the gun), and a cap
 // (`_redeployUntil`: LIFE_BURST_HOLD_MAX_MS plus the weapon delay's own end, from the send or the revive) keeps it from hanging.
 const CAP = E.LIFE_BURST_HOLD_MAX_MS + Math.max(1700, RP.trigger_ms + 400);
@@ -468,7 +468,7 @@ test('ARCH-2 gate: an ACTIVE bubble drawn late (renders paused, as a busy phone)
   for (const [t, up, tk] of seen) if (t >= until) { assert.equal(up, false, `the bubble is fading or gone at ${t - until} ms past the engine's end`); assert.equal(tk, null); }
 });
 
-// Gate fix r1 (Codex, 2ac71a1b): the bubble `_cardTick` had not seen yet was read off the shared `moment` slot. A hit
+// Gate fix r1 (Codex, 53af7ce0): the bubble `_cardTick` had not seen yet was read off the shared `moment` slot. A hit
 // overwrote it (the takeover was lost, the bubble faded early, a kill card could draw beside it), and a lethal self-hit
 // revive left it (the PREVIOUS weapon's ACTIVE card reopened in the new life). The card has its own record now.
 /** ALT, then on to the tick where the swap ran out before `_cardTick` saw the bubble (the span is closed). */

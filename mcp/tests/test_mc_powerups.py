@@ -949,7 +949,7 @@ def test_an_evicted_phone_never_takes_a_powerup():
 
 
 def test_a_resumed_match_shows_its_powerup_items_before_the_first_tick():
-    """brx1's CI red at a501537f (chaos stations-mixed seed 1, the T2 restart guard): the restored schedule was adopted
+    """brx1's CI red at f17115f9 (chaos stations-mixed seed 1, the T2 restart guard): the restored schedule was adopted
     only on the first tick after an MC restart, so between the resume and that tick the console showed a powerup
     station with no item state at all (item_available None). The resume now adopts it at once."""
     import pathlib

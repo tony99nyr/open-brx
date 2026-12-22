@@ -253,7 +253,7 @@ class Lane:
 def _wait_ref_gone(t: Lane, id_: str, timeout_s: float = 60):
     """A lander writes the landed result BEFORE it deletes land/<id> (no window with the ref gone and no result), and
     `wait` returns on the result. When the lander is another process, wait for the delete itself (CI, 2026-10-11,
-    3d92d497: a slow runner checked the refs in that gap). Polls the condition, not a pid: a zombie or a reused pid
+    ee7d945d: a slow runner checked the refs in that gap). Polls the condition, not a pid: a zombie or a reused pid
     would lie."""
     deadline = time.time() + timeout_s
     while f"refs/heads/land/{id_}" in t.remote_refs() and time.time() < deadline:
@@ -2623,7 +2623,7 @@ def test_me_a_changed_package_lock_is_installed_in_the_scratch_tree_not_linked()
 
 
 def test_an_old_git_is_refused_with_the_fix():
-    """brx1's check of 702fb334: `git merge-tree --write-tree` needs git 2.38+, and Apple's git can be older."""
+    """brx1's check of 87ab332d: `git merge-tree --write-tree` needs git 2.38+, and Apple's git can be older."""
     with Lane() as t:
         for old in ("git version 2.37.1 (Apple Git-137.1)", "git version 1.9.0"):
             r = t.land("status", env=t.env(LAND_FAKE_GIT_VERSION=old))

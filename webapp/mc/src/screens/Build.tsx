@@ -132,7 +132,7 @@ export function Build() {
       const valueChanged = JSON.stringify(editing.draft.value) !== JSON.stringify(editing.initial.value);
       const saved = editing.action === 'create'
         ? await run(() => api.createPiece({ kind, name: editing.draft.name, note: editing.draft.note, value: editing.draft.value }))
-        // Review MEDIUM (brx1, 222b1a81): a value that fails to compose now refuses outright (a thrown
+        // Review MEDIUM (brx1, 83510f43): a value that fails to compose now refuses outright (a thrown
         // 400 `{errors}`, saving nothing) rather than answering `ok:false` in a 200 -- `run()` alone
         // catches it and puts the server's own words in the error strip, the same as any other refusal.
         : await run(() => api.updatePiece(editing.base.piece_id, {

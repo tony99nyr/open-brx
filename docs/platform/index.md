@@ -37,7 +37,7 @@ Mission Control runs on the laptop. It sees every tagger's headset, battery and 
 
 ### Your phone, on the tagger.
 
-The BRX Companion holds the Bluetooth link to one tagger and shows what the tagger cannot: health and armour, ammo and reserve, the clock, the weapon in hand, who is on the net. It picks the loadout, calls the hits, and tells you when you redeploy.
+The Open BRX app holds the Bluetooth link to one tagger and shows what the tagger cannot: health and armour, ammo and reserve, the clock, the weapon in hand, who is on the net. It picks the loadout, calls the hits, and tells you when you redeploy.
 
 ![Live HUD: health, rounds, the match clock, weapons hot](/shots/hud-live.jpg)
 
@@ -107,7 +107,7 @@ A King of the Hill or Domination point is presence: a spare phone or an M5StickS
 
 ### A tagger, a headset, a phone and a mount.
 
-Everything a player carries. The tagger and headset are stock Battle Company BRX. The phone is an Android phone or an iPhone with Bluetooth, running the BRX Companion. The mount is an ordinary rail phone clamp. The tagger firmware stays exactly as it shipped.
+Everything a player carries. The tagger and headset are stock Battle Company BRX. The phone is an Android phone or an iPhone with Bluetooth, running the Open BRX app. The mount is an ordinary rail phone clamp. The tagger firmware stays exactly as it shipped.
 
 ![The kit laid out: BRX tagger, headset, phone with the HUD, and the rail mount](/photos/kit.jpg)
 
