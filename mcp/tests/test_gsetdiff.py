@@ -163,3 +163,13 @@ def test_main_requires_at_least_two_positional_arguments():
     out, err, code = _run_main(["only_one.log"])
     assert code == 2
     assert "python -m brx_mcp.gsetdiff <capA.log> <capB.log>" in err
+
+
+def test_split_frame_preserves_empty_last_field():
+    assert G.split_frame("$GSET,1,2,,*") == ["$GSET", "1", "2", ""]
+    assert G.split_frame("$GSET,1,2,,,*") == ["$GSET", "1", "2", "", ""]
+
+
+def test_split_frame_normal_frame():
+    assert G.split_frame("$GSET,1,2,3,*") == ["$GSET", "1", "2", "3"]
+    assert G.split_frame("$PING,*") == ["$PING"]
