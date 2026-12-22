@@ -16,6 +16,11 @@ from pathlib import Path
 from .btsnoop import extract_att, parse_btsnoop, reconstruct_frames
 
 
+def split_frame(frame: str) -> list[str]:
+    """Split a frame on commas after removing only the single ',*' terminator."""
+    return frame.removesuffix(",*").split(",")
+
+
 def config_frames(path: str, cmd: str) -> list[str]:
     frames = reconstruct_frames(extract_att(parse_btsnoop(path)))
     return [f["raw"] for f in frames
@@ -51,7 +56,7 @@ def main() -> None:
         return
 
     # token-by-token comparison of the FIRST frame from each capture
-    rows = [(n, frame.rstrip("*").rstrip(",").split(",")) for n, frame in usable]
+    rows = [(n, split_frame(frame)) for n, frame in usable]
     width = max(len(toks) for _, toks in rows)
     names = [n for n, _ in rows]
 

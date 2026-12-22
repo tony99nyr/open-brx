@@ -764,6 +764,7 @@ async def _fieldstart(addresses: list[str], volume: int = 69,
     def cfg(tid):
         return [f for f in plans[tid].arm if not f.startswith("$PLAY,VA81")]
 
+    live = False
     try:
         # Connect inside the try so a partial failure still disconnects the
         # taggers already connected (fieldstart ends by disconnecting anyway).
@@ -778,9 +779,7 @@ async def _fieldstart(addresses: list[str], volume: int = 69,
         await asyncio.sleep(2.8)
         await asyncio.gather(*(push(a, plans[t].spawn) for a, _, t in players))
         print("--- ALL LIVE", file=sys.stderr)
-        print("\n*** HOST DISCONNECTED — taggers are on their own ***\n"
-              "Go play out of range, then run:  python -m brx_mcp fieldresults <addrs...>",
-              file=sys.stderr)
+        live = True
     finally:
         # Always release every open link — the whole point is to leave the
         # taggers running standalone, and on failure we must not leak sessions.
@@ -789,6 +788,10 @@ async def _fieldstart(addresses: list[str], volume: int = 69,
                 await mgr.disconnect(alias)
             except Exception:  # noqa: BLE001
                 pass
+        if live:
+            print("\n*** HOST DISCONNECTED — taggers are on their own ***\n"
+                  "Go play out of range, then run:  python -m brx_mcp fieldresults <addrs...>",
+                  file=sys.stderr)
 
 
 async def _fieldresults(addresses: list[str], listen_s: int = 12) -> None:

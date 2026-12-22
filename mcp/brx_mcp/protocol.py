@@ -310,7 +310,7 @@ def validate_frame(command: str) -> str | None:
 
 def command_name(command: str) -> str:
     """Extract the command word: '$GLED,1,...,*' -> 'GLED'."""
-    body = command.lstrip("$")
+    body = command.removeprefix("$")
     # Gen1 replies can be prefixed, e.g. $!DFP,PONG,*
     if body.startswith("!"):
         parts = body.split(",")
