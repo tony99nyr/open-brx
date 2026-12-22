@@ -2,6 +2,7 @@ node_modules/
 /android/
 /ios/
 www/app.js
+www/licences.txt
 dist/
 .gradle/
 *.log

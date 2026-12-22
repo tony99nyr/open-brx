@@ -6,6 +6,8 @@ and reporting to **Mission Control** over the field Wi‑Fi. This is the *node* 
 [`docs/spec/node.md`](../docs/spec/node.md) (contracts A6): the game engine, the **Phone HUD v2**
 (landscape, rail-mounted), and the M‑NET wire.
 
+The app builds `www/licences.txt` for offline reading from the diagnostics panel.
+
 **Why native, not a web app:** iOS has no Web Bluetooth, and Android Chrome needs `chrome://flags`
 that never stick. See [`../docs/adr/0001-companion-rider-architecture.md`](../docs/adr/0001-companion-rider-architecture.md).
 
