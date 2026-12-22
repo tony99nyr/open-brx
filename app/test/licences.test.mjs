@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'nod
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { productionPackages, npmNotices, generateLicences, nativeNotice } from '../scripts/gen-licences.mjs';
+import { productionPackages, npmNotices, generateLicences, nativeNotice } from '../scripts/licences.mjs';
 import { openLicences, closeLicences } from '../src/hud/diag.js';
 import { Hud } from '../src/hud/hud.js';
 
@@ -52,8 +52,8 @@ test('every Mission Control production package is in its notice', () => {
   const lock = JSON.parse(readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
   const output = generateLicences({ root });
   for (const { key, version } of productionPackages(lock)) {
-    const pkg = JSON.parse(readFileSync(path.join(root, key, 'package.json'), 'utf8'));
-    assert.ok(output.includes(`${pkg.name} ${version}\nLicence:`), key);
+    const name = key.split('node_modules/').pop();   // from the lockfile: CI's phone job installs only app/
+    assert.ok(output.includes(`${name} ${version}\nLicence:`), key);
   }
 });
 
