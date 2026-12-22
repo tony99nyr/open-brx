@@ -1,29 +1,31 @@
 # Store listing draft (Google Play and the App Store)
 
-Updated: 2026-12-20. A draft for Tony. Nothing here is submitted. The privacy policy is the site page
+Updated: 2026-12-22. A draft for Tony. Nothing here is submitted. The privacy policy is the site page
 [`docs/platform/privacy.md`](../platform/privacy.md), served at `https://open-brx.iamrossi.workers.dev/privacy/`.
 The steps of a store build are in [`app/RELEASING.md`](../../app/RELEASING.md).
 
+## The store name
+
+**Open BRX Laser Tag** in both stores (18 characters; both allow 30). The label under the icon is **Open BRX**
+(`appName` in `app/capacitor.config.json`). Tony chose it on 2026-12-22.
+
+The risk: both stores can refuse another company's brand in an app name without permission (Apple guidelines
+4.1(c) and 5.2.1, and the Google Play impersonation and intellectual-property policies), and "BRX" is Battle
+Company's product name. If a store refuses it, list the app as **Open Laser Tag**, and name BRX only in the
+description as "for Battle Company BRX taggers". The display name can change later. The package id
+`com.openbrx.companion` and the bundle id are fixed by the first upload.
+
 ## Open decisions for Tony
 
-1. **The store name.** The app is "BRX Companion" today. Both stores refuse another company's brand in an app name
-   without permission: Apple guidelines 4.1(c) and 5.2.1, and the Google Play impersonation and intellectual-property
-   policies. "BRX" is Battle Company's product name. Choose one:
-   - ask Battle Company for written permission to use "BRX" (the 2026-09-18 email thread is open);
-   - list as **Open BRX Companion**, with the risk above unchanged;
-   - list under a name with no "BRX" in it, for example **Laser Tag Companion (Open BRX)**, and name BRX only in
-     the description as "for Battle Company BRX taggers".
-   The package id `com.openbrx.companion` and the bundle id are fixed by the first upload. The display name can
-   change later.
-2. **The Data safety answers** (Google Play), below: option A or option B.
-3. **The support contact.** Both stores show a support link, and Apple requires one. Draft: the GitHub issues page.
+1. **The Data safety answers** (Google Play), below: option A or option B.
+2. **The support contact.** Both stores show a support link, and Apple requires one. Draft: the GitHub issues page.
    Apple and Google can also show a developer email publicly. Choose whether to give one.
 
 ## Short description (Google Play, 80 characters or fewer)
 
 > Run open-source laser tag games on your BRX tagger: HUD, game modes, loadouts.
 
-(79 characters. Count again after a name change.)
+(79 characters)
 
 ## Subtitle (App Store, 30 characters or fewer)
 
@@ -31,7 +33,7 @@ The steps of a store build are in [`app/RELEASING.md`](../../app/RELEASING.md).
 
 ## Full description
 
-> The BRX Companion is the phone half of Open BRX, a free, open-source way to run laser tag games on Battle Company
+> Open BRX Laser Tag is the phone half of Open BRX, a free, open-source way to run laser tag games on Battle Company
 > BRX taggers. Mount the phone on the tagger's rail. The app connects to the tagger over Bluetooth, sets it up for
 > the game, and shows a heads-up display while you play.
 >

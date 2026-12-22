@@ -458,7 +458,7 @@ and changes nothing locally. The station changes only when MC answers (a powerup
 {available:true, ...}`, which clears a shown `taker`). With no MC link, or with `ACTIONS OFF`, the screen says
 RESET NEEDS MISSION CONTROL.
 
-**ACTIONS gate.** MC accepts `station_action` since A56 landed (`f3fe3cf6`), so `ACTIONS` defaults to
+**ACTIONS gate.** MC accepts `station_action` since A56 landed (`c60b5cc6`), so `ACTIONS` defaults to
 **ON**. An older MC (before A56) counts the kind toward its per-socket malformed-frame quarantine, so set `ACTIONS OFF`
 against one. With it off, RESET and a CLAIM's "taken" report are never sent to MC, though RESET's
 local confirm flow and a CLAIM's local award (the advert's `taker` byte) still work the same.

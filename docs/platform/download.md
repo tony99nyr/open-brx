@@ -1,7 +1,7 @@
 # Download
 Last verified: 2026-12-20
 
-The BRX Companion is the phone app that rides each tagger. Mission Control and brx-mcp are one Python package for the laptop.
+Open BRX Laser Tag is the phone app that rides each tagger. Mission Control and brx-mcp are one Python package for the laptop.
 
 ## Android
 

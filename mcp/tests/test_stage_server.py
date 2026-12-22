@@ -102,7 +102,7 @@ def test_the_control_point_reload_and_ammo_actions_through_the_api():
         # The fake gun's `$ALCD` replies to the spawn's `$AMMO` wait in its queue until the fixed clock passes their
         # 40 ms delay. Flush them now (as `flush_fake_ammo` does in test_stage_mirror), or the next write after the
         # clock jump below drains a full magazine over the injected report and the lever has nothing to reload
-        # (CI on main f11c8c4a8, 2026-12-21, under load).
+        # (CI on main fb5805954, 2026-12-21, under load).
         t[0] += 0.1
         c.mgr.pump()
         c.get("/api/state")   # its `poll()` takes the replies in

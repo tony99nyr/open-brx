@@ -449,7 +449,7 @@ await step('select ALPHA, tap the Suppressor card → TRYING chip pulses', async
   await mc.locator('div[role="button"]:has-text("ALPHA")').first().click();
   await mc.locator('div[role="button"][aria-label*="Suppressor"]').first().click();
   await until(async () => (await mc.locator('text=TRYING SUPPRESSOR').count()) > 0, 6000, 'TRYING chip');
-  // The chip sits in a no-wrap wrapper span since 88b4d202, and the wrapper's text also starts with TRYING.
+  // The chip sits in a no-wrap wrapper span since ad1b5ade, and the wrapper's text also starts with TRYING.
   // Read the innermost span: that is the chip that carries the pulse.
   const a = await mc.evaluate(() => { const el = [...document.querySelectorAll('span')].find(x => x.textContent.startsWith('TRYING') && !x.querySelector('span')); return el ? getComputedStyle(el).animationName : null; });
   expect(a && a !== 'none', 'TRYING chip has no pulse animation');
@@ -495,7 +495,7 @@ await step('diag panel: SHARE LOG ships to MC; PANIC is gone (player-side panic 
   expect((await hudA.locator('button:has-text("PANIC")').count()) === 0, 'HUD diag must not offer PANIC');
   await hudA.click('button:has-text("SHARE LOG")');
   await until(async () => (await hudA.evaluate(() => window.brx.log.join(' '))).includes('log sent to MC'), 6000, 'log queued to MC');
-  await hudA.click('[data-act="onCloseDiag"]');   // F122 (28c9e768) renamed CLOSE ✕ to CLOSE: find the control by its action
+  await hudA.click('[data-act="onCloseDiag"]');   // F122 (e6728826) renamed CLOSE ✕ to CLOSE: find the control by its action
   await until(async () => (await hudA.locator('button:has-text("SHARE LOG")').isVisible().catch(() => false)) === false, 4000, 'diag panel closed');
 });
 await step('END TRY-OUT clears the panel', async () => {

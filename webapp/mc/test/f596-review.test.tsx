@@ -1,4 +1,4 @@
-// F596 console review (Opus + Codex, after b6c3367f4): every item here was written to FAIL first.
+// F596 console review (Opus + Codex, after 456d0024e): every item here was written to FAIL first.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Recap } from '../src/screens/Recap';

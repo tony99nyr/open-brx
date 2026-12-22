@@ -2,7 +2,7 @@ import jsQR from 'jsqr';
 // OS-level landscape lock: the HUD is a fixed 844x390 landscape stage — in portrait it scales to a
 // postage stamp (Tony, 2026-08-26: 'the label wraps on my screen'). Boxed import (thenable trap).
 
-// BRX Companion — the per-player node (docs/spec/node.md, contracts A6).
+// Open BRX Laser Tag: the per-player node (docs/spec/node.md, contracts A6).
 // One phone, one gun, one player. Composition of: Engine (state machine) + BrxLink (BLE) +
 // Transport (M-NET wire) + Hud (Phone HUD v2). Runs in a desktop browser with `?demo`.
 import { Engine, C } from './engine.js';

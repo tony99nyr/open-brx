@@ -121,7 +121,7 @@ bench-verified against hardware except where it says so.** Read this before trus
 
 1. **`$GSET` t2 pinned to 0 has had NO polish-loop.** One-line change plus five repinned tests, validated
    by the Python suite and one operator measurement. No review lenses, no adversarial pass, no UX or
-   field-safety review. It shipped straight to main (`ed707d7`).
+   field-safety review. It shipped straight to main (`afa3b83`).
 2. **The reflection theory is untested and it may invert the fix.** If low sensitivity is deliberately for
    indoor play (rejecting bounced shots), the correct end state is `indoor -> 1, outdoor -> 0`, the exact
    inverse of what shipped before. Test: play indoors at t2=0 and look for phantom hits — hits with no line
@@ -154,7 +154,7 @@ bench-verified against hardware except where it says so.** Read this before trus
 
 ## 3. Follow-ups filed and now written into FOLLOWUPS.md (2026-09-13)
 
-The session close commit (`5f76da3`) filed F165-F196. These came later, from the field, and are now written
+The session close commit (`49221df`) filed F165-F196. These came later, from the field, and are now written
 into `docs/FOLLOWUPS.md` as well:
 
 - **F197** The `$GSET` t2 fix needs its polish-loop (item 1 above).
@@ -178,7 +178,7 @@ into `docs/FOLLOWUPS.md` as well:
 ## 4. Reviews that were NOT run
 
 - **The t2 fix**: no review of any kind (item 1).
-- **The GAMES tab rebuild (`33f0ea1`)**: three lenses ran and 5 batches of findings were applied, but the
+- **The GAMES tab rebuild (`8833919`)**: three lenses ran and 5 batches of findings were applied, but the
   FINAL integrated state was never re-reviewed after those fixes landed.
 - **The four lanes that shipped in the morning** (utility exit, end-delivery, address warning, test infra)
   were reviewed post-hoc, after they were already on main. Findings were applied but the corrected state was

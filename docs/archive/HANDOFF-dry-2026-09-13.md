@@ -157,6 +157,6 @@ Not gaps. Each mirrors server data by hand because it is logic or a byte map, an
 ## Where the history is
 
 `docs/experiment-log/2026-09.md` has the 2026-09-12 design record and the 2026-09-15/16 execution entries,
-including the decisions, validation, and polish loops. The implementation commits are `1dfb99e` (generated
-contract), `41ed9ee` (pyright gate), `5a08789`/`e650e0fe`/`35a9cea` (typed contract views and stage), and
-`841bdc4` (phone transport checking).
+including the decisions, validation, and polish loops. The implementation commits are `8876fac` (generated
+contract), `a56cf8d` (pyright gate), `27aa402`/`3342ee80`/`fb0540a` (typed contract views and stage), and
+`eaeb83e` (phone transport checking).

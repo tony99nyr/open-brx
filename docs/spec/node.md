@@ -881,7 +881,7 @@ doesn't regress it.
 ## 10. Open questions
 
 **There is no §9, on purpose.** The old §9, "Task breakdown", was retired in the 2026-09-06 docs
-consolidation (`f2051f55`). The numbering stays as it is because `contracts.md` and `weapon-design.md` both
+consolidation (`323732d9`). The numbering stays as it is because `contracts.md` and `weapon-design.md` both
 cite this section as `node.md §10-Q12`.
 
 These questions carry no ids. Anything that needs tracking gets a row in [`../FOLLOWUPS.md`](../FOLLOWUPS.md),

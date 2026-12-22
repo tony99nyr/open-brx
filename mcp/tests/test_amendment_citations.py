@@ -155,7 +155,7 @@ def _unresolved(cited: dict[str, set[str]], source: str, names: set[str]) -> dic
                 # `mc/API.md`). DECISION, 2026-09-13: these RESOLVE rather than being banned from the
                 # column. The test that pins an amendment is often the most useful thing in it, and the
                 # alternative -- matching the bare filename with its directory stripped -- is what made
-                # commit 3cd2ce7 turn a citation it meant to make resolvable into one that was SKIPPED
+                # commit 3da7c46 turn a citation it meant to make resolvable into one that was SKIPPED
                 # instead. A partial path must still match a real file's tail, so a file that MOVED fails
                 # here rather than passing on its name alone.
                 if not ((REPO / s).exists() or any(p.endswith("/" + s) for p in names)):

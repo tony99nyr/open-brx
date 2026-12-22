@@ -1,4 +1,4 @@
-# BRX Companion — the per-player node app
+# Open BRX Laser Tag: the per-player phone app
 
 One codebase → **Android + iOS**, one phone driving **one** BRX tagger over native BLE
 ([Capacitor](https://capacitorjs.com/) + [`@capacitor-community/bluetooth-le`](https://github.com/capacitor-community/bluetooth-le))

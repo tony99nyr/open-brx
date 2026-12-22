@@ -38,7 +38,7 @@ test('fakegun.js answers every gun-reply case with the frames fake.py sends', ()
 });
 
 // Polish r1 (brx4; Codex + Opus): brxlink.js logs a throwing `onFrameSent` hook as a code fault and sends the rest of the batch
-// (0a64281ef). The fake stopped the batch, so the demo and e2e rig turned a hook bug into a lost `$SPAWN`.
+// (221e285ff). The fake stopped the batch, so the demo and e2e rig turned a hook bug into a lost `$SPAWN`.
 test('fakegun.js: a throwing onFrameSent hook is logged and the rest of the batch still goes, as on the link', () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {

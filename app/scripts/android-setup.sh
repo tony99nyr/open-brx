@@ -177,12 +177,12 @@ p, bg = sys.argv[1], sys.argv[2]
 s = open(p, encoding="utf-8").read()
 
 # Two known "before" shapes: the pristine Capacitor stock template, and the intermediate F395
-# fix (4fb379d8) that this one supersedes -- a tree that already ran android-setup.sh once before
+# fix (e51273f7) that this one supersedes -- a tree that already ran android-setup.sh once before
 # this fix landed has the intermediate shape, not the stock one, and must still upgrade cleanly.
 launch_variants = [
     # pristine Capacitor stock template
     '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:background">@drawable/splash</item>\n    </style>',
-    # intermediate F395 fix (4fb379d8): centred-logo drawable, superseded by this plain-colour fix
+    # intermediate F395 fix (e51273f7): centred-logo drawable, superseded by this plain-colour fix
     '<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:background">@drawable/splash_background</item>\n    </style>',
 ]
 launch_new = (

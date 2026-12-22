@@ -1,4 +1,4 @@
-"""EFF-3 (engine.js cdd90010): an ANSWERED `$LIFE` read is the divergence poll's own, whoever asked, so a solicited `$HP`
+"""EFF-3 (engine.js b2be6ca5): an ANSWERED `$LIFE` read is the divergence poll's own, whoever asked, so a solicited `$HP`
 stamps `_poll_at`; an unsolicited `$HP` and an unanswered probe stamp nothing (the poll stays due)."""
 import pathlib
 import sys

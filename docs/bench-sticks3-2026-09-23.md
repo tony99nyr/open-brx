@@ -186,14 +186,14 @@ off itself).
    small firmware change first to read a Grove pin instead, and **that change is not built**. Write it before the
    swap session, not during it.
 
-## Results (2026-09-24, Stick only, firmware `96fb1868`)
+## Results (2026-09-24, Stick only, firmware `1edaa585`)
 
 No gun, no BLE use, USB on COM10, plus a temporary serial log of button DOWN/HOLD/UP edges with the hold threshold.
 
 - **SELFTEST: still FAIL, same F314 distortion.** 25 bits sent (`1111000000100000100000010`), 23 decoded
   (`00100000010000100000010`); the first mark read 2069 us, then distorted. Consistent with F314; not a new gate.
 - **A click opens DIAGNOSTICS, 20 s idle returns home. CONFIRMED.**
-- **`setHoldThresh` fix (round 1, `25ed6096`). CONFIRMED.** Serial: B's DOWN at 702.432 s, HOLD at 704.432 s,
+- **`setHoldThresh` fix (round 1, `d4839129`). CONFIRMED.** Serial: B's DOWN at 702.432 s, HOLD at 704.432 s,
   exactly 2.000 s against `thresh=2000`; A's threshold read 1000. The earlier "B fires at 1 s" reading is now
   explained as confounded, not refuted: Tony's "1 s" presses ran about 3.5 s, and a 30 s no-touch control logged
   nothing, so that run proved nothing either way. **INCONCLUSIVE**, superseded by this clean reading.
@@ -208,8 +208,8 @@ No gun, no BLE use, USB on COM10, plus a temporary serial log of button DOWN/HOL
 - **Gap, standalone bench mode: HILL and BRIDGE show the same home screen.** Serial logged `MODE HILL`; the
   screen did not change. Filed against F333.
 - **Decision:** persist the last `station_config` in NVS so a restart comes back as the same station; the
-  operator lock (`lock_s`) stays RAM-only by design. Built and pushed as `37a2b064`.
-- **Buttons held through a force restart are ignored at boot (`37a2b064`). CONFIRMED.** A+B held about 12 s:
+  operator lock (`lock_s`) stays RAM-only by design. Built and pushed as `69de19ae`.
+- **Buttons held through a force restart are ignored at boot (`69de19ae`). CONFIRMED.** A+B held about 12 s:
   `FORCE RESTART` at 7 s, ready 1.25 s later, then no BTN edge, no second restart and no RESET while Tony kept
   holding. The restore itself is untested: it needs Wi-Fi and a config from MC.
 - **Bench-mode hint fixed and CONFIRMED.** The hint bar showed the operator's "HOLD B: RESET" in bench mode,
@@ -226,7 +226,7 @@ BLE; Tony fired a gun by hand. Full evidence: `experiment-log/2026-09.md`, 2026-
 
 - **Transmit range CONFIRMED at 5 cm, 30 cm, 1 m and 3 m.** The HILL beacon decoded on the rig receiver at every
   distance; at 3 m on battery with no USB host, 3 of 4 beacons decoded clean and 1 was two bits short.
-- **Bug found and fixed (`fc8c3db4`): a standalone beacon needs a live USB host.** The Stick stopped beaconing
+- **Bug found and fixed (`c98a90d0`): a standalone beacon needs a live USB host.** The Stick stopped beaconing
   once the flashing PC closed its serial port, an HWCDC TX-timeout stall in `loop()`. Fixed with
   `Serial.setTxTimeoutMs(0)`; A/B/A/B on the bench confirmed both the bug and the fix. Filed and closed as
   **F335**; every field station was affected.
@@ -236,7 +236,7 @@ BLE; Tony fired a gun by hand. Full evidence: `experiment-log/2026-09.md`, 2026-
   The Stick's own receiver loops back its own transmitter at millimetre range and re-arms correctly, so the
   conclusion is the receiver hardware itself, not firmware or the gun's carrier. F314 stays open. Next: the
   second Stick with the emitter at 5 cm, then an external 38 kHz receiver.
-- **Noise source found and fixed: the idle-dim backlight PWM (`2a836bce`), not ambient IR.** This closes F314's
+- **Noise source found and fixed: the idle-dim backlight PWM (`ed022537`), not ambient IR.** This closes F314's
   ranked cause 3 without closing F314 itself; the missing decode remains unexplained.
 - **Two retractions:** the `PINSCAN` floating-pin reading (invalid, this receiver is RMT-only) and the claimed
   front-of-word decoder bug (`fold_glitches` already handles it).
@@ -258,7 +258,7 @@ Stick on COM10, rig receiver (VS1838B) on COM7, rig emitter on COM8. Full eviden
   Fix: an internal pull-up on the Grove receive pin. With the fix, both boards decoded the remote cleanly, and
   the Stick decoded 3 of 3 real gun shots at 1 m as whole 25-bit words (player 4, team 1, magazine 22, parity
   OK), cleaner than the rig, which stitched the same shots from fragments.
-- **Firmware (`0f50605e`):** `RXPIN 42|9|10`, persisted, refuses the TX pin; internal pull-up on a Grove RX pin;
+- **Firmware (`3baec0ea`):** `RXPIN 42|9|10`, persisted, refuses the TX pin; internal pull-up on a Grove RX pin;
   the `STATUS` RX line names the active pin.
 - **F314: root cause found, workaround proven, row stays open.** Not yet built: a standalone wiring (VS1838B
   powered from G10, not the shared rig) and a HILL capture test with real shots on a standalone Stick.
@@ -271,4 +271,4 @@ Stick on COM10, rig receiver (VS1838B) on COM7, rig emitter on COM8. Full eviden
 3. **F391:** Lock a Stick, power-cycle it, and confirm `STATUS lock_s` remains nonzero and the PMIC side button stays locked. Hold A+B for 7 s and confirm the next boot is unlocked. Then send MC `lock_s: 0` and confirm the lock clears.
 4. **F392:** Reproduce `LINK OFF`, `LINK HELD`, `LINK RECONNECT` while Wi-Fi is joining. Compare each PMIC write log and reason with PMIC readback; click the side button once and confirm restart. Record whether a join delays PMIC sync or changes either register.
 5. **F397:** Type an MC URL, restart the Stick, and confirm it dials the saved URL without serial input. Send `WIFI CLEAR`, restart, and confirm both Wi-Fi credentials and the typed URL are gone.
-6. **F398:** Record `git rev-parse HEAD`, then `stick.py flash` from it. The sha must contain `aeabfc17` (the ring fix): the firmware prints no build id, so no earlier sighting proves which layout was on the panel. Arm a pickup and wait for the `NEXT SPAWN` countdown. Photograph the panel square on, next to the simulator's `pickup_countdown.png`. Pass: the ring sits clear of `NEXT SPAWN` and `TAKEN BY`, with the same empty band as the PNG (about 9 rows below the ring). If the panel differs from the PNG, keep the photo: it is the first evidence that the simulator and the panel disagree.
+6. **F398:** Record `git rev-parse HEAD`, then `stick.py flash` from it. The sha must contain `50515cbc` (the ring fix): the firmware prints no build id, so no earlier sighting proves which layout was on the panel. Arm a pickup and wait for the `NEXT SPAWN` countdown. Photograph the panel square on, next to the simulator's `pickup_countdown.png`. Pass: the ring sits clear of `NEXT SPAWN` and `TAKEN BY`, with the same empty band as the PNG (about 9 rows below the ring). If the panel differs from the PNG, keep the photo: it is the first evidence that the simulator and the panel disagree.

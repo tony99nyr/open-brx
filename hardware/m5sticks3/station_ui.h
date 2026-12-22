@@ -68,7 +68,7 @@ inline std::string build_station_action_taken_body(int station_id, int player_nu
   return j;
 }
 
-// MC accepts `station_action` since A56 (f3fe3cf6); `ACTIONS OFF` is for an older MC, which would count
+// MC accepts `station_action` since A56 (c60b5cc6); `ACTIONS OFF` is for an older MC, which would count
 // each one as a malformed frame toward its per-socket quarantine. These two gates are the ONLY place
 // either body gets built: with `StationLink::actions_enabled()` false they return an empty string, so
 // nothing is built, let alone sent -- the caller's job is just "non-empty and a live socket? send it.

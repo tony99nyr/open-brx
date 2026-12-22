@@ -47,7 +47,7 @@
     const go = e.target.closest('.huddemo-go'); if (!go) return;
     const box = go.closest('.huddemo');
     const f = document.createElement('iframe');
-    f.src = box.dataset.src; f.title = 'BRX Companion HUD, live demo'; f.loading = 'eager';
+    f.src = box.dataset.src; f.title = 'Open BRX app HUD, live demo'; f.loading = 'eager';
     f.setAttribute('allow', ''); f.setAttribute('sandbox', 'allow-scripts allow-same-origin');
     box.replaceChildren(f); box.classList.add('live');
     f.focus();

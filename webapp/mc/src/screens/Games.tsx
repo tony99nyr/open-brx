@@ -441,7 +441,7 @@ pickTeams={pickTeams} />
                     // renders from, never guessed here).
                     const items = modes.find(m => m.mode === cfg.mode)?.match_items;
                     const patch: Partial<MatchSettings> = { time_limit_s: lm.time_limit_s, frag_limit: lm.frag_limit, night: lm.night, silenced: lm.silenced };
-                    // Review MEDIUM (brx1, e8811fea): a last match with 3+ teams or a yellow pick, played
+                    // Review MEDIUM (brx1, acfe6c69): a last match with 3+ teams or a yellow pick, played
                     // on a mode that HAPPENS to share the 'teams' item (only KOTH today), is not just a
                     // combination this mode refuses -- it refuses the WHOLE pick, rolling back the other
                     // three fields too. KOTH is exactly 2, never yellow, so check that here rather than

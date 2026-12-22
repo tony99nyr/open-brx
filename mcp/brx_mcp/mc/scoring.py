@@ -856,7 +856,7 @@ class Scorer:
         Only an OBJECTIVE-scored mode has a hold target at all (mirrors `win_by == "kills"` gating
         `_check_frag_limit` above); a match with no target set (`hold_target_s` None/0) never fires.
 
-        Low (brx1 review of e8811fea): compares RAW milliseconds against the target, not the SECONDS
+        Low (brx1 review of acfe6c69): compares RAW milliseconds against the target, not the SECONDS
         `possession()` reports -- those are `round()`ed for display, so a team at 299_600 ms (299.6 s)
         against a 300 s target read as "300" and fired half a second before it actually reached one.
 
@@ -898,7 +898,7 @@ class Scorer:
     def forget_limit(self) -> None:
         """Forget a cap (frag limit or hold target) that only a `t`-order replay passed (F363): the field never heard
         that whistle, so the match must not end on it, and a real crossing later must still end it. Both gates reopen:
-        `_check_hold_target` stays shut for good once "hold_target" is announced (brx1's review of e8811fea)."""
+        `_check_hold_target` stays shut for good once "hold_target" is announced (brx1's review of acfe6c69)."""
         self.limit_reached_t = None
         self._announced.discard("frag_limit")
         self._announced.discard("hold_target")

@@ -1,4 +1,4 @@
-// The KING OF THE HILL setup flow, clicked in a real browser (commit d20a4ca).
+// The KING OF THE HILL setup flow, clicked in a real browser (commit aace95b).
 //
 // MC is a web app, so there is nothing to build: this starts `npm run dev` and a real
 // `python -m brx_mcp.mc`, points Chromium at localhost, and clicks. Vite proxies /api and /ui-ws
@@ -486,7 +486,7 @@ step('setup-warning', async ({ browser, base }) => {
 });
 
 // The step is only useful where it is ACTIONABLE. The operator reads "place the grenade" on PLAY,
-// then walks out to place it from LOBBY (and during the runway, from ARMED) — and until 10437d6 it was
+// then walks out to place it from LOBBY (and during the runway, from ARMED) — and until e0bc9f0 it was
 // gone from both. `SetupSteps` is deliberately narrowed to /^SETUP:/, so this also asserts the
 // NEGATIVE: the $SIR multiplier rows and other technical advisories must NOT be on
 // the last screen before the horn, or the operator learns to ignore the strip that matters.
@@ -913,7 +913,7 @@ step('hill-departed-restore', async ({ browser, base }) => {
   await closePage(pg);
 });
 
-// F70 — the recap of a hill match. `win_text` promises POSSESSION TIME, and until 11e3ca8 the screen
+// F70 — the recap of a hill match. `win_text` promises POSSESSION TIME, and until 1adea0e the screen
 // answered with a kills table: the fact was ingested, scored, served, and rendered nowhere.
 step('recap-possession', async ({ browser, base }) => {
   await resetTdm(base);

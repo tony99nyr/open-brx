@@ -2539,7 +2539,7 @@ for (const view of VIEWS) {
       await pg.close();
       must(!has, 'the rename note reached a live match');
     });
-    // M1 (review of d7a132f9): a benched player with a long stored tag, on the SAME screen a live match
+    // M1 (review of 03690d6a): a benched player with a long stored tag, on the SAME screen a live match
     // shows for everyone else — the rename nudge must not follow it there either.
     await step(`${view.name} F366 standby-long-tag${skin}: no rename note for a benched player during a live match`, async () => {
       const pg = await open(view, 'standby-long-tag', skin);
@@ -3502,7 +3502,7 @@ await step('ammo gauge se F547: the 30-round Toxin Rifle renders the bar with th
 });
 // ---------- item 1 (bench 2026-09-17): the big-mag bar shared the class name `ammo` with the ammo
 // COLUMN's own `position:absolute;right:36px;bottom:32px` rule. Since `.pips` is `position:relative`
-// (63278ea4), that pulled the bar out of flow, over the mag digits, and collapsed `.pips` to 0x0. ----------
+// (c3de9e73), that pulled the bar out of flow, over the mag digits, and collapsed `.pips` to 0x0. ----------
 await step('ammo gauge se: the big-mag bar sits clear of the mag digits and the pips box does not collapse', async () => {
   const pg = await open(VIEWS[1], 'live');
   await setAmmo(pg, 'assault_rifle', 0, 32, 192, 32);
@@ -6234,7 +6234,7 @@ for (const view of VIEWS) await step(`${view.name} lanes day: the lead and hill 
   must(r.leadSame && r.hillSame, `a badge was replaced while the spree ran: ${JSON.stringify(r)}`);
   must(r.added === 1, `only the hill badge may be added after the lead (the one new item): ${JSON.stringify(r)}`);
 });
-// docs/announcer.md "Silent during a kill streak" (main 9f0d632b) meets the lanes: MC's kill feedback and its lead alert on
+// docs/announcer.md "Silent during a kill streak" (main 1bf7e5f0) meets the lanes: MC's kill feedback and its lead alert on
 // the same tick. The lead line is dropped (my kill is on air), and the lead badge is drawn with the kill from the first frame.
 for (const view of VIEWS) await step(`${view.name} lanes: kill and lead on one tick: both drawn at once, the lead line silent (kill streak on air), its badge shown`, async () => {
   const pg = await open(view, 'live-announcer', '', 2150);

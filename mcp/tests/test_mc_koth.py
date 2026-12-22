@@ -104,7 +104,7 @@ def test_a_hill_config_cannot_even_HOLD_a_neutral_team():
         s.set_config({"teams": teams})
         raise AssertionError("F82: PUT /api/config accepted a tid-2 team for a hill mode")
     except ValueError as e:
-        # MEDIUM (brx1 review of e8811fea): the console-facing house-style copy, not the technical
+        # MEDIUM (brx1 review of acfe6c69): the console-facing house-style copy, not the technical
         # `F82:`/`$TID` sentence -- this same message reaches PICK/FAVOURITES too.
         assert str(e) == "YELLOW IS KING OF THE HILL'S NEUTRAL TEAM: PICK RED, BLUE OR PURPLE", e
     assert all(t["tid"] != 2 for t in s.config["teams"]), s.config["teams"]
@@ -543,7 +543,7 @@ def test_hold_target_s_is_koth_only_and_bounds_checked():
 
 
 def test_validate_warns_when_the_hold_target_can_never_be_reached_before_the_clock():
-    """Low (brx1 review of e8811fea): a hold target at or past the time limit can never fire -- the
+    """Low (brx1 review of acfe6c69): a hold target at or past the time limit can never fire -- the
     clock always ends the match first, so `game_brief()`'s "FIRST TO HOLD ... WINS" promise would be a
     lie. Still playable (the clock still ends it), so a warning, not a refusal."""
     s = _sess("koth")
@@ -588,7 +588,7 @@ def test_koth_wins_at_once_when_a_team_reaches_the_hold_target():
 
 
 def test_hold_target_compares_raw_ms_not_the_rounded_display_seconds():
-    """Low (brx1 review of e8811fea): `possession()`'s `by_team` is `round()`ed for display, so a team
+    """Low (brx1 review of acfe6c69): `possession()`'s `by_team` is `round()`ed for display, so a team
     at 299_600 ms (299.6 s) against a 300 s target used to read as the string "300" and fire half a
     second before the target was actually reached. `_check_hold_target` must compare raw ms."""
     from brx_mcp.mc.scoring import Scorer
@@ -830,7 +830,7 @@ def test_f572_the_phone_brief_says_the_target_is_summed_when_two_hills_are_assig
 
 
 def test_f572_assigning_or_clearing_a_second_hill_resends_the_phone_brief():
-    """Codex review of 9c8bb8b9d: the win text depends on the hill count, so a bound phone must hear a hill added or
+    """Codex review of bbc5863d1: the win text depends on the hill count, so a bound phone must hear a hill added or
     cleared before the match, or it keeps the old WIN row."""
     import json
     from _session import assign_koth_hill, mk_session, online

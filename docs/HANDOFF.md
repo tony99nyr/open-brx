@@ -37,10 +37,10 @@ brx3's F575 heat fit asks for it. R4/T5 read-only research is authorised; flashi
 **Blocked:** nothing.
 ## Lane: brx3, releases and Mission Control
 **State (2026-11-08):**
-- **The Codex pass on compile and balance wiring (2026-11-07):** `935b8f213`. An R2 pull after the timer is crisp, the
+- **The Codex pass on compile and balance wiring (2026-11-07):** `1f2daff9c`. An R2 pull after the timer is crisp, the
   sim's burst rest runs from the release, and a kill on a burst's last round releases once. R2 stays off (Tony's call
   after the HE bench).
-- **The Shotgun chain on the balance sheet:** `e1c0f937c` (wording only; no verdict moved).
+- **The Shotgun chain on the balance sheet:** `ed6202491` (wording only; no verdict moved).
 - **The 2026-11-08 bench close:** recorded (log 2026-11-08). F647 and F645 are closed. The ALT lockout, ALT ignored
   while the trigger is held, the `$AMMO` write's answer and the refused melee swing are in `protocol/` and the manual.
 
@@ -48,7 +48,7 @@ brx3's F575 heat fit asks for it. R4/T5 read-only research is authorised; flashi
 **Blocked:** none.
 
 ## Lane: brx4, the engine and the StickS3
-**State (2026-11-14):** the swap-rule docs are landed (`ac0b6341b`, `173a8e598`). The Stick drives the SK6812 LED
+**State (2026-11-14):** the swap-rule docs are landed (`92492ae1b`, `000d80b5c`). The Stick drives the SK6812 LED
 strip on the Grove port: bench commands, a 300 mA cap and an LED team palette (bench-proven on G9), the role patterns,
 and `STRIPPOWER EXT` (2000 mA, the strip on a U151 from the bank). stick.py has a build lock and a 30 min limit.
 **Next:** whatever brx1 assigns. Bench: the role patterns on a live hill, the U151 wiring, a current reading.

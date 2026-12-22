@@ -32,7 +32,7 @@ static void test_station_action_body_is_pinned() {
   CHECK(maybe_build_taken_action(link, rep, 1400).find(",\"game\":42}") != std::string::npos);
 }
 
-// ACTIONS is ON by default since MC accepts station_action (A56, f3fe3cf6). `ACTIONS OFF` (for an older MC, which
+// ACTIONS is ON by default since MC accepts station_action (A56, c60b5cc6). `ACTIONS OFF` (for an older MC, which
 // would count the kind toward its malformed-frame quarantine) must still build nothing.
 static void test_actions_on_by_default_and_off_builds_nothing() {
   StationLink link;

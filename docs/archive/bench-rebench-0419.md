@@ -2,9 +2,9 @@
 
 Updated: 2026-10-11. **Superseded:** [`bench-rebench-0422.md`](bench-rebench-0422.md), the sheet for APK 0.4.22,
 replaces this one. This sheet never ran; the new sheet carries every step whose row is still open. This sheet superseded [`bench-rebench-2026-10-04.md`](bench-rebench-2026-10-04.md). It runs on
-APK 0.4.20, built on 2026-10-05 from main `9ab8b345` (not published; setup step 2). 0.4.19 was built earlier and is
+APK 0.4.20, built on 2026-10-05 from main `198d208d` (not published; setup step 2). 0.4.19 was built earlier and is
 not used; the file keeps its 0419 name so the links to it hold. The 0.4.18 sheet never ran, so every one of its steps is carried here, marked "carried from 0.4.18", next to
-every bench-gated fix that landed after 0.4.18 (`1b0f6dca`). It stands alone: kit, setup, steps in priority order,
+every bench-gated fix that landed after 0.4.18 (`013e5a63`). It stands alone: kit, setup, steps in priority order,
 each with a control, a pass rule and its FOLLOWUPS row. The row holds the history and the fix; this sheet holds the
 procedure. How a bench run works with Tony: the [`bench-session` skill](../.claude/skills/bench-session/SKILL.md).
 The index is [`bench-plan.md`](bench-plan.md).
@@ -47,30 +47,30 @@ The index is [`bench-plan.md`](bench-plan.md).
    `adb -s <ip:port> install -r ~/apk-0.4.20/brx-companion-0.4.20-android-release.apk`. The same
    release key installs over 0.4.18 or 0.4.19 with no uninstall. **The APK** (built 2026-10-05, not published): sha256
    `d1a5e308ec53fdb099e218514d6324e03c22c56dd4d7932b516c26406fc1fb84`, versionCode 420, from `release/app-0.4.20`
-   at `cea5a9d7` (main `9ab8b345` plus the version bump and notes; `dirty: false`). Check the file first:
+   at `b0b4ad62` (main `198d208d` plus the version bump and notes; `dirty: false`). Check the file first:
    `sha256sum ~/apk-0.4.20/brx-companion-0.4.20-android-release.apk` must print that sha256. **F395, a
    glance:** on each phone's first cold launch of 0.4.20, the splash is the plain background with no stretched logo;
    close F395 if it is clean on all three. Log each phone's version:
    `adb -s <ip:port> shell dumpsys package com.openbrx.companion | grep versionName` (it reads 0.4.20).
-   **Build check, done at the desk against `9ab8b345` (every fix this sheet tests is in the APK):**
-   - Step 1a (F493, the revive trigger, `c7f08cf0`; F496/F497, the REDEPLOYED card, `58c4d829`): both ancestors. Yes.
-   - Step 1b (the late-start phantom "armour up", `58c4d829`, late-start quirk (b)): an ancestor. Yes.
+   **Build check, done at the desk against `198d208d` (every fix this sheet tests is in the APK):**
+   - Step 1a (F493, the revive trigger, `bf0b1a6c`; F496/F497, the REDEPLOYED card, `29a60de8`): both ancestors. Yes.
+   - Step 1b (the late-start phantom "armour up", `29a60de8`, late-start quirk (b)): an ancestor. Yes.
    - Step 6 (F464, the hill decay): `HILL_DECAY_S` in `app/src/transport/contract.gen.js`. Yes.
    - Step 10 (F473, the pickup names its spawn): `next_spawn_in_s` in `app/src/powerup-player.js`. Yes.
-   - Step 27 (F294, the sweep logging, `5609ac30`): an ancestor. Yes. On a phone, any sweep logs
+   - Step 27 (F294, the sweep logging, `4b081590`): an ancestor. Yes. On a phone, any sweep logs
      `sweep <subnet>.0/24: N probed, … open, … closed, … timed out, … threw (… s)`, and a pause during a gun pick
      logs `sweep paused (gun connect) at …`; step 27 reads those lines to tell a pause from silent probes.
-   - Setup step 4 (the Stick id guard, `a317bb37`): an ancestor, so a reflash from main has it.
-   - Step 16 (F463, Tony's hill-sound ruling, MC side): `"hill_captured"` is `ungated=True` at `9ab8b345`. MC runs
+   - Setup step 4 (the Stick id guard, `5c57c449`): an ancestor, so a reflash from main has it.
+   - Step 16 (F463, Tony's hill-sound ruling, MC side): `"hill_captured"` is `ungated=True` at `198d208d`. MC runs
      from the main checkout, so also check there: `git grep -n '"hill_captured".*ungated=True' HEAD --
      mcp/brx_mcp/mc/presentation.py`.
-   - Also in: F495 (`a4fdc910`) and F478-F480 (`1d410014`, the bench stage only).
+   - Also in: F495 (`e8769286`) and F478-F480 (`08fc1f08`, the bench stage only).
 
-   **NOT in this APK:** anything that lands after `9ab8b345`. F498 is still open: REDEPLOYED's countdown can step up
+   **NOT in this APK:** anything that lands after `198d208d`. F498 is still open: REDEPLOYED's countdown can step up
    once when other play jobs are queued ahead of the life burst (the card still ends at or after weapons hot). MC
    runs from the latest main, so an MC fix that lands later is in MC but not in the phone build.
-3. **Run `./start.sh --setup-only` ONLINE once**, from the main checkout, before MC starts. O19 (`45375f94`,
-   `4fe5b122`, `c9343eb2`, `71bd2f24`) pins every Python dependency in `mcp/constraints.txt` (bleak 3.0.2 and the
+3. **Run `./start.sh --setup-only` ONLINE once**, from the main checkout, before MC starts. O19 (`e1044145`,
+   `514527b2`, `9df53118`, `bbfcebc5`) pins every Python dependency in `mcp/constraints.txt` (bleak 3.0.2 and the
    rest) and installs with `pip install -c mcp/constraints.txt`. The install stamp hashes that file, so the first
    run after the pins reinstalls. The update question now defaults to no: answer no (main is already pulled).
    **Pass:** the run prints "Mission Control package is installed". **Fail:** "could not update Python packages,
@@ -86,7 +86,7 @@ The index is [`bench-plan.md`](bench-plan.md).
    IT" on the console, "ERR MC url refused: <why> (saved url unchanged)" and "ERR NVS <key> write failed (<got> of
    <want> bytes)" on the Stick's serial port ([`bench-stick-2026-09-29.md`](bench-stick-2026-09-29.md) step 3).
    This build carries two Stick changes from 2026-10-05: a claim is matched on the low byte of the station id, as
-   the phone does (`244a71e7`), and a powerup `station_config` with an id outside 1..255 is refused (`a317bb37`) with
+   the phone does (`ae7e8b6b`), and a powerup `station_config` with an id outside 1..255 is refused (`5c57c449`) with
    "station_config REFUSED: powerup station id outside 1..POWERUP_STATION_ID_MAX". MC never sends such an id, so
    that line is a fail if it appears. Optional check: assign the Stick as a powerup station with MC's normal id; it
    arms, and a claim is granted.
@@ -122,7 +122,7 @@ count.
 Row: F416.
 
 **1a. F493, an operator respawn about 100 ms after a death (P0; 15 min).** Only on a build
-with `c7f08cf0` (setup step 2's build check). On an older build the dead trigger is expected: record
+with `bf0b1a6c` (setup step 2's build check). On an older build the dead trigger is expected: record
 it and move on. One gun with a phone in a live match, a timed respawn with the normal weapon delay (0.5 s when this sheet ran; the default moved to 1.5 s on 2026-10-17).
 1. **Control (A).** Kill the player and wait out the respawn timer. Pass: after the weapon delay, the trigger fires.
 2. **The bug (B), 5 times.** Kill the player, then press FORCE RESPAWN on MC within about 100 ms of the death, as
@@ -137,14 +137,14 @@ it and move on. One gun with a phone in a live match, a timed respawn with the n
    can be hit after that.
 Row: F493 (owner brx4).
 
-**1b. A late start has no phantom "armour up" (5 min; `58c4d829`, late-start quirk (b)).** A late start: the match
+**1b. A late start has no phantom "armour up" (5 min; `29a60de8`, late-start quirk (b)).** A late start: the match
 goes live while one player's phone is not linked (close the app), then the phone links and its gun spawns late.
 Before the fix, the spawn read-back about 2.5 s in read as a gain: an "armour up" voice line (`$PLAY,,4,6,VA1G` in
 the phone log), a +70 float on the HUD, and the next grunt dropped. **Control:** an on-time start. **Pass:** in the
 first 5 s after the late spawn, no `VA1G` write, no armour float, and the HUD reads full health and armour. Row:
 none (it was found and fixed at the desk with F496/F497).
 
-**1c. F501, a phone that reconnects into a new match (10 min; a KNOWN BUG on 0.4.20).** The fix (on main at `b8e68793`)
+**1c. F501, a phone that reconnects into a new match (10 min; a KNOWN BUG on 0.4.20).** The fix (on main at `ea428f54`)
 is not in this APK, so the expected result on 0.4.20 is the FAIL below: record it, it is the
 baseline. Start match A and play live. Kill only the phone's Wi-Fi (the MC socket); keep Bluetooth up. End A on MC,
 then start B, and turn the phone's Wi-Fi back on before B's T-0. **Pass** (a build with the fix): the HUD goes to B's
@@ -235,7 +235,7 @@ then `JSON.stringify(window._s)`.
 6. **Stray sightings (the bug).** Player 2 alone stands 2 m outside the edge the ladder measured (12 m until step 18
    runs) for 3 minutes. Pass: no capture; progress falls back to 0 between sightings.
 - **Tony's check at the bench:** a player who steps out for a moment and comes back must not lose much. If the
-  0.5 s delay feels wrong on the hill, log what he wants instead. Rows: F464 (landed in `5609ac30`, option 1), F456 (closed at the desk; this is its first bench).
+  0.5 s delay feels wrong on the hill, log what he wants instead. Rows: F464 (landed in `4b081590`, option 1), F456 (closed at the desk; this is its first bench).
 
 **7. F444 the capture-begins alert, then F448 and the hill across matches (25 min; same setup; carried from
 0.4.18).**
@@ -245,7 +245,7 @@ then `JSON.stringify(window._s)`.
   Contested" voice plays for the holding team only, once per contest. A DOWN player gets no hill badge; a hill voice
   line still queues after the scream. **Control:** a neutral hill (players in another room) shows no badge.
 - **The hill across matches.** End the match, then NEXT MATCH. **Pass:** the hill assignment is still there, and
-  LOAD needs no reassignment (pinned on main at `c5840639`). **F339 in the same run:** in the new match (game N+1),
+  LOAD needs no reassignment (pinned on main at `2354716e`). **F339 in the same run:** in the new match (game N+1),
   a player still captures the same hill, so the station and the players stay scoped together on the new game byte.
   That closes F339.
 - **F448, RESTORE.** In RECAP, press BACK TO HUD on the hill phone. **Pass:** MC's KOTH LOAD refusal and the ITEMS
@@ -313,7 +313,7 @@ Wi-Fi; nobody has read that code, so log what happens when Wi-Fi returns.
   ("names no spawn (next spawn index 0 ...): refused" in MC's log), because the first spawn is one interval after
   go-live. Do not RESTORE before the first spawn here: start the takes after the first natural spawn (RESPAWN 0:30,
   so wait 30 s after go-live). If a take before it is lost, log it as F484, not as F473.
-Rows: F473 (landed in `a675f15b`; this is its first bench), F454 (closed at the desk; this is its first bench), F484.
+Rows: F473 (landed in `515a68ca`; this is its first bench), F454 (closed at the desk; this is its first bench), F484.
 
 **11. F436, a held heavy survives a resume (10 min; carried from 0.4.18).** Player 2 claims Rockets and holds them on
 the trigger. **Control:** with the app in front, one pull fires a Rocket. Then leave the app for Android Settings
@@ -371,7 +371,7 @@ the full shield" line, and the HUD shield after the early hit matches `$LIFE`. L
    `{"presentation": {"preset": "silenced"}}`. Play Hill Captured, Hill Lost, Hill Contested and the possession
    tick (Hill Moved has no caller yet). **Control:** the same four on the `standard` preset. **Pass:** Tony ruled on
    2026-10-05 that the hill sounds are game information, so all of them play with the announcer off, Hill Captured
-   too. The ruling landed on main as `eb37db15` (Hill Captured is now `source="hud"`, `ungated=True`), so a 0.4.20
+   too. The ruling landed on main as `923469bb` (Hill Captured is now `source="hud"`, `ungated=True`), so a 0.4.20
    cut after it plays them with the announcer off; setup step 2's F463 check confirms MC has it. Expect four:
    Hill Captured, Hill Lost, Hill Contested and the possession tick. The fifth, Hill Moved, is ungated too, but no
    mode plays it yet (rotating hills, F83), so it cannot be checked here. If
@@ -413,7 +413,7 @@ powerup timer does not jump and does not hang off the bottom edge; close F396 if
 
 **22. NIGHT OPS from a LOBBY edit (5 min; carried from 0.4.18).** Use a phone whose player has not tapped the HUD skin
 switch in this MC session. In LOBBY, set NIGHT on MC. **Control, before any push:** over CDP, `engine.game.night` is
-true. **Pass:** `engine.config.night` turns true on both phones (pinned on main at `aab05a8e`), and START turns the
+true. **Pass:** `engine.config.night` turns true on both phones (pinned on main at `ce3177fb`), and START turns the
 HUD to the night skin at ARMED. Row: bench 2026-10-02's night note.
 
 **23. F379, the ALT pointer after a Rocket (5 min; carried from 0.4.18).** Player 2 presses ALT onto the secondary with
@@ -421,7 +421,7 @@ no shot, takes Rockets at the station, empties them, then presses ALT once. **Co
 life lands on the slot the phone expects. **Pass:** the gun's next `$ALCD` slot matches the phone's assumed target,
 and no stale switch-back re-send follows. Row: F379.
 
-**24. F342, the scan-flood baseline on main's advert rate (20 min).** The 0.4.20 APK is built from main `9ab8b345`, so it
+**24. F342, the scan-flood baseline on main's advert rate (20 min).** The 0.4.20 APK is built from main `198d208d`, so it
 does NOT carry `fix/koth-dense-adverts` (every player phone at lowLatency, about 10 adverts a second). This step measures
 the scan-flood risk (`scanwatch.js` `SCAN_BUDGET_PER_S` = 25, F342) at main's balanced rate, as the baseline. A KOTH
 match with the hill station and one gun, and every player phone on the hill (the kit has three Pixels and the iPhone;
@@ -446,7 +446,7 @@ and how long until MC binds the new node id. **Pass:** found by the sweep and bo
 FAIL, not inconclusive. Afterwards, re-pair that phone's gun. Row: F294.
 
 **28. O1 and O2, the console's restore and armory banners (15 min; no gun; last, after END).** The operator review's
-O1 and O2 (2026-10-03, `4a9c2ecc` and `73f4b868`, after 0.4.18). Run them in a scratch home, so the real armory
+O1 and O2 (2026-10-03, `61ee5685` and `de28f599`, after 0.4.18). Run them in a scratch home, so the real armory
 and session are never touched. Stop the bench MC first (no match ARMED or LIVE), then:
 `mkdir -p ~/brx-o-check && printf '{"broken' > ~/brx-o-check/armory.json && printf '{"v":' > ~/brx-o-check/session.json`,
 then `cd mcp && BRX_MCP_HOME=$HOME/brx-o-check ../.venv/bin/python -m brx_mcp.mc --no-auth`.

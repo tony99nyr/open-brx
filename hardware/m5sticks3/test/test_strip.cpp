@@ -161,7 +161,7 @@ static void an_owned_hill_pulses_then_cascades() {
   CHECK_EQ(strip_pulse_pct(STRIP_OWNED_CYCLE_MS), 40u);       // from the pulse's low level
 }
 
-// Tony 2026-11-15 (bench on 419e5707c, via brx1): an owned hill that scores nothing is steady at STRIP_OWNED_IDLE_PCT of the owner colour (15 %, then 8 % after a second look),
+// Tony 2026-11-15 (bench on c824814fe, via brx1): an owned hill that scores nothing is steady at STRIP_OWNED_IDLE_PCT of the owner colour (15 %, then 8 % after a second look),
 // well under the pulse's low level, so a glance tells it from a scoring hill.
 static void an_idle_owned_hill_is_steady_and_dim() {
   auto scoring = hill(2, 2, 100);

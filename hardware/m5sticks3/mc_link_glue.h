@@ -126,7 +126,7 @@ static void mcLoadPrefs(StationLink& link) {
   String nodeKey = mcPrefs.getString("node_key", "");
   const bool assocSaved = mcPrefs.isKey("assoc");  // polish round 2: no saved mode boots HELD (boot_assoc_mode)
   uint8_t assoc = mcPrefs.getUChar("assoc", (uint8_t)AssocMode::HELD);
-  actionsEnabled = mcPrefs.getBool("actions", true);  // default ON since MC accepts station_action (A56, f3fe3cf6); ACTIONS OFF for an older MC
+  actionsEnabled = mcPrefs.getBool("actions", true);  // default ON since MC accepts station_action (A56, c60b5cc6); ACTIONS OFF for an older MC
   mcPrefs.end();
   if (nodeId.length() == 0) {
     // A stable id, or MC sees a new item every power cycle (§5g.2). No node_id was ever chosen, so

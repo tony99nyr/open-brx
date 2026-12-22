@@ -694,7 +694,7 @@ def test_round3_field1_a_mode_pick_reteams_by_index_and_rebalances():
 
 
 def test_high_a_team_count_change_on_the_same_mode_rebalances_evenly():
-    """HIGH (brx1 review of e8811fea, Tony's decision): growing (or otherwise changing) the DECLARED
+    """HIGH (brx1 review of acfe6c69, Tony's decision): growing (or otherwise changing) the DECLARED
     team set on the SAME mode -- an explicit `{"teams": [...]}` PUT, not a mode switch -- used to give
     a 2-team 4/4 roster a 4/4/0 on a third team, because every existing player's team_id was ALREADY
     legal in the new set (`_reteam_for_config`'s step 1 leaves a still-legal team alone) and

@@ -351,7 +351,7 @@ def test_a_health_zero_answer_calls_nobody_and_releases_the_owner():
 
 
 def test_a_query_write_that_raises_releases_the_owner_at_once():
-    """engine.js 36f03987 (`settled(false)` on a rejected write): a `$QUERY` write that raises before its send frees
+    """engine.js 9bb5ba7f (`settled(false)` on a rejected write): a `$QUERY` write that raises before its send frees
     the query owner and times it out now, not after HEAD_WRITE_CAP_S. (A raise from the real send path is a link drop:
     see the next test.)"""
     async def go():

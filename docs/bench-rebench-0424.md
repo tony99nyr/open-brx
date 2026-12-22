@@ -1,8 +1,8 @@
 # Bench sheet: the re-bench on APK 0.4.24
 
 Updated: 2026-10-16. This short sheet follows the 2026-10-16 bench (`experiment-log/2026-10.md`, the 2026-10-16
-bench entry). It runs on APK 0.4.24 (versionCode 424, not published), built from main `581c9e57` (release commit
-`36f4f7f2` on `release/app-0.4.24`, `dirty: false`). Tony hosts real matches on the afternoon of 2026-10-17, so the
+bench entry). It runs on APK 0.4.24 (versionCode 424, not published), built from main `09f94cb9` (release commit
+`b3800ab7` on `release/app-0.4.24`, `dirty: false`). Tony hosts real matches on the afternoon of 2026-10-17, so the
 steps run in order of gameplay impact:
 
 1. **P1, about 1 h 30 min**: the fixes that change tomorrow's matches. Then make the *Match-day call*.
@@ -21,7 +21,7 @@ Use the 0422 sheet's *Before you start* and *Setup*, with these changes:
 
 - **The APK** is `~/apk-0.4.24/brx-companion-0.4.24-android-release.apk`. Its sha256 must be
   `6d11a76a8a1fbaf5561c7b66bb1271a2df90b6c0ed9e6ea24fe5bd25df91295d` (the `sha256` in `~/apk-0.4.24/build.json`, which also reads `"dirty": false` and
-  `"git": "36f4f7f2"`). Each phone's `versionName` reads 0.4.24.
+  `"git": "b3800ab7"`). Each phone's `versionName` reads 0.4.24.
 - **The volume is 80 for this sheet** (Tony, 2026-10-16). Start MC with `--bench-volume 80`, and arm a laptop-held
   gun with `volume=80` in the arming recipe. The banner says "BENCH VOLUME 80: not for a real game".
 - **Setup step 2 installs 0.4.24**, not 0.4.22: `adb -s <ip:port> install -r` this APK on all four Pixels, and check

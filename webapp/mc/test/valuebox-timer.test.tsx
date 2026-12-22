@@ -1,4 +1,4 @@
-// F494 (CI red at 594870f9, 2026-10-05): ValueBox's commit armed a 1.5 s setTimeout that set state, and nothing
+// F494 (CI red at c39e52b4, 2026-10-05): ValueBox's commit armed a 1.5 s setTimeout that set state, and nothing
 // cleared it. A test file that committed an edit and finished within 1.5 s left the timer to fire after its jsdom was
 // torn down ("window is not defined" inside react-dom), which Vitest counts as a failure of whichever file ran last.
 import { act } from 'react';

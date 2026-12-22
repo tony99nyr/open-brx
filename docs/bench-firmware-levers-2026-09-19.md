@@ -96,7 +96,7 @@ Team games registered no hits while FFA games registered normally, and every hit
   `gameconfig._pset` hard-coded t2 = 0. **So at go-live every gun became team 0.** With `$GSET` t1 = 0, every enemy
   hit then looked like a same-team hit and was dropped. FFA ships t1 = 1, so hits passed there.
 
-The fix shipped on 2026-09-18 (`d0f4c729`): every `$PSET` carries the `$TID` team, and `$TID` follows every
+The fix shipped on 2026-09-18 (`baccdc3c`): every `$PSET` carries the `$TID` team, and `$TID` follows every
 `$SPAWN`. MC no longer produces the frame order of run a, so send runs a to e as hand-sent frames from the
 instrument. Run f is the end-to-end check of the fix.
 

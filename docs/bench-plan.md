@@ -1,6 +1,6 @@
 # Bench plan: every open bench step, and the desk work that gates it
 
-Updated: 2026-12-20. **Open this file first at the bench.** How a live bench run works with Tony (who drives
+Updated: 2026-12-22. **Open this file first at the bench.** How a live bench run works with Tony (who drives
 the tools, the "1" reply, the recorder at the end): the [`bench-session` skill](../.claude/skills/bench-session/SKILL.md).
 
 The next sitting is THIS WEEK ([below](#this-week-the-sitting-of-2026-12-21-in-this-order)): every open MVP bench row, in rig order,
@@ -12,7 +12,7 @@ Do not copy a procedure into this file. When a sitting ends, strike its steps he
 
 ## THIS WEEK: the sitting of 2026-12-21, in this order
 
-Written 2026-12-20 by brx-bench-prep against main `9b8ceec7a`. Tony's rule (2026-12-20): a simulator runs on every step
+Written 2026-12-20 by brx-bench-prep against main `3799e7633`. Tony's rule (2026-12-20): a simulator runs on every step
 first, and the bench only confirms. So each step names what the sim predicts; a step with no sim says why. The sims:
 the frozen firmware emulator (private), the stage and the app tests, chaos, the Stick host sim and tests, and the
 balance sim. Their verdict tables and the 2026-11-29 bench record: [log 2026-12-20](experiment-log/2026-12.md).
@@ -23,7 +23,7 @@ Each block runs 🔴 and 🟠 first. About 21 h 40 min in all, so several sittin
 gun's `$PLAY` for 6 to 7 s). F684 (step 110) waits for its desk remainder. F322, F659, F710 and F711 are desk work.
 
 **0. Before Tony sits down (agents, about 60 min of his time for the Sticks).** P3: install the local bench APK
-0.4.51 (main `9b8ceec7a` plus a version bump, not published) on every phone. P1: reflash every Stick from main (the
+0.4.51 (main `3799e7633` plus a version bump, not published) on every phone. P1: reflash every Stick from main (the
 firmware compiles: 1830319 bytes). Start MC from the main checkout with `--bench-volume 65`. The table list and the
 first commands are outside the repo (the bench folder's checklist).
 
@@ -160,7 +160,7 @@ About 3 h 48 min for the before-a-game part with the Mac, Domination and phone-h
 
 **Off the bench on 2026-11-24 (brx-desk-emu, the frozen firmware emulator and the stage; log 2026-11-24).** Steps 4 (F668 (h)), 5 (F277), 6 (F592 part 2), 9 (F128), the optional 11 (F308 part 4) and 20 (F533 and F416, both closed) are answered at the desk, and SR13 and F668 are shorter: about 70 min less. The emulator does not match the gun on heat (F575), so steps 102 to 106 stay. The sort of every open step by what a simulation can answer is in `~/lanes-2026-11-24/emu-triage.md` (outside the repo).
 
-Done on 2026-11-22 (phones on a local 0.4.46, main `192d7b326`; results: [`experiment-log/2026-11.md`](experiment-log/2026-11.md), 2026-11-22): steps 16, 17, 18, 20 (F541's tap half), 26, 27, 28 and 29, P19, step 108 (F678 REFUTED), SR5 part 3 and the SR23 tap cases. The IR rig emitter now runs main's `ir_emit.ino`.
+Done on 2026-11-22 (phones on a local 0.4.46, main `85ad5c1aa`; results: [`experiment-log/2026-11.md`](experiment-log/2026-11.md), 2026-11-22): steps 16, 17, 18, 20 (F541's tap half), 26, 27, 28 and 29, P19, step 108 (F678 REFUTED), SR5 part 3 and the SR23 tap cases. The IR rig emitter now runs main's `ir_emit.ino`.
 
 **The list below (rewritten 2026-11-16 by the bench row triage).** Done on 2026-11-08: P4 parts 1 and 2, MN1 (partial),
 SR1-SR5 parts 1-2, SR9-SR12, SR14 and SR15. Done on 2026-11-14/15 (phones on 0.4.41, 0.4.43 and 0.4.44; results:
@@ -173,7 +173,7 @@ nothing open. The list below holds every open MVP BENCH row, in rig order, so th
 A "step" is a NEXT step and a "P" or "SR" is a step of this file; each one cites the row or sheet that holds its
 procedure. The minutes come from those steps. The total is about 25 h 50 min, so it takes several sittings.
 
-1. **Build and flash (about 70 min).** P3, the APK from main on every phone (the 0.4.44 phones lack `acb16124b`'s
+1. **Build and flash (about 70 min).** P3, the APK from main on every phone (the 0.4.44 phones lack `ba3d4e53d`'s
    phone hill END change). P1 (step 63), every Stick from main. The IR rig emitter was reflashed on 2026-11-22 (F449 closed).
 2. **One gun on the laptop MCP (about 160 min).** Steps 7 (B26), 8 (S10), 12 to 15 (F272, F269, F270, F274: the
    screamers sheet, 130 min). F637 on one gun (10 min, its row: power on with the headset off, then on). F668 (f) only,
@@ -405,8 +405,8 @@ Send MN1-MN3 to brx3. If MN2 and MN3 show no change, the night cut has no effect
 
 Tony benches in the morning and wants to play a game in the afternoon. This sheet puts gameplay first and the Stick
 last. It re-orders NEXT ([below](#next-the-bench-after-0430-2026-10-26)) and cites its steps; the procedures stay
-where NEXT points. Tier 0 and Tier 1 together take about 3 h. Every phone runs 0.4.30 (`288d69597`, which holds
-`11107dbdf`, `6e0a6391`, `87e3dca82`, `3d07b60f` and `644d8a89`), and MC runs from current main.
+where NEXT points. Tier 0 and Tier 1 together take about 3 h. Every phone runs 0.4.30 (`cfba95df4`, which holds
+`9aaa8e18e`, `7cd0c8f6`, `d411db236`, `ea855883` and `7890c7e4`), and MC runs from current main.
 
 ### Pre-flight, before Tony arrives (about 30 min)
 
@@ -425,7 +425,7 @@ Both guns, both player phones, MC, and the grey Pixel as the hill. Run in this o
 
 | step | minutes | what it proves | control and pass |
 |---|---|---|---|
-| AM1 | 5 | the build | Each phone's build.json `git` reads `288d69597`. Before any result counts, run the build gate below (`git merge-base --is-ancestor`). |
+| AM1 | 5 | the build | Each phone's build.json `git` reads `cfba95df4`. Before any result counts, run the build gate below (`git merge-base --is-ancestor`). |
 | AM2 | 10 | phone-to-gun connect | Control: phone 1 links its gun. A/B/A: phone 1, phone 2, phone 1, then the 5 re-picks of 0422 C.28 on each phone. Pass: each link within 20 s, with no loop and no "No guns found". Fail: log the time and the phone log. |
 | AM3 | 15 | the catalogue on the guns | NEXT step 19 (the SMG through MC, 5 min), then NEXT step 37 (the AR, Shotgun and USP on the gun, 10 min). Pass: as those steps write them. A weapon that fails comes out of the afternoon kits. It does not stop the game. |
 | AM4 | 20 | TDM, start to result | A 5 min TDM match from a preset (MC arm, START). Control: the first kill of the match scores on both HUDs and on the MC board. Then each player: 3 kills, a timed respawn after each, and 5 ALT swaps with a shot after each. Pass: every kill scores once, the down player stays down until the respawn (no HUD cards, F296's down loop on the headset), each respawn fires, no life starts at 0/0 (F533), and no swap leaves the HUD on a weapon that does not fire (F542). At the whistle: RESULT PENDING, then the result on both phones and the debrief on MC. |
@@ -453,7 +453,7 @@ call before any game.
 
 New rows from the morning: F636 (`no_config` after any push but the first), F637 (a second `$START` on a started gun),
 F638 (the SMG backlog) and F639 (a game piece pick resets the loadout exclusions). MC now ends an open try-out
-before a push (`4b08223bd`).
+before a push (`928e7e45c`).
 
 **Results, 2026-11-01 afternoon (0.4.31 and 0.4.32, MC from main, brx1 recording):**
 
@@ -524,11 +524,11 @@ h 25 min (steps 1 to 95, 101 to 106; steps 4, 5, 6, 9 and 20 left the bench on 2
 min) are not in it.
 
 **Build gate: run on the newest APK, and check the fix each step tests.** The newest APK is 0.4.30, built locally
-on 2026-10-28 from `288d69597` (not published). It holds the balance set of 25 October (`11107dbdf`), F532's
-down-player reboot check (`6e0a6391`), F530's operator-respawn hold until 2.5 s after the death (`87e3dca82`), and
-F542's old-slot round and post-spawn ALT rule (`3d07b60f`, after the `$LCD`-slot fix `644d8a89`). Steps 21, 22 and 23
+on 2026-10-28 from `cfba95df4` (not published). It holds the balance set of 25 October (`9aaa8e18e`), F532's
+down-player reboot check (`7cd0c8f6`), F530's operator-respawn hold until 2.5 s after the death (`d411db236`), and
+F542's old-slot round and post-spawn ALT rule (`ea855883`, after the `$LCD`-slot fix `7890c7e4`). Steps 21, 22 and 23
 test the last three. Step 33 (F618) runs from the laptop MCP, not a phone: it needs the AP re-key in
-`compile.resolve()`, so run the MCP from a checkout at or after `11107dbdf` (the Windows venv runs the main checkout's
+`compile.resolve()`, so run the MCP from a checkout at or after `9aaa8e18e` (the Windows venv runs the main checkout's
 code). Before a result counts, check the step's commit against the installed APK's build.json `git` with
 `git merge-base --is-ancestor`.
 

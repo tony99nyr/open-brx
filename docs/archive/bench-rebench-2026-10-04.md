@@ -125,7 +125,7 @@ lines) or `window.brx.diag()` over CDP, and each player's `advertising as player
   voice plays for the holding team only, once per contest. A DOWN player gets no hill badge; a hill voice line still queues after the
   scream. **Control:** a neutral hill (players in another room) shows no badge. Rows: F444.
 - **The hill across matches.** End the match, then NEXT MATCH. **Pass:** the hill assignment is still there, and
-  LOAD needs no reassignment (the 2026-10-02 open question; pinned on main at `c5840639`).
+  LOAD needs no reassignment (the 2026-10-02 open question; pinned on main at `2354716e`).
 - **F448, RESTORE.** In RECAP, press BACK TO HUD on the hill phone. **Pass:** MC's KOTH LOAD refusal and the ITEMS
   panel name the hill that left (its label and why). When the same phone comes back as a utility node, its ITEMS
   card offers RESTORE; one tap restores the hill with its old id, and LOAD works. RESTORE never happens by itself.
@@ -171,7 +171,7 @@ Rockets' gauge does the same. Row: F442.
 
 **14. NIGHT OPS from a LOBBY edit (5 min).** Use a phone whose player has not tapped the HUD skin switch in this MC
 session. In LOBBY, set NIGHT on MC. **Control, before any push:** over CDP, `engine.game.night` is true. **Pass:**
-`engine.config.night` turns true on both phones (pinned on main at `aab05a8e`), and START turns the HUD to the night
+`engine.config.night` turns true on both phones (pinned on main at `ce3177fb`), and START turns the HUD to the night
 skin at ARMED. Row: bench 2026-10-02's night note.
 
 **15. F379, the ALT pointer after a Rocket (5 min).** Player 2 presses ALT onto the secondary with no shot, takes

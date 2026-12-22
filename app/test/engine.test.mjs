@@ -5333,7 +5333,7 @@ test('SR8: a round fired ends the vent lock and its OVERHEAT; OVERHEAT_CAP_MS bo
   assert.equal(h.eng.state().overheatShown, false, 'never past OVERHEAT_CAP_MS');
   assert.equal(h.eng.am.heatBlocksFire(), true, 'the mechanic still holds the lock');
 });
-// Polish r4 (brx4; brx2's emulator replay m6 of 97d699470): Energy Rifle + Charge Rifle, the Energy Rifle locked, the Charge Rifle
+// Polish r4 (brx4; brx2's emulator replay m6 of ac56874ae): Energy Rifle + Charge Rifle, the Energy Rifle locked, the Charge Rifle
 // in hand at 9. The gun's lever only vents (one heat value), but the phone started its own reload of slot 1: a free 9 -> 40, the
 // trigger held past the vent, and a RELOADING card the gun never did.
 test('SR8: while the Energy Rifle lock holds, the lever vents whatever slot is in hand', () => {
@@ -6312,7 +6312,7 @@ test('F650: the lever after ALT still opens a reload when the last-fired slot ha
   assert.equal(h.eng.state().reloading, true, 'the F542 path: the takeover opens and the landing on slot 1 ends it');
   assert.equal(h.eng.state().fireFirst, false);
 });
-// Fable review of ae5998c0b.
+// Fable review of 5babebe33.
 test('F542 last-fired review: a lever inside the swap back to the last-fired slot reloads it and shows no hint once the swap lands', () => {
   const h = liveSwapHarness();
   f542Shot(h, '$ALCD,31,100,0,384,0,*');

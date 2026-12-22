@@ -1,8 +1,8 @@
 # Bench sheet: the re-bench on APK 0.4.22
 
-Updated: 2026-10-16. **Run in part on 2026-10-16** (Sittings A and C; each step below carries its result line). Sheet errors found: RECALL is now ABORT (with a confirm); VA7 is the pain-relief line (`$PSET` t15), not a respawn cue; MC refuses to push or start with a phone offline, so A.8 and A.11 use the reachable orders (reconnect after END; close the phone during the countdown); C.5's hill phone normally lies on the ground in a game, so run the ladder at chest height AND flat; the energy-rifle refill band in A.6 is old. This sheet replaces the 0.4.21 sheet (the same steps, walked against main `5280d67e`; it never
+Updated: 2026-10-16. **Run in part on 2026-10-16** (Sittings A and C; each step below carries its result line). Sheet errors found: RECALL is now ABORT (with a confirm); VA7 is the pain-relief line (`$PSET` t15), not a respawn cue; MC refuses to push or start with a phone offline, so A.8 and A.11 use the reachable orders (reconnect after END; close the phone during the countdown); C.5's hill phone normally lies on the ground in a game, so run the ladder at chest height AND flat; the energy-rifle refill band in A.6 is old. This sheet replaces the 0.4.21 sheet (the same steps, walked against main `9c28c400`; it never
 ran) and the 0.4.19 sheet (both archived). It runs on APK 0.4.22 (versionCode 422, not published), built
-on 2026-10-13 from main `221d4fe1` (release commit `be55fbd7` on `release/app-0.4.22`, `dirty: false`). It carries every open MVP BENCH row in [`FOLLOWUPS.md`](FOLLOWUPS.md), and a table of the rows that need
+on 2026-10-13 from main `637ec287` (release commit `6f1c84f5` on `release/app-0.4.22`, `dirty: false`). It carries every open MVP BENCH row in [`FOLLOWUPS.md`](FOLLOWUPS.md), and a table of the rows that need
 another setup (*Not in this sitting*, at the end). Each step has a control, a pass rule, its FOLLOWUPS row and the
 **minimum build** it needs. The row holds the history and the fix; this sheet holds the procedure. How a bench run
 works with Tony: the [`bench-session` skill](../.claude/skills/bench-session/SKILL.md). The index is
@@ -43,7 +43,7 @@ first: F438, F439, F416, F440, F464 (brx1 listed F464 before F440; a phone-hill 
 F464 reads the circle they measure). Sitting B, the Stick, is the lowest priority: it runs last and is optional. One
 flash from main covers F519, F521, F504 and F508, and B.16 to B.20 hold the Stick steps that were in Sitting C.
 
-**Minimum build.** "Min" names the oldest commit that carries the fix under test. 0.4.22 is built from main `221d4fe1`, and all 48
+**Minimum build.** "Min" names the oldest commit that carries the fix under test. 0.4.22 is built from main `637ec287`, and all 48
 commits this sheet names are its ancestors (checked 2026-10-13), so every Min is in this APK, and a Stick
 flashed from the main checkout has every Stick Min. "Min: any" means the step probes the stock gun, so no build of
 ours changes the answer. A step on a phone with an older APK is not a result: reinstall first.
@@ -92,13 +92,13 @@ POINT, plus about 3 h below it, so it takes two days. Sitting B about 4 h 30 min
    with `adb devices` and `adb.exe devices`: four phones, each `device`, on both.
 2. **Install 0.4.22 on all four.** Check the file first: `sha256sum ~/apk-0.4.22/brx-companion-0.4.22-android-release.apk`
    must print `c3337e6ec52e1a8ffd8f6ee05b778b20efcc20f7e03a33bd71c6a188667ebc77` (the `sha256` in
-   `~/apk-0.4.22/build.json`, which also reads `"dirty": false` and `"git": "be55fbd7"`). Then `adb -s <ip:port> install -r ~/apk-0.4.22/brx-companion-0.4.22-android-release.apk` (the
+   `~/apk-0.4.22/build.json`, which also reads `"dirty": false` and `"git": "6f1c84f5"`). Then `adb -s <ip:port> install -r ~/apk-0.4.22/brx-companion-0.4.22-android-release.apk` (the
    same release key installs over a release build with no uninstall). The Pixel 10 Pro may hold a debug build signed
    with another key: if its install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, run
    `adb -s <ip:port> uninstall com.openbrx.companion` first (this wipes its saved MC address), then install. Log each phone's version:
    `adb -s <ip:port> shell dumpsys package com.openbrx.companion | grep versionName` (it reads 0.4.22).
    **F395, a glance:** on each phone's first cold launch, the splash is the plain background with no stretched logo.
-   Close F395 if it is clean on all four. Min: `4fb379d8`.
+   Close F395 if it is clean on all four. Min: `e51273f7`.
 3. **Update the checkout** (*Before you start* step 2). There is no other `start.sh` run.
 4. **Start MC from the main checkout**, with no match ARMED or LIVE anywhere, detached from the agent shell:
    `cd ~/gitrepos/battlecompany/mcp && setsid nohup ../.venv/bin/python -m brx_mcp.mc --advertise <mc-lan-ip> --bench-volume 65 > ~/mc-$(date +%Y%m%d-%H%M).log 2>&1 &`
@@ -155,13 +155,13 @@ Row: F466.
 **Result 2026-10-16 (brx1): REFUTED as written, closed by design: a stun-disarmed gun emits the same melee word as the armed control. Tony: stun affects firing, not melee.**
 
 **A.6. F500, the refill of a class-energy weapon whose `cls` is not 5 (15 min; Min: any for the gun's timing; the
-phone's watchdog is `d1d7fbce`).** Arm the Plasma Sniper (cls 2), empty the cell, hold the reload lever 1 s, and time
+phone's watchdog is `45016754`).** Arm the Plasma Sniper (cls 2), empty the cell, hold the reload lever 1 s, and time
 the refill `$ALCD` from the pull. Then the Rail Gun (cls 7). **Control:** the Energy Rifle (pl4) refills 3.5 to 3.9 s
 after the pull. **Read:** if both refill on the held lever like the Energy Rifle, the watchdog fits them and the row
 closes. If they reload like bullet weapons, the HUD's HOLD TO RECHARGE wording is the bug: log it for brx4. Row: F500.
 **Result 2026-10-16 (brx1): CONFIRMED: all three energy weapons refill on a 50 ms tap at t19 + 0.5-0.6 s. The Energy Rifle control band above is old; it measured about 3.0 s.**
 
-**A.7. F515, a gun armed from the CLI matches MC (20 min; Min: `fa5b31d4`).** The CLI now arms MC's own compiled head.
+**A.7. F515, a gun armed from the CLI matches MC (20 min; Min: `4543cffa`).** The CLI now arms MC's own compiled head.
 Run `/mnt/c/Users/<you>/.brx-mcp/venv/Scripts/python.exe -m brx_mcp deathmatch <addr> 5 15 65` (Windows
 Python, the default venue), then the same with `--venue indoor`; also try a
 5-gun `arena` with five addresses and `3 15 65`. Pass the volume: both commands default to 69. **Control:** a
@@ -175,14 +175,14 @@ needs two guns: run it in C.1. Row: F515.
 
 From here the green Pixel holds the gun in a live match, MC at 65.
 
-**A.8. F501, a phone that reconnects into a new match (10 min; Min: `b8e68793`).** Start match A and play live. Kill
+**A.8. F501, a phone that reconnects into a new match (10 min; Min: `ea428f54`).** Start match A and play live. Kill
 only the phone's Wi-Fi (the MC socket); keep Bluetooth up. End A on MC, then start B, and turn the phone's Wi-Fi back
 on before B's T-0. **Control:** the same two matches with Wi-Fi up throughout. **Pass:** the HUD goes to B's
 countdown with shots and deaths at 0, and at T-0 the gun respawns at full pools. **Fail:** the phone stays in A (no
 `$PSET` or `$SPAWN` for B in its log, and A's deaths still show). 0.4.20 had this bug; 0.4.22 must pass. Row: F501.
 **Result 2026-10-16 (brx1): CONFIRMED on the reachable path only (the phone reconnects after END, before the next push). MC refuses to push or start with a phone offline, so the sheet's order cannot be produced.**
 
-**A.9. F511, a phone restart around an ABORT (15 min; Min: `9d3e064c`).**
+**A.9. F511, a phone restart around an ABORT (15 min; Min: `695b302e`).**
 1. Arm a match; close and reopen the app while ARMED, before T-0; press ABORT on MC; close and reopen the app again;
    let T-0 pass, then let the gun relink. **Pass:** the phone is in the lobby, and the gun gets no `$PSET` and no
    `$SPAWN`.
@@ -193,8 +193,8 @@ countdown with shots and deaths at 0, and at T-0 the gun respawns at full pools.
 **Control:** an ABORT with no restart sends the gun to the lobby. Row: F511.
 **Result 2026-10-16 (brx1): Control FAILED on 0.4.22 (F529) and PASSED on 0.4.23. Part 3 CONFIRMED. Parts 1 and 2 are INCONCLUSIVE (held for the abort fix); run them on 0.4.23 or later.**
 
-**A.10. F493, an operator respawn about 100 ms after a death, the one-gun half (15 min; Min: `c7f08cf0`, and
-`0e28ddbd` for the flash and LED timing).** A timed respawn with the normal weapon delay (0.5 s when this sheet ran; the default moved to 1.5 s on 2026-10-17).
+**A.10. F493, an operator respawn about 100 ms after a death, the one-gun half (15 min; Min: `bf0b1a6c`, and
+`2dc03161` for the flash and LED timing).** A timed respawn with the normal weapon delay (0.5 s when this sheet ran; the default moved to 1.5 s on 2026-10-17).
 1. **Control (A).** Kill the player and wait out the respawn timer. **Pass:** after the weapon delay, the trigger
    fires.
 2. **The bug (B), 5 times.** Kill the player, then send FORCE RESPAWN within about 100 ms of the death (a click is too slow: have the call
@@ -210,13 +210,13 @@ with the `match_id` and `player_id` from `GET /api/state`), while
 The S57 half (the second gun's callout) is C.2. Row: F493.
 **Result 2026-10-16 (brx1): CONFIRMED for the trigger (5/5 on 0.4.22, 5/5 on 0.4.23). REFUTED for the headset: it stayed in the death flash on 3/5 (0.4.22) and 2/5 (0.4.23). Row F530.**
 
-**A.11. A late start has no phantom "armour up" (5 min; Min: `58c4d829`; carried from 0.4.20).** The match goes live
+**A.11. A late start has no phantom "armour up" (5 min; Min: `29a60de8`; carried from 0.4.20).** The match goes live
 while the phone is not linked (close the app), then the phone links and its gun spawns late. **Control:** an on-time
 start. **Pass:** in the first 5 s after the late spawn, no `VA1G` write in the phone log, no armour float, and the HUD
 reads full health and armour. Row: none (found and fixed at the desk with the REDEPLOYED card).
 **Result 2026-10-16 (brx1): CONFIRMED. Order used: the phone closes during the countdown, because MC refuses to start with a phone offline. No VA1G, full health and armour.**
 
-**A.12. F507, the gun liveness probe at the EFF-3 count (10 min; Min: `cdd90010`).** Arm a quiet, alive player and
+**A.12. F507, the gun liveness probe at the EFF-3 count (10 min; Min: `b2be6ca5`).** Arm a quiet, alive player and
 leave the gun untouched for 2 minutes. Count the `gun liveness probe n/2` lines in the phone log (`window.brx.log`; the BLE frame ring keeps only the last
 60 frames, so it cannot hold 2 minutes). **Pass:** about 15 probes, with no `divergence poll` line while the probes
 are answered. **Control:** no lock-up
@@ -226,7 +226,7 @@ down, so only a warning about 12 s after the last answer tests F272; a link that
 needs the screamer setup (F272 in *Not in this sitting*). Row: F507.
 **Result 2026-10-16 (brx1): CONFIRMED for F507 (14 probes in 120 s, no lock-up warning). F272 not tested (the link loss came first). A mid-match power-cycle exposed F532.**
 
-**A.13. F460, the gun's echo of the node's own `$AMMO` rows moves nothing (20 min; Min: `82426e56`).**
+**A.13. F460, the gun's echo of the node's own `$AMMO` rows moves nothing (20 min; Min: `0985afdf`).**
 1. After a spawn and after a revive, the HUD shows slot 0 and the first ALT says SWITCHING to the secondary.
 2. ALT straight after a relink re-arm (`window.brx.link.relink()`): the card stays up until the first shot.
 3. ALT, a primary round inside the swap, then a secondary round, then ALT again: the HUD and the gun both go back to
@@ -245,7 +245,7 @@ field walk: not here (*Not in this sitting*). (4) Optional: a fixed-rhythm rig p
 pulls bound it at 540 to 615 ms). **Control:** the USP's magazine before the reload reads full. Row: F308.
 **Result 2026-10-16 (brx1): CONFIRMED. (1) Heavy 45 kept: Tony, "the right balance to make it not OP". (2) The USP reports 12 after a reload. (3) and (4) not run.**
 
-**A.15. F349, the shield recharge feel (10 min; Min: `2c3ebb68`).** A Shields life. Take a hit that breaks at least half the
+**A.15. F349, the shield recharge feel (10 min; Min: `510bc6ee`).** A Shields life. Take a hit that breaks at least half the
 shield and let it recharge (a refill shorter than 1 s, `SHIELD_CHARGING_MIN_MS`, is not announced: the log says
 `too short to announce`). **Pass:** the Visor fills smoothly (no steps per grant), N102 ("shield charging") plays
 once, at the first grant, the other grants are silent, and no "Shields Online" line plays at full shield.
@@ -290,7 +290,7 @@ token removes the flash and what an empty t27 plays. Not an MVP gate. Row: F282.
 Both guns, both player phones, the grey Pixel as station 1 and, for C.34 and C.35, the Pixel 10 Pro as station 2.
 MC at 65. No step here needs a Stick.
 
-**C.1. F438, your own shot never hurts you, and Q13's team check (15 min; Min: `2ba25335`).** Indoors, a TDM match,
+**C.1. F438, your own shot never hurts you, and Q13's team check (15 min; Min: `6f8a5e3e`).** Indoors, a TDM match,
 standard health. The victim stands 1 to 2 m from a wall and fires the sniper at it, 5 shots. **Control first:** the
 other player hits the victim once, and the pools move. **Pass:** no damage to self on any of the 5 shots. Any self
 `$HIR` that arrives logs `self-hit: own shot (...) took ..., restored` or `self-hit: own shot was lethal, revived
@@ -301,12 +301,12 @@ teammate's shot does no damage. F515's TDM teammate check runs here too, on two 
 F438, Q13.
 **Result 2026-10-16 (brx1): F438 CONFIRMED on the rule, restore path INCONCLUSIVE (no own word came back). Q13 check 1 CONFIRMED: the gun drops a teammate's word. Run 1 was CONFOUNDED (a bounce hit the other gun).**
 
-**C.2. F493, the S57 half (10 min; Min: `0e28ddbd`).** A TDM match, the second gun nearby listening. Take a lethal hit
+**C.2. F493, the S57 half (10 min; Min: `2dc03161`).** A TDM match, the second gun nearby listening. Take a lethal hit
 and press FORCE RESPAWN within about 0.1 s. **Control:** a death with no respawn names the victim on the second gun.
 **Pass:** the second gun gets the DOWN_BY callout but never a DOWN naming the revived player. Row: F493.
 **Result 2026-10-16 (brx1): By design (Tony): callouts stay immediate. A fast operator respawn may still show "X down" on other HUDs. The control PASSED.**
 
-**C.3. F439, death first (25 min; Min: `eb1541b4`).** Tony's rule: the death scream and the death stop are never cut,
+**C.3. F439, death first (25 min; Min: `f2e4264d`).** Tony's rule: the death scream and the death stop are never cut,
 and kill confirms, medals and alerts queue after it.
 1. **Control.** A death on a quiet gun. **Pass:** the native scream plays, and the node log shows no `$PLAYX` at the
    death.
@@ -325,7 +325,7 @@ and kill confirms, medals and alerts queue after it.
 Log any `death: stop N for a body cue queued behind the scream` lines with their times. Rows: F439, F3, F21.
 **Result 2026-10-16 (brx1): CONFIRMED by ear ("scream was right"). The killer phone's wire was not read.**
 
-**C.4. F416, a lost spawn write at go-live (25 min; Min: `d6052bfb`).** The check closes only when the gun's `$LCD`
+**C.4. F416, a lost spawn write at go-live (25 min; Min: `e8c966dc`).** The check closes only when the gun's `$LCD`
 slot and magazine match the node's own trigger slot and live count.
 - **C.4a, the gun side (laptop MCP, no phone).** Force-stop player 2's app. Power-cycle Tactix-9498, send the head
   (kit) frames from the Sitting A recipe with `print('\n'.join(p.arm))` in place of
@@ -341,7 +341,7 @@ slot and magazine match the node's own trigger slot and live count.
 Row: F416.
 **Result 2026-10-16 (brx1): C.4a CONFIRMED. C.4b REFUTED on 0.4.22 (gun live with 0 ammo, F533). On 0.4.23 start 1 did not hit the write error and start 2 took about 70 s to reconnect (F541): INCONCLUSIVE for the re-send.**
 
-**C.5. The phone-hill ladder (20 min; Min: `2504d9b0`; sets the phone hill's edge, once per station type).** The
+**C.5. The phone-hill ladder (20 min; Min: `e81115c0`; sets the phone hill's edge, once per station type).** The
 grey Pixel on its stand as the KOTH hill (default threshold). Each player phone, body between it and the hill, stands
 at 5, 7.5, 9 and 12 m, 3 times each, for 10 s at each mark. **Pass:** IN at 5 and 7.5 m every time, OUT at 12 m
 every time, and 9 m recorded as the edge. If 7.5 m is not reliably IN, lower the default by the shortfall
@@ -351,7 +351,7 @@ This ladder runs before F440 and F464 (brx1 listed F464 first) because both read
 Rows: F440, F383, F452.
 **Result 2026-10-16 (brx1): Ground ladder at -75: 1 m IN, 5 m clear IN, 7.5 m OUT, body-blocked 2.5 and 5 m OUT. Runs A and B were CONFOUNDED. Tony: keep -75 (a hill normally lies on the ground).**
 
-**C.6. F440, fair presence on the phone hill (25 min; Min: `2504d9b0`, `180070a3`, `661c6a63`).** The grey Pixel stays
+**C.6. F440, fair presence on the phone hill (25 min; Min: `e81115c0`, `1a6eab8c`, `cce18eb5`).** The grey Pixel stays
 the KOTH hill. Read the hill's log (`player N (TEAM) IN THE CIRCLE` and `left the circle`) or
 `window.brx.diag()` over CDP.
 1. Player 1 alone captures within 15 s. 3 runs.
@@ -361,7 +361,7 @@ the KOTH hill. Read the hill's log (`player N (TEAM) IN THE CIRCLE` and `left th
 **Control:** player 2 alone captures within 15 s. Row: F440.
 **Result 2026-10-16 (brx1): CONFIRMED: equal capture pace, contest within 0-1 s, no radio advantage. Edge dropouts follow body position. One-person runs were CONFOUNDED.**
 
-**C.7. F464, the hill's capture progress decays (20 min; Min: `09f55154`).** A neutral, part-built point drains at
+**C.7. F464, the hill's capture progress decays (20 min; Min: `af067786`).** A neutral, part-built point drains at
 the build rate (`HILL_DECAY_S` 10) once nobody has been counted for 0.5 s. A CONTESTED point neither builds nor
 drains; an OWNED point never decays. Sample over CDP on the STATION phone:
 `(()=>{window._s=[];const t=setInterval(()=>window._s.push([Date.now(),Math.round(window.brx.point.progress),window.brx.point.dir,window.brx.point.owner]),500);setTimeout(()=>clearInterval(t),60000);return 'sampling'})()`,
@@ -386,13 +386,13 @@ Tony's check: a player who steps out for a moment and comes back must not lose m
 
 **C.8. Moved to B.16** (F434, the Stick powerup claim distance at -45 dBm): it needs a Stick, and Sitting B is optional.
 
-**C.9. F452 (c), entry fairness across advert rates (15 min; Min: `b1645bea`; the phone hill).** Each player phone
+**C.9. F452 (c), entry fairness across advert rates (15 min; Min: `3a3cf3cd`; the phone hill).** Each player phone
 starts at 12 m, walks to the 5 m mark and stops. Time from the stop to the hill's `IN THE CIRCLE` line, 3 runs per
 phone. Read each phone's `gapMedian` from the hill's `diag()`. **Control:** a phone that stays at 12 m for 30 s is
 never IN. **Pass:** a phone with a median gap of 500 ms or less enters within about 2.5 s of the stop; a slower phone
 enters no slower than its pinned bound (1, 1.4 and 1.8 s: 3.75, 4.75 and 5.75 s). Row: F452.
 
-**C.10. F444, the capture-begins alert, F448 and the hill across matches (25 min; Min: `a9e54d54`, `a13561c1`).**
+**C.10. F444, the capture-begins alert, F448 and the hill across matches (25 min; Min: `2fe3ef57`, `cf662123`).**
 - **F444.** One player walks into the empty hill. **Pass:** both HUDs show the neutral HILL CAPTURE STARTED badge with
   the capturing team's colour as capturing begins. Once that team HOLDS, the other player walks in: "Hill Contested"
   plays for the holding team only, once per contest. A DOWN player gets no hill badge. **Control:** a neutral hill
@@ -405,27 +405,27 @@ enters no slower than its pinned bound (1, 1.4 and 1.8 s: 3.75, 4.75 and 5.75 s)
 Rows: F444, F448, F339.
 **Result 2026-10-16 (brx1): CONFIRMED (capture-started, contested once, hill-lost). F339 CONFIRMED. F448 not run. Tony: add an enemy-captured card.**
 
-**C.11. F437, the go-live taunt plays whole (10 min; Min: `59fbaa92`).** Start a short match on both player phones,
+**C.11. F437, the go-live taunt plays whole (10 min; Min: `8bc43493`).** Start a short match on both player phones,
 three times. **Control:** the "3, 2, 1, GO" countdown plays. **Pass:** at go-live each gun plays the klaxon, then the
 whole character line, 3 of 3. Each phone's spawn write line carries `+ klaxon (one two-slot frame)`; `+ klaxon`
 without `(one two-slot frame)` is a fail. Row: F437.
 **Result 2026-10-16 (brx1): CONFIRMED. The klaxon, then the whole character line, at go-live.**
 
-**C.12. F446, the poison sounds, and F292's lethal tick (10 min; Min: `3d17791b`).** A Toxin Rifle hit on a victim.
+**C.12. F446, the poison sounds, and F292's lethal tick (10 min; Min: `fe73cb1f`).** A Toxin Rifle hit on a victim.
 **Control:** an ordinary hit plays its normal hit sound. **Pass:** the hit plays H12 "Bubble Acid" once, then H31 or
 H32 bubbles on each tick, no voice and no cough, about 4 times, 1 s apart. A second Toxin hit during the poison plays
 no second H12. Then poison a victim at low HP so a tick kills. **Pass:** one death, credited to the poisoner and booked once
 on MC's feed with `dot: true`, and the scream heard. Rows: F446, F292.
 **Result 2026-10-16 (brx1): CONFIRMED (F446, F292). Toxin pips: Tony wants a bar (F547). The VA7-while-down report is INCONCLUSIVE (6 probes, not reproduced; F536).**
 
-**C.13. F436, a held heavy survives a resume (10 min; Min: `4c125973`).** Player 2 holds Rockets on the trigger.
+**C.13. F436, a held heavy survives a resume (10 min; Min: `ae01dfcf`).** Player 2 holds Rockets on the trigger.
 **Control:** with the app in front, one pull fires a Rocket. Leave the app for Android Settings for 30 s, come back,
 and call `window.brx.link.relink()`. **Pass:** the first pull after the re-arm fires a Rocket, and no
 `powerup: gun fired slot 0 while ROCKETS was expected` line. Three trials. Then hold the trigger through the last
 Rocket's switch-back window: log any primary round and its delay. Row: F436.
 **Result 2026-10-16 (brx1): CONFIRMED 1/1 on 0.4.23 (one Rocket left, trials 2 and 3 not possible).**
 
-**C.14. F447, no take at the stack cap (10 min; Min: `74438c6d`).** Player 2 holds Rockets at 4. **Control:** under
+**C.14. F447, no take at the stack cap (10 min; Min: `630a781a`).** Player 2 holds Rockets at 4. **Control:** under
 the cap, a claim takes the item. **Pass:** with 4 held, a full dwell takes nothing: no `TOOK` in MC's feed, no HUD
 hint, the station still offers the item. Fire one Rocket: the same claim then takes it. Row: F447.
 
@@ -435,19 +435,19 @@ hint, the station still offers the item. Fire one Rocket: the same claim then ta
 
 **C.17. Moved to B.19** (F450, the Stick powerup station after the A2 alignment): it needs a Stick, and Sitting B is optional.
 
-**C.18. F461, the spawn fill's `$HP` (10 min; Min: `82426e56`).** A Shields match. Ten spawns on player 2. Count
+**C.18. F461, the spawn fill's `$HP` (10 min; Min: `0985afdf`).** A Shields match. Ten spawns on player 2. Count
 `spawn shield fill: <n>/<max>` against `spawn shield fill: its ... was lost, so this frame is measured from the full
 shield`. On three spawns, player 1 hits player 2 within 1 s. **Control:** a spawn with no hit logs the answered line.
 **Pass:** every lost fill has the "measured from the full shield" line, and the HUD shield after the early hit
 matches `$LIFE`. Row: F461.
 **Result 2026-10-16 (brx1): INCONCLUSIVE: every spawn filled 105/105, so the lost-fill path was not exercised.**
 
-**C.19. F298 and S57, a two-phone Shields fight and the callout bus (15 min; Min: `a5516c1b` for S57's 300 ms
+**C.19. F298 and S57, a two-phone Shields fight and the callout bus (15 min; Min: `81af01b0` for S57's 300 ms
 gap).** A Shields match. **Pass (F298):** the recharge cues and the pool readout are right on both HUDs. **Pass
 (S57):** each kill gives the victim's name on the other gun (the DOWN word 250 to 800 ms after DOWN_BY), with no
 collision. **Control:** a single `$IRTX` callout word received alone. Rows: F298, S57.
 
-**C.20. F459, an EMP inside a reconcile window (15 min; Min: `82426e56`).** In LOBBY, turn the stun on with
+**C.20. F459, an EMP inside a reconcile window (15 min; Min: `0985afdf`).** In LOBBY, turn the stun on with
 `PUT /api/config` `{"stun": {}}` (the 10 s default). Give player 1 the Charge Rifle (`charge_rifle`): with the stun on,
 it is the EMP source. Player 2 is the victim.
 1. **Control.** An EMP with the link up. **Pass:** the victim's log has `⚡ stunned` and, 10 s later, `stun over (`;
@@ -464,7 +464,7 @@ it is the EMP source. Player 2 is the victim.
    fires with its charges after the restore.
 Turn the stun off (`{"stun": null}`) after. Row: F459.
 
-**C.21. F460's X2 and F493's station profile, a station revive (10 min; Min: `82426e56`).** Make the grey Pixel a
+**C.21. F460's X2 and F493's station profile, a station revive (10 min; Min: `0985afdf`).** Make the grey Pixel a
 respawn station for one life. **Pass (X2):** the trigger pull that revives a down player at the station is the revive
 request, never a round: the new life shows the full magazine. **Pass (F493):** after the station revive, the
 protection ends about 2 s in, and the player can be hit after that. **Control:** a timed respawn shows the full
@@ -472,7 +472,7 @@ magazine. Rows: F460, F493.
 
 STOP POINT: the core is done. Everything below is lower value per minute.
 
-**C.22. F463, clip timing and the hill sounds with the announcer off (15 min; Min: `eb37db15`).** (1) The baseline:
+**C.22. F463, clip timing and the hill sounds with the announcer off (15 min; Min: `923469bb`).** (1) The baseline:
 a stun, then a shield refill, then a kill line in a second voice family (set the killer's voice to heavy with
 `PATCH /api/players/{id}` `{"voice":"heavy"}` in LOBBY). Record audio beside the gun and log each gap between a
 clip's end and the next start. **Pass, for the clips the phone times** (the 87 ids in `app/src/clipms.gen.js`, which
@@ -490,12 +490,12 @@ pips. If B times out, the `$ALCD` slot shows which slot the gun reloaded (the cu
 swap's target slot). **Control:** a reload with no ALT. Row: F445.
 **Result 2026-10-16 (brx1): Control PASSED; trial B (ALT, then reload 0.7 s later) REFUTED, folded into F542.**
 
-**C.24. F443 and F365, the station's holds (10 min; Min: `9c3f61d8`).** The phone station MC-locked in play.
+**C.24. F443 and F365, the station's holds (10 min; Min: `67eb84a2`).** The phone station MC-locked in play.
 **Control:** RANGE opens only after the 5 s hold. **Pass:** MC LINK also needs the 5 s hold. Then, with no match
 loaded: a tap and a knock do nothing, a 1.5 s hold opens RANGE, and the edit reaches MC (EDITED ON STATION). Rows:
 F443, F365.
 
-**C.25. F442 and F396, the Rockets pip and timer (5 min; Min: `a9e54d54`, `e59df610`).** Hold Rockets and fire one.
+**C.25. F442 and F396, the Rockets pip and timer (5 min; Min: `2fe3ef57`, `15d8b3a9`).** Hold Rockets and fire one.
 **Control:** a primary dims, then shines green once when the next round is due. **Pass:** the Rockets' gauge does the
 same. After a respawn with Rockets held, the timer does not jump. Rows: F442, F396.
 
@@ -503,7 +503,7 @@ same. After a respawn with Rockets held, the timer does not jump. Rows: F442, F3
 Rockets, empty them, ALT once. **Control:** an ALT with no pickup lands where the phone expects. **Pass:** the gun's
 next `$ALCD` slot matches the phone's target, and no stale switch-back re-send follows. Row: F379.
 
-**C.27. NIGHT OPS from a LOBBY edit (5 min; Min: `aab05a8e`).** On a phone whose player has not tapped the skin switch
+**C.27. NIGHT OPS from a LOBBY edit (5 min; Min: `ce3177fb`).** On a phone whose player has not tapped the skin switch
 this session, set NIGHT in LOBBY. **Control:** before the edit, `engine.config.night` is false on both phones.
 **Pass:** `engine.config.night` turns true
 on both phones, and START turns the HUD to night at ARMED. Row: none (bench 2026-10-02's night note).
@@ -513,7 +513,7 @@ on both phones, and START turns the HUD to night at ARMED. Row: none (bench 2026
 times. **Pass:** linked within 3 s every time; log the timer breakdown for any slow one. Row: F237.
 **Result 2026-10-16 (brx1): CONFIRMED by eye (5 quick links; the per-pick timers were lost).**
 
-**C.29. F152, the headset's out blink stops at each spawn (in any match; Min: `0d58d92f`).** Watch the headset over 5
+**C.29. F152, the headset's out blink stops at each spawn (in any match; Min: `da8cda94`).** Watch the headset over 5
 respawns. **Pass:** the out blink stops at each `$SPAWN`. Row: F152.
 **Result 2026-10-16 (brx1): CONFIRMED 5/5.**
 
@@ -523,7 +523,7 @@ presence gaps; the gun's write latency and dropped writes. **Pass:** a measureme
 every flood-guard trip and every dropped write. A trip alone is not a fail; the numbers go to Tony's F342 decision.
 Row: F342.
 
-**C.31. F294, first contact through the sweep (5 min; Min: `5609ac30`).** `adb -s <ip:port> shell pm clear
+**C.31. F294, first contact through the sweep (5 min; Min: `4b081590`).** `adb -s <ip:port> shell pm clear
 com.openbrx.companion` on one player phone (this wipes its saved MC address and gun pairing), then open the app, grant the
 permission prompts that `pm clear` brings back, and type no address. **Pass:** the log shows `sweeping for Mission Control on ...` and `sweep: <subnet>.0/24`, then one line that
 starts `MISSION CONTROL FOUND AT <host>` and ends `the only one on this network, joining (no tap needed)`, and the
@@ -546,7 +546,7 @@ same with the second phone idle. A again. Log loop yes or no and the headset joi
 if A differs from B. If any run loops, run step 1.3's bugreport A/B/A from that sheet. Do not close F293 here:
 log the result, and brx2 (the owner) decides. Row: F293.
 
-**C.34. F525, a silent hill point yields at once (15 min; Min: `38b02742`).** Two control points about 2 m apart:
+**C.34. F525, a silent hill point yields at once (15 min; Min: `1c66b8e9`).** Two control points about 2 m apart:
 the grey Pixel (A, station 1) and the Pixel 10 Pro (B, station 2), both as KOTH hills. Force-stop and reopen a
 station with `adb -s <ip:port> shell am force-stop com.openbrx.companion` and the app icon; a reopened station
 restores its saved point (owner and progress). **Set up the owners:** the circles are about 9 to 12 m, so they overlap almost entirely, and a
@@ -560,7 +560,7 @@ a stopwatch. **Pass:** each run, player 1's log has `control point <B> is a diff
 5 runs. **Control:** with both points on, player 1 stays on A for 60 s with no "different point" line. Row: F525.
 **Result 2026-10-16 (brx1): Run 1 CONFOUNDED by F537 (the player phone's hill presence flapped). Not done; run it again.**
 
-**C.35. F526, a taken station does not hide a claimable one (15 min; Min: `13e94419`).** Two phone powerup stations
+**C.35. F526, a taken station does not hide a claimable one (15 min; Min: `be78cf29`).** Two phone powerup stations
 about 40 cm apart, with a different item on each: the Pixel 10 Pro (station 2) as Rockets and the grey Pixel
 (station 1) as the Overshield, both RESPAWN 0:30. The pick ranks by signal, not distance. Find player 1's spot first:
 between the two, nearer station 2, where the pick's own reading on player 1's phone,
@@ -592,14 +592,14 @@ were in Sitting C.
 **B.0. Reflash both Sticks from the main checkout (15 min).** *Before you start* step 5:
 `python3 hardware/m5sticks3/tools/stick.py flash --port COMn` in `~/gitrepos/battlecompany`, once per Stick. Read each
 Stick's `app_ver` from `GET /api/stations`: it must be `h8-0.3+` and the first 10 characters of the bench sha, and
-not end in `_dirty`. This one flash carries every Stick Min below (`5c51eed7`, `0b8dc2ea`, `16a41771`,
-`25aab005`, `60a52f03`, `da74ad23`, `c332b662`, `01050e27`, `214ef234`, `2504d9b0`). **Control first, for any Stick still on
+not end in `_dirty`. This one flash carries every Stick Min below (`81fec1a6`, `9a164969`, `ce46a361`,
+`657ab931`, `35fd943a`, `c773cb0a`, `3229bcf2`, `63011e09`, `53ebe25a`, `e81115c0`). **Control first, for any Stick still on
 older firmware:** point it at MC (`python3 hardware/m5sticks3/tools/stick.py cmd --port COMn 10 "MC ws://<laptop LAN address>:8766/ws"`)
 and read its card or `GET /api/stations`: "STICK FIRMWARE TOO OLD: REFLASH IT". **Pass:** after the flash, that line is
 gone. Log any new line in full ("STICK CANNOT SAVE TO FLASH", "ERR MC url refused", "ERR NVS"). F520 changes only
 the host simulator, so it needs no reflash.
 
-**B.1. F519, the Stick's buttons after the ButtonController refactor (20 min; Min: `5c51eed7`).** The button map, from
+**B.1. F519, the Stick's buttons after the ButtonController refactor (20 min; Min: `81fec1a6`).** The button map, from
 `hardware/m5sticks3/button_controller.h`: on STATS a 5 s A hold opens RANGE, and a B hold closes it; a B hold (2 s, on
 any screen) arms the RESET confirm and a second B hold confirms it; an A click cancels a confirm; three quick B clicks REJOIN, but
 only after a MUSTER drop. The Stick must be assigned for RESET (an unassigned one says "RESET: no station assigned").
@@ -625,7 +625,7 @@ unlocked 5 s A hold on STATS opens RANGE. Do not use a B hold on home as a contr
 sends `station_action reset` to MC. Compare the serial lines with a pre-refactor build if one is to hand. Row: F519
 (the row's "B hold opens RANGE" and "three A clicks" are wrong; brx4 corrects the row).
 
-**B.2. F521, per-tick behaviour after the TickController refactor (20 min; Min: `0b8dc2ea`).**
+**B.2. F521, per-tick behaviour after the TickController refactor (20 min; Min: `9a164969`).**
 - (a) In bench mode HILL, unassigned, the IR hill beacon goes out every 5 s (the rig receiver).
 - (b) Assigned by MC as a RESPAWN station while its saved bench mode is HILL, it sends no periodic beacon for 30 s.
 - (c) As a BLE hill, one capture sends exactly one capture word with the new owner's team, and a drain to neutral
@@ -635,7 +635,7 @@ sends `station_action reset` to MC. Compare the serial lines with a pre-refactor
 - (e) The saved hill owner and clock survive a reboot mid-match.
 **Control:** (a) is the control for (b). **Pass:** all five as written. Row: F521.
 
-**B.3. F504, the saved state after the ARCH-4 refactor (10 min; Min: `16a41771`).** Arm the Stick from MC as a control
+**B.3. F504, the saved state after the ARCH-4 refactor (10 min; Min: `ce46a361`).** Arm the Stick from MC as a control
 station with a lock: the screen shows `MC-ARMED`, `stick.py cmd 3 STATUS` shows `locked=1 lock_s=N`, and the
 heartbeat shows armed, `lock_s` and the hill. Reboot it. **Pass:** it comes back with its config, hill and lock
 (F391's default design: the lock is restored for at most 120 s, for the same game only; log `lock_s` after the
@@ -643,32 +643,32 @@ reboot for Tony's F391 decision). Release it from MC: the serial log shows
 `RELEASED (control.release_utility): back to UNASSIGNED`. Reboot again.
 **Pass:** it comes up unassigned and unlocked. **Control:** the first boot, before arming, is unassigned. Rows: F504, F391 (the restart half; the decision stays Tony's).
 
-**B.4. F508, the Stick still redraws every live value after EFF-8 (10 min; Min: `25aab005`).** Walk the Stick through
+**B.4. F508, the Stick still redraws every live value after EFF-8 (10 min; Min: `657ab931`).** Walk the Stick through
 a pickup countdown, a hill capture and hold, a lock countdown and the RANGE editor. **Pass:** every countdown second,
 the link icon and the JOINING dots still update on screen, and nothing freezes. **Control:** a repaint you can force,
 for example a button press that changes the screen. The Stick reports no battery (no reading is wired yet, see
 `hardware/m5sticks3/README.md`), so there is no battery glyph to watch. Row: F508.
 
-**B.5. F388, RANGE refused under the lock (10 min; Min: `da74ad23`).** Lock the Stick at LOAD, then try a RANGE hold.
+**B.5. F388, RANGE refused under the lock (10 min; Min: `c773cb0a`).** Lock the Stick at LOAD, then try a RANGE hold.
 Repeat with the lock set mid-match. **Control:** unlocked, the same hold opens RANGE. **Pass:** both locked holds are
 refused, and the threshold does not change. Row: F388.
 
-**B.6. F397, the typed MC address survives a restart (5 min; Min: `60a52f03`).** Restart MC (no match ARMED or LIVE),
+**B.6. F397, the typed MC address survives a restart (5 min; Min: `35fd943a`).** Restart MC (no match ARMED or LIVE),
 then restart the Stick. **Pass:** the Stick rejoins MC with no re-type. **Control:** a Stick restart with MC up
 rejoins. Row: F397.
 
-**B.7. F389, LINK OFF and MUSTER drop the socket (10 min; Min: `60a52f03`).** Once with the typed `MC ws://...` dial,
+**B.7. F389, LINK OFF and MUSTER drop the socket (10 min; Min: `35fd943a`).** Once with the typed `MC ws://...` dial,
 once with mDNS. mDNS cannot reach a WSL MC, and this sheet sets up none on Windows, so log the mDNS half as not run
 unless a native Windows MC is already set up ([`wsl-dev-runbook.md`](wsl-dev-runbook.md)).
 `LINK MUSTER` plus a lobby push, then `LINK OFF`. **Pass:** each time the Stick's screen leaves MC, MC shows it
 offline, and no socket to :8766 is left. **Control:** `LINK HELD` keeps the socket. Row: F389.
 
-**B.8. F392, the unlocked click after LINK OFF, LINK HELD, LINK RECONNECT (10 min; Min: `60a52f03`, which logs every
+**B.8. F392, the unlocked click after LINK OFF, LINK HELD, LINK RECONNECT (10 min; Min: `35fd943a`, which logs every
 PMIC write).** Run that sequence with the serial log on, then one single side click. **Control:** an unlocked click
 restarts the Stick before the sequence. **Pass:** the click restarts it. On a fail, log the PMIC lines around it. Row:
 F392.
 
-**B.9. F386, MATCH OVER on the Stick (15 min; Min: `c332b662`, `01050e27`).** (a) END in a powerup match: the Stick
+**B.9. F386, MATCH OVER on the Stick (15 min; Min: `3229bcf2`, `63011e09`).** (a) END in a powerup match: the Stick
 shows the item plus MATCH OVER and the countdown stops. (b) Stand at the Stick after END: no grant. (c) The
 idle-timeout control: open STATS, wait about 18 s, then hold A; RANGE opens at 5 s. (d) After END, no phone sees the
 pickup as available. Then the hill half: an early end, a MUSTER, and an offline restart each freeze the hill.
@@ -692,7 +692,7 @@ then `JSON.stringify(window._g)` after 2 minutes. **Control:** the Stick's own
 gaps measured at the desk (median 106 ms, max 953 ms). **Pass:** no phone-side gap over 1 s; log every gap over
 1 s with its time. Row: F353.
 
-**B.13. F383, the Stick hill ladder (20 min; Min: `2504d9b0` for the 3 dB exit band).** The Stick as a KOTH hill at
+**B.13. F383, the Stick hill ladder (20 min; Min: `e81115c0` for the 3 dB exit band).** The Stick as a KOTH hill at
 the -75 default (`stick.py cmd 3 STATUS` prints `threshold=-75` on its `LINK` line). Each player phone, body between it and the Stick, stands
 at 5, 7.5, 9 and 12 m, 3 times each, for 10 s at each mark. **Pass:** IN at 5 and 7.5 m every time, OUT at 12 m every
 time, and 9 m recorded as the edge. A shortfall changes the default, never a per-phone value. Rows: F383, F440.
@@ -702,10 +702,10 @@ time, and 9 m recorded as the edge. A shortfall changes the default, never a per
 **Pass:** a measurement, not a gate: log both jitter numbers and both drains. The Stick reports no battery itself:
 with no meter, log the drain as not measured. Row: H8.
 
-**B.15. F398, the countdown screen (5 min; Min: `60a52f03`).** On a Stick flashed in B.0 (log its sha), photograph the
+**B.15. F398, the countdown screen (5 min; Min: `35fd943a`).** On a Stick flashed in B.0 (log its sha), photograph the
 countdown screen. **Pass:** the ring does not overlap NEXT SPAWN. Row: F398.
 
-**B.16. F434, the Stick powerup claim distance at -45 dBm (35 min; Min: `214ef234` on the Stick, B.0's flash).** Make
+**B.16. F434, the Stick powerup claim distance at -45 dBm (35 min; Min: `53ebe25a` on the Stick, B.0's flash).** Make
 the Stick a Rockets powerup station with `threshold: 0`. **Control:** `stick.py cmd 3 "RANGE CLEAR" STATUS` reads
 `threshold=-45 threshold_src=default`, and as a hill it reads -75. Then both phones on the rail, 30 s a rung, at 15,
 30, 60 and 100 cm, 2 m and 3 m, then 30 cm and 3 m with the body between. Log the median dBm per rung: at the end of
@@ -727,7 +727,7 @@ respawn. Log each phone's time to PRESENT. Row: F417.
 F380, a slow grant shows CONFIRMING and never NOT ANSWERING; F425, a player at the station after someone else's take
 sees no countdown and no TAKEN hint. **Control:** the first claim with one phone alone. Rows: F399, F380, F425.
 
-**B.19. F450, the Stick powerup station after the A2 alignment (10 min; Min: `daebbc42`).** Claim with MC
+**B.19. F450, the Stick powerup station after the A2 alignment (10 min; Min: `c181de66`).** Claim with MC
 out of the loop, then let MC re-send `available:true` for that spawn: turn the claiming phone's Wi-Fi off (keep
 Bluetooth; otherwise its own `pickup` fact tells MC), `stick.py cmd --port COMn 3 "LINK OFF"`, the phone claims the
 item (the Stick awards it on its own), then `stick.py cmd --port COMn 10 "LINK RECONNECT"`, and the phone's Wi-Fi

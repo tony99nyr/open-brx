@@ -32,7 +32,7 @@ reading any negative result in this area.
 
 > ✅ **Scope: resolved — the classes travel.** An earlier revision of this note warned that each class
 > had been measured at a single IR protocol and might not generalise. A controlled matrix across
-> protocols **0, 5, 7, 9 and 10** has since found **no cell varying by protocol** (`fad28f2`), with fn 1
+> protocols **0, 5, 7, 9 and 10** has since found **no cell varying by protocol** (`691d508`), with fn 1
 > holding a correct 40 as control throughout. So "fn 6 is armour-piercing" can be read plainly, and a
 > weapon designed on protocol 9 gets the same behaviour as one on protocol 0. The caveat was
 > over-cautious and is withdrawn.

@@ -1,7 +1,7 @@
 # Contract DRY: the phase-1 design spec, archived
 
 **Archived 2026-09-13. History, not a source of truth.** This is the working spec the contract-DRY lane was
-built from on 2026-09-12 (commits `86a8c3a`, the `types.py` hunk of `be1ce39`, polish `85bab68`, `1dfb99e`).
+built from on 2026-09-12 (commits `75dfa9f`, the `types.py` hunk of `31e7732`, polish `a00c729`, `8876fac`).
 It is committed because the generator and its tests cite it by section. Where it disagrees with the code, the
 code and `docs/spec/contracts.md` A33 win. The remaining DRY work is queued in
 `docs/HANDOFF-dry-2026-09-13.md` and FOLLOWUPS F42.9, F42.11, F42.12, F42.14, F42.15 and F134.
@@ -29,7 +29,7 @@ code and `docs/spec/contracts.md` A33 win. The remaining DRY work is queued in
 
 ## Review findings cited from the code by number
 
-The first polish review of `86a8c3a`, as numbered in the fix pass (`gen_contract.py` and
+The first polish review of `75dfa9f`, as numbered in the fix pass (`gen_contract.py` and
 `test_contract_generated.py` cite "review finding #N"):
 
 1. The continuation rule attached `PERSISTED_EVENT_TYPES`'s whitelist warning to `MAX_LOG_CHUNK_BYTES`.

@@ -111,7 +111,7 @@ hill rule as a case here, not as a test in one runner. The file's own `about` fi
 **Respawn range: 3 m at most (Tony, 2026-09-24; F345).** Measured at 3 m on the player phone: a phone station reads
 -63 to -68 dBm, a StickS3 -53 to -58 (the Stick transmits hotter). So the default is **per platform**. Tony then walked both stations at 3-5 m and set the defaults (2026-09-24, "the stick actually works
 better"): a phone station **-70 dBm**, a StickS3 **-57 dBm** (`beacon.js RESPAWN_RSSI_DBM`; the Stick's copy is
-`hardware/m5sticks3/station_range.h STICK_DEFAULT_THRESHOLD_DBM`, since `8d5e6d13`: a Stick respawn resolves 0 to -57 and advertises -57; a Stick powerup uses -45, F434). Extraction and bomb stations on a phone keep the
+`hardware/m5sticks3/station_range.h STICK_DEFAULT_THRESHOLD_DBM`, since `ca8649ac`: a Stick respawn resolves 0 to -57 and advertises -57; a Stick powerup uses -45, F434). Extraction and bomb stations on a phone keep the
 2026-09-04 bench value, -74 dBm at high TX (about 10 ft); a `control` station's own default is **-78 dBm** on both
 platforms (`beacon.js CONTROL_RSSI_DBM`; F383's -75, Tony 2026-09-27, exit band `PRESENCE_EXIT_BAND_DB`, until the outdoor walk;
 then the hill 10% larger, Tony 2026-10-17: F383's ladder gives a path-loss exponent of about 6.8 at the edge, so 2.8 dB). MC's `StationAssignment.threshold` still overrides; **0**
@@ -203,7 +203,7 @@ in range) → **GET CLOSER** with a closeness bar and STATION IN RANGE · the li
 STATION · ALMOST THERE (present, the respawn delay still running) → **PULL THE TRIGGER TO RESPAWN** (trigger
 gate) or **RESPAWNING…** (presence gate) → REDEPLOY moment on revive. Timer phase shows the delay countdown as today.
 The trigger-vs-presence copy is selected by the engine's `respawnGate` getter, so the HUD never re-derives the
-gate from config (commit 0ac162b).
+gate from config (commit 96e896c).
 
 ### 4.4 The static respawn station (F658)
 
@@ -1049,7 +1049,7 @@ in the operator's voice.** Nothing here asks for that to change.
 - **`STATION_SOURCES` value for a Stick control point: DECIDED (2026-09-24, Tony).** `phone`, with no fourth
   value: a Stick control point uses `station_source: "phone"`, the same as a phone, because the advert and the
   capture rules (presence, §5d) are the same whether the advertiser is a phone or a Stick. Not yet bench-proven:
-  the StickS3 port of presence capture landed in `e65aea17` and needs a hardware run (H9, Block 9 of
+  the StickS3 port of presence capture landed in `88da9895` and needs a hardware run (H9, Block 9 of
   `bench-2026-09-24.md`) before it counts as working.
 - **`control{cmd:"release_utility"}` (§5c.1) has no meaning on a Stick.** It exists to free a PHONE stuck in
   utility mode by sending it back to its HUD; a Stick has no HUD to return to. A Stick MUST NOT ignore the

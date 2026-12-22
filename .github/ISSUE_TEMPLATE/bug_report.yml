@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a problem with Open BRX Mission Control or the BRX Companion phone app.
+description: Report a problem with Open BRX Mission Control or the Open BRX phone app.
 title: "[bug] "
 labels: ["bug"]
 body:

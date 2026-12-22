@@ -202,7 +202,7 @@ describe('a handler 404 stays an ordinary error', () => {
   });
 });
 
-// Review MEDIUM (brx1, 222b1a81): PUT /api/pieces/:id (a picked piece's value change that fails to
+// Review MEDIUM (brx1, 83510f43): PUT /api/pieces/:id (a picked piece's value change that fails to
 // compose) refuses 400 with `{errors: [...]}`, no singular `error` field at all -- `j()` used to fall
 // through to `r.statusText` ("Bad Request") for exactly this shape, losing the server's own words.
 // Build.tsx's SAVE (the one caller that reads this) must show them in the error strip.

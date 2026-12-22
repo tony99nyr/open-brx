@@ -1,6 +1,6 @@
 {
   "appId": "com.openbrx.companion",
-  "appName": "BRX Companion",
+  "appName": "Open BRX",
   "webDir": "www",
   "loggingBehavior": "none",
   "android": {

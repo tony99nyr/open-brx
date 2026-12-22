@@ -43,7 +43,7 @@ def run_case(steps: list[dict]) -> list[dict]:
                 wall.ms = s["now"]
                 got["accepted"] = node._take_time_res({"t_node": s["t_node"], "server_t": s["server_t"]})
             got["offset"] = node.offset_ms
-            got["synced"] = node.synced   # brx3 1d4c36b7: a welcome seed alone no longer sets it
+            got["synced"] = node.synced   # brx3 2bf67cee: a welcome seed alone no longer sets it
             out.append(got)
     finally:
         M.time = real                                       # type: ignore[assignment]

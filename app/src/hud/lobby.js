@@ -7,7 +7,7 @@ import { esc, OUTCOME_WORD, splitGun, discoveredRow, refusalWords, MC_URL_HINT, 
  *  then a plain character count against the generated MAX_TAG_LEN. A tag this long only reaches the phone at
  *  all because it was stored before F366 (MC refuses a NEW/EDITED tag over the limit, but an older stored one
  *  up to 24 characters still plays) — so this is never a phone-side validation, only a "go ask the host" nudge. */
-// H1 (review of d7a132f9): MC's `_check_tag` counts with Python `len()` — code points, not UTF-16 code
+// H1 (review of 03690d6a): MC's `_check_tag` counts with Python `len()` — code points, not UTF-16 code
 // units. `.length` on a surrogate-pair emoji counts 2, so a spread into an array of code points is the
 // one that agrees with MC (`[...s].length`), same as Python's `len()` on the same string.
 export const tagTooLong = raw => [...String(raw || '').trim().toUpperCase()].length > MAX_TAG_LEN;
@@ -224,7 +224,7 @@ export function _lobby(st, mode) {
     // F366: an older stored tag can run past MAX_TAG_LEN (MC refuses a new/edited one, but a stored longer tag
     // still plays) — the phone cannot rename it, so this is a nudge to ask the host, never a validation error.
     // `_lobby` is the pre-game/lobby/kit screen only (never live/armed — render() sends those elsewhere).
-    // M1 (review of d7a132f9): `mode === 'standby'` is that SAME screen while this player sits benched —
+    // M1 (review of 03690d6a): `mode === 'standby'` is that SAME screen while this player sits benched —
     // MC refuses to arm/live a benched player, but a match is genuinely running for everyone else, so the
     // nudge stays off there too.
     const tagWarn = mode !== 'standby' && tagTooLong(st.callsign) ? `<div class="tagwarn">YOUR TAG IS OVER ${MAX_TAG_LEN} LETTERS · ASK THE HOST TO SHORTEN IT</div>` : '';
