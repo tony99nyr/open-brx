@@ -67,7 +67,7 @@ const NATIVE = [
 
 export function nativeNotice(ref) {
   const row = NATIVE.find(([re]) => re.test(ref));
-  if (!row) throw new Error(`native library ${ref} has no row in NATIVE (app/scripts/gen-licences.mjs)`);
+  if (!row) throw new Error(`native library ${ref} has no row in NATIVE (app/scripts/licences.mjs)`);
   return `${ref.replace(/:\$\w+$/, '')}\nLicence: ${row[1]}\n${row[2]}`;
 }
 

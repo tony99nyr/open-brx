@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 // Shared build script lives in the phone app and is plain JavaScript.
 // @ts-expect-error No declaration is needed for this build-only import.
-import { writeLicences } from '../../app/scripts/gen-licences.mjs';
+import { writeLicences } from '../../app/scripts/licences.mjs';
 import path from 'node:path';
 
 // Dev: the Python MC server (python -m brx_mcp.mc) listens on :8765; proxy the API + UI feed to it.

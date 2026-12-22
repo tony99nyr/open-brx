@@ -233,14 +233,6 @@
         "docs/reference/firmware-commands.md"
       ],
       "reason": "fw_commands: reads private stock firmware images a maintainer supplies, which are never stored in the repo, so a fresh checkout cannot rerun it."
-    },
-    {
-      "generator": "app/scripts/gen-licences.mjs",
-      "outputs": [
-        "app/www/licences.txt",
-        "webapp/mc/dist/licences.txt"
-      ],
-      "reason": "gen-licences: a build step. Its outputs are git-ignored build files, written by app/scripts/build.mjs and the console's Vite build on every build."
     }
   ]
 }
