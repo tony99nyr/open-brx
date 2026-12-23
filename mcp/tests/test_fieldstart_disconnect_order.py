@@ -104,8 +104,13 @@ def test_fieldstart_reports_a_failed_disconnect_instead_of_the_banner() -> None:
         patch.object(cli.asyncio, "sleep", _no_sleep),
         redirect_stderr(rec),
     ):
-        asyncio.run(cli._fieldstart(["AA:BB", "CC:DD"]))
+        try:
+            asyncio.run(cli._fieldstart(["AA:BB", "CC:DD"]))
+            code = 0
+        except SystemExit as exc:
+            code = exc.code
 
+    assert code == 1
     assert "disconnect:p1" in rec.events   # one failure does not stop the others
     assert "banner" not in rec.events
     assert "could not disconnect p0 (AA:BB): RuntimeError: link stuck" in rec.text

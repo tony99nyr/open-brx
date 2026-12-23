@@ -801,6 +801,8 @@ async def _fieldstart(addresses: list[str], volume: int = 69,
             print("\n*** HOST DISCONNECTED — taggers are on their own ***\n"
                   "Go play out of range, then run:  python -m brx_mcp fieldresults <addrs...>",
                   file=sys.stderr)
+    if failed:
+        sys.exit(1)   # the game is live, but the host did not let go of every tagger
 
 
 async def _fieldresults(addresses: list[str], listen_s: int = 12) -> None:
