@@ -783,15 +783,26 @@ async def _fieldstart(addresses: list[str], volume: int = 69,
     finally:
         # Always release every open link — the whole point is to leave the
         # taggers running standalone, and on failure we must not leak sessions.
+        addr_of = {alias: addr for alias, addr, _ in players}
+        failed = []
         for alias in list(mgr.sessions):
             try:
                 await mgr.disconnect(alias)
-            except Exception:  # noqa: BLE001
-                pass
-        if live:
+            except Exception as e:  # noqa: BLE001
+                failed.append(alias)
+                print(f"!! could not disconnect {alias} ({addr_of[alias]}): {type(e).__name__}: {e}",
+                      file=sys.stderr)
+        if live and failed:
+            print(f"\n*** GAME IS LIVE, but {len(failed)} disconnect(s) failed: {', '.join(failed)} ***\n"
+                  "The host may still hold a link to them. Check before you walk out of range.\n"
+                  "After the game, run:  python -m brx_mcp fieldresults <addrs...>",
+                  file=sys.stderr)
+        elif live:
             print("\n*** HOST DISCONNECTED — taggers are on their own ***\n"
                   "Go play out of range, then run:  python -m brx_mcp fieldresults <addrs...>",
                   file=sys.stderr)
+    if failed:
+        sys.exit(1)   # the game is live, but the host did not let go of every tagger
 
 
 async def _fieldresults(addresses: list[str], listen_s: int = 12) -> None:
