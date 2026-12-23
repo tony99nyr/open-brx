@@ -21,6 +21,11 @@ def split_frame(frame: str) -> list[str]:
     return frame.removesuffix(",*").split(",")
 
 
+def token_cell(toks: list[str], i: int) -> str:
+    """Token `i` as shown and compared: an absent field is not the same as an empty one."""
+    return repr(toks[i]) if i < len(toks) else "(absent)"
+
+
 def config_frames(path: str, cmd: str) -> list[str]:
     frames = reconstruct_frames(extract_att(parse_btsnoop(path)))
     return [f["raw"] for f in frames
@@ -65,15 +70,14 @@ def main() -> None:
     print(head)
     print("  " + "─" * (len(head) - 2))
     for i in range(1, width):          # token 0 is the command name
-        vals = [toks[i] if i < len(toks) else "" for _, toks in rows]
+        vals = [token_cell(toks, i) for _, toks in rows]
         changed = len(set(vals)) > 1
         mark = " ←── CHANGED" if changed else ""
-        cells = " │ ".join(f"{v!r:>18}" for v in vals)
+        cells = " │ ".join(f"{v:>18}" for v in vals)
         print(f"  {i:>3}  │ {cells}{mark}")
 
     changed_idx = [i for i in range(1, width)
-                   if len({(toks[i] if i < len(toks) else "")
-                           for _, toks in rows}) > 1]
+                   if len({token_cell(toks, i) for _, toks in rows}) > 1]
     print()
     if not changed_idx:
         print("  NO TOKENS DIFFER — the setting you changed is not in "

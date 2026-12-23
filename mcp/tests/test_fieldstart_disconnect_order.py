@@ -14,8 +14,10 @@ from brx_mcp import __main__ as cli
 class _OrderRecorder:
     def __init__(self) -> None:
         self.events: list[str] = []
+        self.text = ""
 
     def write(self, s: str) -> int:
+        self.text += s
         if "HOST DISCONNECTED" in s:
             self.events.append("banner")
         return len(s)
@@ -24,7 +26,8 @@ class _OrderRecorder:
         pass
 
 
-def _make_fake_ble(events: list[str], *, fail_on: str | None = None):
+def _make_fake_ble(events: list[str], *, fail_on: str | None = None,
+                   fail_disconnect: str | None = None):
     class FakeConnectionManager:
         def __init__(self) -> None:
             self.sessions: dict[str, str] = {}
@@ -40,6 +43,8 @@ def _make_fake_ble(events: list[str], *, fail_on: str | None = None):
 
         async def disconnect(self, alias: str) -> None:
             events.append(f"disconnect:{alias}")
+            if alias == fail_disconnect:
+                raise RuntimeError("link stuck")
             self.sessions.pop(alias, None)
 
     return types.SimpleNamespace(ConnectionManager=FakeConnectionManager)
@@ -85,3 +90,24 @@ def test_fieldstart_failed_start_does_not_print_host_disconnected() -> None:
 
     assert "disconnect:p0" in rec.events
     assert "banner" not in rec.events
+
+
+def test_fieldstart_reports_a_failed_disconnect_instead_of_the_banner() -> None:
+    rec = _OrderRecorder()
+    fake_ble = _make_fake_ble(rec.events, fail_disconnect="p0")
+
+    async def _no_sleep(_s: float) -> None:
+        pass
+
+    with (
+        patch.dict(sys.modules, {"brx_mcp.ble": fake_ble}),
+        patch.object(cli.asyncio, "sleep", _no_sleep),
+        redirect_stderr(rec),
+    ):
+        asyncio.run(cli._fieldstart(["AA:BB", "CC:DD"]))
+
+    assert "disconnect:p1" in rec.events   # one failure does not stop the others
+    assert "banner" not in rec.events
+    assert "could not disconnect p0 (AA:BB): RuntimeError: link stuck" in rec.text
+    assert "1 disconnect(s) failed: p0" in rec.text
+    assert "fieldresults" in rec.text

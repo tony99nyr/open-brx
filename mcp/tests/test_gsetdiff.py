@@ -173,3 +173,14 @@ def test_split_frame_preserves_empty_last_field():
 def test_split_frame_normal_frame():
     assert G.split_frame("$GSET,1,2,3,*") == ["$GSET", "1", "2", "3"]
     assert G.split_frame("$PING,*") == ["$PING"]
+
+
+def test_main_marks_an_absent_last_field_against_an_empty_one():
+    a = _capture([("tx", b"$GSET,1,2,*")])
+    b = _capture([("tx", b"$GSET,1,2,,*")])
+    try:
+        out, err, code = _run_main([str(a), str(b)])
+    finally:
+        a.unlink(); b.unlink()
+    assert "(absent)" in out
+    assert ">>> token 3 is the one that moved. <<<" in out
