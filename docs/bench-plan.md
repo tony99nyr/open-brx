@@ -1,6 +1,6 @@
 # Bench plan: every open bench step, and the desk work that gates it
 
-Updated: 2026-12-22. **Open this file first at the bench.** How a live bench run works with Tony (who drives
+Updated: 2026-12-23. **Open this file first at the bench.** How a live bench run works with Tony (who drives
 the tools, the "1" reply, the recorder at the end): the [`bench-session` skill](../.claude/skills/bench-session/SKILL.md).
 
 The next sitting is THIS WEEK ([below](#this-week-the-sitting-of-2026-12-21-in-this-order)): every open MVP bench row, in rig order,
