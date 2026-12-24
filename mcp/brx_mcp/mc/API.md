@@ -559,7 +559,7 @@ Errors: `4xx` with `{error: string}`. All times Unix ms. IDs opaque strings.
   (`policy.py`) and is answered `loadout_ack {ok: false, reason: "THE MATCH HAS STARTED — YOUR KIT IS LOCKED UNTIL
   THE NEXT ONE", loadout}` in `armed`/`live`, with nothing stored and no `config` sent (same rule as the PATCH row
   above); **A91 (2026-11-22)** a `loadout_request {slot: "voice", id, req?}` sets `voice` like the PATCH row (so it clears `voice_slots` too), echoes `req` in the ack, and on KIT
-  pushes `apply {preview}` with a `$VOL` at the head volume and one random spawn or kill-confirm line
+  pushes `apply {preview}` with a `$VOL` at the head volume and one line, another kind on each press (F711)
   (`Session._on_voice_request`); `assign.catalog.voices` lists the `{id, name}` it accepts; `tryout` pushes `tutorial`, is ended by the player's `ready`, a policy reset or END TRY-OUT, and
   refuses once the lobby is pushed. Kit → lobby auto-advances only when every rostered player is ready.
 - **LOAD and push are separate (2026-09-13):** `POST /api/games/load` tells the PHONES which game is loaded and

@@ -99,6 +99,8 @@ VOICE_ROLES = PSET_ROLES + ("kill", "spawn") + NODE_ROLES   # A15.2: `spawn` pin
 PSET_CANDIDATES = {"death_scream": "345", "respawn_cry": "", "melee_grunt": "",
                    "short_pain": "", "long_pain": "", "pain_relief": "", "kill": "A89KL"}
 # sounds a presentation event may name: "voice:<role>" resolves per player to that role's line (A15)
+# F711 (Tony, bench 2026-11-29): the KIT voice pick plays a different kind of line on each press, in this order. `boast` is the spawn line itself.
+PREVIEW_ROLES = ("spawn", "kill_confirm", "taunt", "intro", "defeat_taunt", "healed", "name", "death_scream")
 SOUND_ROLES = ("kill", "spawn", "intro", "gas_death", "death_scream", "hurt_loop", "healed", "kill_confirm", "defeat_taunt",
                "pain", "pain_short", "pain_long", "pain_melee", "boast", "taunt", "name") + NODE_ROLES
 

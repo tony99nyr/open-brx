@@ -556,6 +556,7 @@ class Session:
         # players with the same character do not die with the same scream; inject a seeded Random in tests.
         self._voice_rng = voice_rng or random.Random()
         self._preview_rng = random.Random()   # the KIT voice-pick preview's draw, apart from the seeded roll above
+        self._preview_turn: dict[str, int] = {}   # F711: player_id -> presses so far, so each press plays another kind of line
         self.now_ms = now_ms or (lambda: int(time.time() * 1000))
         self.session_id = uuid.uuid4().hex[:8]
         self.phase: Phase = "muster"
@@ -6839,13 +6840,15 @@ class Session:
             # player's own voice change starts the new family on its defaults. The console can pick lines again.
             p.pop("voice_slots", None)
             self._after_player_change(p)
-        # The gun plays one random spawn or kill line of the voice, at the game's head volume so it is as loud as in the
+        # The gun plays one line of the voice, another kind on each press (F711), at the game's head volume so it is as loud as in the
         # match. The same voice again plays a line too: the player asked to hear it. Never after the push (the node's
         # gate drops a preview once ARMED anyway).
         if ok and self.phase == "kit" and not self.lobby_pushed:
             try:   # a bad config must never cost the player the ack (as `_kit_volume`)
                 # its own RNG: a preview must not shift the seeded A15.1 $PSET roll that `_voice_rng` drives
-                cue = self.compiler.voice_pick_preview(p.get("voice") or "male", p.get("voice_slots"), self._preview_rng)
+                turn = self._preview_turn.get(p["player_id"], 0)
+                self._preview_turn[p["player_id"]] = turn + 1
+                cue = self.compiler.voice_pick_preview(p.get("voice") or "male", p.get("voice_slots"), self._preview_rng, turn)
                 frames = [f"$VOL,{self.compiler.head_volume(self.config)},0,*", cue] if cue else []
             except Exception:
                 frames = []

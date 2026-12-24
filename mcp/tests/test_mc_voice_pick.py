@@ -97,14 +97,28 @@ def test_assign_carries_the_voice_list():
     assert [v["id"] for v in voices] == [o["id"] for o in s.compiler.voice_options() if o["id"]]
 
 
-def test_the_pick_preview_draws_from_spawn_and_kill_confirm_lines():
-    c = Compiler()
-    pool = set(V.role_ids("medic", "spawn") + V.role_ids("medic", "kill_confirm"))
-    rng = random.Random(7)
-    got = {c.voice_pick_preview("medic", None, rng) for _ in range(200)}
-    assert got == {f"$PLAY,{i},4,6,,,,,*" for i in pool}     # interrupt: a new pick cuts the last line
+def test_the_pick_preview_plays_every_kind_of_line_before_one_repeats():
+    """F711 (Tony, bench 2026-11-29: six presses played three clips): spawn, kill confirm, then the rest, then again."""
+    c, rng = Compiler(), random.Random(7)
+    for voice in [o["id"] for o in V.options() if o["id"]]:
+        roles = [r for r in V.PREVIEW_ROLES if V.role_ids(voice, r)]
+        assert roles[:2] == ["spawn", "kill_confirm"] and len(roles) >= 6, (voice, roles)
+        for cycle in range(3):
+            got = [c.voice_pick_preview(voice, None, rng, cycle * len(roles) + n) for n in range(len(roles))]
+            assert len(set(got)) == len(roles), (voice, got)
+            for role, frame in zip(roles, got):     # interrupt: a new pick cuts the last line
+                assert frame in {f"$PLAY,{i},4,6,,,,,*" for i in V.role_ids(voice, role)}, (voice, role, frame)
     # the console's preview is unchanged: the intro line (S39)
     assert c.voice_preview("medic") == V.play_line_frame(V.role_id("medic", "intro"))
+
+
+def test_each_press_moves_that_player_to_the_next_kind_of_line():
+    s, net, p = _mk()
+    turns = []
+    s.compiler.voice_pick_preview = lambda voice, slots=None, rng=None, turn=0: turns.append((voice, turn)) or "$PLAY,V3I,4,6,,,,,*"
+    for voice in ("medic", "medic", "scout", "medic"):
+        _pick(net, voice)
+    assert turns == [("medic", 0), ("medic", 1), ("scout", 2), ("medic", 3)]
 
 
 def test_mocknode_mirrors_the_phone_preview_gate():
