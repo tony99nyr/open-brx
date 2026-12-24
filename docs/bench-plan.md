@@ -20,7 +20,7 @@ balance sim. Their verdict tables and the 2026-11-29 bench record: [log 2026-12-
 Each block runs 🔴 and 🟠 first. About 21 h 40 min in all, so several sittings: blocks 0 and 1 (about 2 h 25 min) come first.
 
 **Not on this sheet until a desk fix lands:** F681 and F678 (step 108) and F463 wait for F709 (a stun hit mutes the
-gun's `$PLAY` for 6 to 7 s). F684 (step 110) waits for its desk remainder. F659 is desk work, and F710 is a decision row.
+gun's `$PLAY` for 6 to 7 s; the cause is known, and step 112 picks the fix). F684 (step 110) waits for its desk remainder. F659 is desk work, and F710 is a decision row.
 
 **0. Before Tony sits down (agents, about 60 min of his time for the Sticks).** P3: install the local bench APK
 0.4.51 (main `3799e7633` plus a version bump, not published) on every phone. P1: reflash every Stick from main (the
@@ -683,6 +683,13 @@ A).
    one shield refill. Pass: no "that's better" at any of them. Reopens F685: the line plays twice (the gun still holds
    t15) or not at all. Reopens F536: the line after a death. A laptop `$LIFE` with no phone (as on 2026-11-22) is
    silent now: that is expected, not a fail. (FOLLOWUPS F685)
+112. **F709**, which stun row leaves the gun's sound alone (10 min, one gun, the rig emitter, MCP only, `$VOL,65`).
+   Each part: write the row, fire one proto-8 word, then `$PLAY,VA33,4,6,,,,,*` at +2 s and at +7 s.
+   (a) `$SIR,8,0,X17,23,0,0,1,,*`: expect X17 at the hit, silence at +2 s, VA33 at +7 s.
+   (b) `$SIR,8,0,X17,8,0,0,1,,*`: expect X17 at the hit and VA33 both times. Then (a) again as the control.
+   (c) With the row of (a), send `$PLAY,VA33,1,6,,,,,*` at +2 s: is it heard, and is it quieter?
+   **Decision rule:** if (b) is heard at +2 s in 3 of 3, the stun row moves off function 23. Then F681 and F678 return.
+   End with the normal arm: these rows replace the match's `<8,0>` row. (FOLLOWUPS F709)
 
 33. **F618**, AP on the AMR, the Burst Rifle and the USP after the re-key (30 min). A Tactix-XXXX victim with
    identical fn 1 rows at `<0,3>` and `<4,0>`, t7 = 0. Control: frames on the old key `<0,3>`. A/B/A per weapon: old
