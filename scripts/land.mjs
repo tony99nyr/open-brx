@@ -454,7 +454,7 @@ async function prepareDeps() {
     if (cur && !cur.isSymbolicLink() && readOrNull(marker) === mine) continue;   // already installed for this lock
     drop();
     console.log(`land:   ${d}/ dependencies differ from the main checkout's: npm ci in the scratch tree`);
-    const npm = ['npm', 'ci', '--no-audit', '--no-fund'];
+    const npm = ['npm', 'ci', '--no-audit', '--no-fund', '--package-lock=true'];   // as test-all: the marker is written whatever the npmrc says
     const r = await runLogged(INSTALL_STUB ? [...JSON.parse(INSTALL_STUB), ...npm] : npm, dir);
     if (r.code !== 0) return { ok: false, failed: [{ name: `install ${d}`, log: r.log, kind: 'install' }] };
     fs.mkdirSync(to, { recursive: true });

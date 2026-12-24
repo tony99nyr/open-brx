@@ -15,11 +15,10 @@ Every firmware fact from the drive is a disassembly reading until a bench proves
 [`protocol/brx-protocol.md`](../protocol/brx-protocol.md) and [`manual/dev.md`](manual/dev.md).
 
 ## Lane: brx1, orchestration
-**State (2026-12-21):** the launch-prep lanes (bench prep, release prep, launch prep, onboarding, site review, site
-video, weapons gate) all landed (log 2026-12). Tony: the Breacher is not MVP; F701 and F712 moved to `post-mvp.md`,
-and a secondary that named only a hidden support weapon turns off. CI's balance review chunks have a 600 s cap.
-**Next:** the THIS WEEK sheet in `bench-plan.md`; p42 (the old app name) waits for the store name.
-**Blocked:** Tony: the Play and Apple accounts, the launch-plan decisions, the app name.
+**State (2026-12-23):** the app is named Open BRX Laser Tag; the history was rewritten on 2026-12-22 (use a fresh
+clone). The iPhone app compiles on a GitHub Mac runner, unsigned (B21). A night of desk rows landed (log 2026-12-23).
+**Next:** the THIS WEEK sheet in `bench-plan.md`; F679, F706 and F707 need the safer shapes in their rows.
+**Blocked:** Tony: the phone test and publish of the next APK, the Play and Apple accounts, the app icon, F691, F710.
 ## Lane: brx-site-review, accuracy of the public site
 **State (2026-12-20):** every page the site builds was checked against main and the bench evidence, and the fixes
 landed (log 2026-12-20). The weapon lines follow the F712 enabled list (13 in the game, five classes). F720 is

@@ -294,8 +294,10 @@ Format: `$SIR,<irProtocol>,<subtype>,<soundID>,<function>,<p5>,<p6>,<p7>,<p8>,*`
   word on direction 100 with crit = 1, a 249 ms "double boom" guard stops chains, and p6 > 0 also disables the crit
   bonus); **p7 `Random`** = sound variation (1 = two random sounds, the gun adds one to the id's last character;
   default 1 when the row has no sound); **p8 `RangeIndoor`** = replaces p6 when `$GSET` t2 is non-zero. Stock
-  Rail Gun p6/p8 = 90/40, Rocket = 100/60: the victim of a rocket hits everyone around it. Unverified on v4.32
-  (levers sheet §4, §8, §11).
+  Rail Gun p6/p8 = 90/40, Rocket = 100/60: the victim of a rocket hits everyone around it (levers sheet §4, §8, §11).
+  **The splash is confirmed on v4.32 with the Rocket's row (bench 2026-11-29, two guns about 1 m apart, 3 of 3):** a
+  protocol-10 word of magnitude 9 hit gun A once, and gun B then took two `$HIR` (sensors 4 and 0, about 90 ms apart,
+  protocol 10, the same shooter), 9 damage each. A protocol-0 word hit A only. Its reach, and p8, are not measured.
 - ⭐ **A MAGNITUDE-0 WORD IS A MISS, AND IT IS INVISIBLE OVER BLE (bench-proven 2026-09-09).** The victim's gun
   **vibrates and plays its `$PSET` `missShotHit` sound** (we ship `H06`; Tony confirmed by ear it is a bullet
   near-miss, which also settles the H06 half of F45) but emits **NO `$HIR` and NO `$HP` at all**. Measured with a

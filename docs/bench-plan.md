@@ -20,7 +20,7 @@ balance sim. Their verdict tables and the 2026-11-29 bench record: [log 2026-12-
 Each block runs 🔴 and 🟠 first. About 21 h 40 min in all, so several sittings: blocks 0 and 1 (about 2 h 25 min) come first.
 
 **Not on this sheet until a desk fix lands:** F681 and F678 (step 108) and F463 wait for F709 (a stun hit mutes the
-gun's `$PLAY` for 6 to 7 s). F684 (step 110) waits for its desk remainder. F322, F659, F710 and F711 are desk work.
+gun's `$PLAY` for 6 to 7 s). F684 (step 110) waits for its desk remainder. F659 is desk work, and F710 is a decision row.
 
 **0. Before Tony sits down (agents, about 60 min of his time for the Sticks).** P3: install the local bench APK
 0.4.51 (main `3799e7633` plus a version bump, not published) on every phone. P1: reflash every Stick from main (the

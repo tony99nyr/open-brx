@@ -2602,7 +2602,7 @@ def test_me_a_changed_package_lock_is_installed_in_the_scratch_tree_not_linked()
         _assert_landed(t, a, b)
         installs = [json.loads(x) for x in (t.dir / "installs.jsonl").read_text().splitlines()]
         assert len(installs) == 1, installs
-        assert installs[0]["args"] == ["npm", "ci", "--no-audit", "--no-fund"] and installs[0]["linked"] is False, installs
+        assert installs[0]["args"] == ["npm", "ci", "--no-audit", "--no-fund", "--package-lock=true"] and installs[0]["linked"] is False, installs
         assert installs[0]["cwd"].endswith("/app") and str(t.dev) not in installs[0]["cwd"], installs
         assert sentinel.read_text() == "main" and sorted(p.name for p in sentinel.parent.iterdir()) == [".package-lock.json", "main-deps.txt"]
         # A candidate that matches main's lock links main's node_modules; removing the worktree must not follow the link.

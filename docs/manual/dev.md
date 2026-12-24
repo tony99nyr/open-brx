@@ -447,7 +447,7 @@ What an IR hit does to a gun is decided by the victim's table, not by the shoote
 | `<p5>` to `<p8>` | Do **not** scale damage (`0,0,1`, `0,50,1`, `0,100,2,60`, `0,200,2,60`, `50,100,2,60` all landed exactly the magnitude). |
 | Max distinct IR recognitions per game | 14 (community figure). |
 
-Battle Company's own sheet names p5-p8: p5 `Modifier`, p6 `RangeOutdoor`, p7 `Random`, p8 `RangeIndoor`. Our own five-shape probe found p5-p8 do not scale damage.
+Battle Company's own sheet names p5-p8: p5 `Modifier`, p6 `RangeOutdoor`, p7 `Random`, p8 `RangeIndoor`. Our own five-shape probe found p5-p8 do not scale damage. A row with p6 above 0 makes the victim send the word again, so a player beside the victim is hit too. On the bench (2026-11-29, two guns about 1 m apart, the Rocket Launcher's row), one hit on the first gun gave two hits of the same damage on the second gun, 3 of 3 times. A row with p6 = 0 hit only the first gun. The reach of this splash is not measured.
 
 ```text
 # The stock 10-row table the official app sends (Team Arena):
