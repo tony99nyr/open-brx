@@ -12,11 +12,11 @@ This file holds the open MVP work and nothing else, in three groups. A row moves
 The lander regenerates this block when it lands a batch. Do not edit it by hand. Run `node scripts/followups-index.mjs --check` to see the diff without writing.
 
 <!-- index:start -->
-**MVP open: 116.** Desk 17 · bench 92 · decision 7.
+**MVP open: 114.** Desk 15 · bench 92 · decision 7.
 
-**MVP DESK (17),** a keyboard is enough:
+**MVP DESK (15),** a keyboard is enough:
 - 🟠 **F684** · **F659** · **F709** · **F710**
-- 🟡 **F676** · **F679** · **F128** · **F691** · **F706** · **F707** · **F322** · **F711**
+- 🟡 **F676** · **F679** · **F128** · **F691** · **F706** · **F707**
 - 🟢 **F680** · **F708** · **F721** · **F724** · **F725**
 
 **MVP BENCH (92),** needs a gun, a Stick, phones or a field (the order is the bench plan):
