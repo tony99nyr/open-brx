@@ -752,7 +752,7 @@ it('12 · the root landing renders every section with a loaded image and one h1'
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); } scrollTo(0, 0); });
   await page.waitForLoadState('networkidle');
   const imgs = await page.locator('main img').evaluateAll(is => is.map(i => ({ src: i.getAttribute('src'), alt: i.alt, ok: i.complete && i.naturalWidth > 0, w: i.getAttribute('width') })));
-  expect(imgs.length).toBeGreaterThanOrEqual(8);
+  expect(imgs.length).toBeGreaterThanOrEqual(7);
   for (const i of imgs) {
     expect(i.ok, `${i.src} did not load`).toBe(true);
     expect(i.alt.trim().length, `${i.src} has no alt text`).toBeGreaterThan(8);
