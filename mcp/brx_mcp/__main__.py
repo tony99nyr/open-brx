@@ -2005,6 +2005,7 @@ class _IrEmitParser(argparse.ArgumentParser):
     """Exit non-zero with the message in the SystemExit, as the old hand parser did."""
 
     def error(self, message):
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
         self.print_usage(sys.stderr)
         raise SystemExit(f"{self.prog}: error: {message}")
 
