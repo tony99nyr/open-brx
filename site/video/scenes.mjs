@@ -18,7 +18,6 @@ export function scenes(repo) {
     { id: 'arsenal-a', seconds: 3, photo: 'weapon-assault_rifle', caption: 'Every weapon is its own data.', anchor: 'Each weapon is written to the tagger as its own data' },
     { id: 'arsenal-b', seconds: 3, photo: 'weapon-shotgun', caption: 'Different weapons. Same tagger.', anchor: 'feel like different weapons on the same tagger' },
     { id: 'arsenal-c', seconds: 2, photo: 'weapon-charge_rifle', caption: 'Different weapons. Same tagger.', anchor: 'feel like different weapons on the same tagger' },
-    { id: 'objective', seconds: 3, photo: 'grenade', caption: 'Shoot the hill objective.', anchor: 'shot rather than stood on' },
     { id: 'stock', seconds: 3, photo: 'hero', caption: 'Nothing flashed.', anchor: '**Nothing flashed.**' },
     { id: 'open', seconds: 3, caption: 'Open source. MIT licensed.', anchor: '**MIT licensed.**' },
     { id: 'credit', seconds: 3, caption: 'Protocol discovery: LaserTagMods', detail: 'JEDGE / JBOX', anchor: 'Protocol discovery: LaserTagMods (JEDGE / JBOX)' },
