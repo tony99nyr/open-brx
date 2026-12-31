@@ -107,11 +107,9 @@ brx-mcp also speaks MCP, the protocol AI agents use to call tools. So an agent c
 
 ## Objectives
 
-### A control point: presence, or a grenade you shoot.
+### A control point: a phone you stand near.
 
-![A BRX smart grenade in hill mode, lit](/photos/grenade.jpg)
-
-A King of the Hill or Domination point is presence: a spare phone or an M5StickS3 sits on the objective and sends a Bluetooth beacon, and each player's phone knows when its player stands inside the circle. A BRX smart grenade in hill mode also works as an objective, shot rather than stood on: the taggers already see its beacon, so possession is read off the player's own tagger, with no base, no extra hardware and no firmware change. You set it through the Mission Control API. The same presence idea gives you respawn points: a spare phone works as one.
+Open BRX does not support the BRX Smart Grenade as an objective. A tagger can read the grenade up close, but Open BRX cannot score it reliably: when no tagger is in range, nobody knows who holds it. Use a spare phone as the control point instead.
 
 ## The kit
 
