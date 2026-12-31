@@ -239,7 +239,7 @@ Better to hear it from us now than to find out on the field.
 features-later
 ```
 
-The iPhone app comes through [TestFlight](/download#ios), and Apple's review is pending. Until Apple approves it, the link does not install the app.
+The iPhone app is on [TestFlight](/download#ios), open to anyone with the link. The App Store version is still in review with Apple.
 
 There are known problems too. A tagger can stop in a match, and a weapon swap can go wrong. The feature list has the details, and it says how each main part was tested.
 

@@ -10,7 +10,7 @@ const { out } = reviewCopy('site/launch/storyboard.mjs', { 'launch/index.html': 
 const FRAMES = [
   { id: 'D1', w: 1440, h: 900, title: 'Changed: the title and the top bar', note: 'It says "beta" and no longer "1.0". The top bar is the new one of the whole site.' },
   { id: 'D2', at: 'show=st-hill', w: 1440, h: 900, title: 'Changed: the station pictures', note: 'The new full-screen station views: a Domination hill, a respawn station and a pickup.' },
-  { id: 'D3', at: 'show=not-there-yet', w: 1440, h: 900, title: 'Changed: Not there yet', note: 'The iPhone app comes through TestFlight, and the review by Apple is pending.' },
+  { id: 'D3', at: 'show=not-there-yet', w: 1440, h: 900, title: 'Changed: Not there yet', note: 'The iPhone app is in open beta on TestFlight, and the App Store version is in review.' },
   { id: 'D4', at: 'show=primary', w: 1440, h: 900, title: 'Changed: weapon pictures', note: 'The new Assault Rifle picture, on the phone and in Mission Control.' },
   { id: 'C1', w: 1440, h: 900, title: 'The whole page. Laptop', note: 'Scroll inside the frame. Every feature has a number, and the counter in the corner follows you.' },
   { id: 'C2', w: 390, h: 844, title: 'The whole page. Phone', note: 'The same page on a phone. Scroll inside the frame.' },
