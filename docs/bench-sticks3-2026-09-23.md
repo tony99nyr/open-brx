@@ -273,18 +273,19 @@ Stick on COM10, rig receiver (VS1838B) on COM7, rig emitter on COM8. Full eviden
 5. **F397:** Type an MC URL, restart the Stick, and confirm it dials the saved URL without serial input. Send `WIFI CLEAR`, restart, and confirm both Wi-Fi credentials and the typed URL are gone.
 6. **F398:** Record `git rev-parse HEAD`, then `stick.py flash` from it. The sha must contain `50515cbc` (the ring fix): the firmware prints no build id, so no earlier sighting proves which layout was on the panel. Arm a pickup and wait for the `NEXT SPAWN` countdown. Photograph the panel square on, next to the simulator's `pickup_countdown.png`. Pass: the ring sits clear of `NEXT SPAWN` and `TAKEN BY`, with the same empty band as the PNG (about 9 rows below the ring). If the panel differs from the PNG, keep the photo: it is the first evidence that the simulator and the panel disagree.
 
-## Stick infrared receive: the grenade, the angle and shoot-to-claim (planned 2026-12-31, post-MVP, F314 and F338)
+## Stick infrared receive: the angle and shoot-to-claim (planned 2026-12-31, post-MVP, F314 and F338)
 
-Plan only: nothing here is built or bought for it. Kit: two Sticks from main on USB, one U002 for each (step 2 can
-run with one), one grenade, one gun with its headset, and the rig. About 60 min.
+Plan only: nothing here is built or bought for it. Kit: two Sticks from main on USB, one U002 for each (step 1 can
+run with one), one gun with its headset, and the rig. About 45 min. No step reads a grenade: the grenade tests are in
+[`bench-grenade.md`](bench-grenade.md).
 
 **Set the Stick up like this, for every step.**
 
 - Bench mode: no control job from MC. A Stick that MC armed as a control point still decodes and prints each `SHOT`,
   but it does not let infrared change the owner (`bleHillActive()` in `m5sticks3.ino`). Release it in MC, then
   `WIFI CLEAR`, before a step that reads `OWNER`.
-- U002: `TXPIN 46` first, then `RXPIN 10`. Built-in receiver: `RXPIN 42`. `STATUS` names the active pin.
-- Leave the light strip off (`STRIPPIN OFF`, unplugged) for steps 1 and 2. Strip data on G9 with receive on G10 is
+- `TXPIN 46` first, then `RXPIN 10` for the U002. `STATUS` names the active pin.
+- Leave the light strip off (`STRIPPIN OFF`, unplugged) for step 1. Strip data on G9 with receive on G10 is
   allowed by the firmware, but the two have not run together. The U002 cannot send then: its transmit pin is G9 too.
   To run both, the strip takes the Grove port and the U002 takes G10, 5 V and GND on the HAT header, with its
   transmit wire not connected.
@@ -294,19 +295,13 @@ run with one), one grenade, one gun with its headset, and the rig. About 60 min.
 mark) and at 67 m (11/11). Face up on the ground it fails from 2 m. The built-in receiver decodes no BRX word at any
 distance tried (F314).
 
-1. **Read a real grenade, near and touching (15 min).** `MODE BRIDGE`, grenade in Hill mode, neutral. Receiver
-   against the grenade's window (0 cm), then at 5, 10, 30 and 100 cm, 60 s at each: about 12 beacons are due. U002
-   first, then the built-in receiver at the same marks. A receiver can overload when the sender is very close, so a
-   fail at 0 cm with a pass at 10 cm or more is a result: it sets the gap in a mount.
-   Pass at a mark: 10 of 12 `SHOT` lines with `proto=15 team=2 dmg=8 genuine=1`. Then shoot the grenade once with a
-   red gun at the best mark: `dmg=50`, then `OWNER team=0`. Control: cloth between them gives 0.
-2. **The angle, and two receivers (20 min, outdoors).** The log has two points only: about 35 degrees off the axis
+1. **The angle, and two receivers (20 min, outdoors).** The log has two points only: about 35 degrees off the axis
    passed (12/12) and about 50 degrees failed (0/10). Both came from a face-up unit at 1 and 2 m. U002 on its side on
    a box, gun braced at 10 m, 5 pulls at each of 0, 20, 30, 40, 50, 60 and 90 degrees, one side then the other.
    Then two Sticks, each with a U002, at 90 degrees to each other on the box: walk a half circle at 10 m and log which
    Stick hears each pull. A direction that neither hears is a gap. The firmware reads one receive pin, so two receivers
    on one Stick need new code: do not wire that here. Control: cloth over the receiver at 0 degrees gives 0.
-3. **Shoot to claim, no grenade (20 min; the open part of F314).** One Stick on its own battery, U002, `MODE HILL`,
+2. **Shoot to claim, no grenade (20 min; the open part of F314).** One Stick on its own battery, U002, `MODE HILL`,
    `RESET`. Set it up over USB, then unplug it: read the owner on the screen. Gun 5 m away, then 15 m.
    - One pull from the red gun takes the neutral hill, because any shot takes a neutral one.
    - Move the gun to blue. The hill flips when blue's total damage reaches what red holds. Count `$ALCD` rounds, not
@@ -317,4 +312,4 @@ distance tried (F314).
    - Last, connect the strip as above and repeat 5 takes. Fewer decodes than without the strip is a fail for the pair.
    - Control: cloth over the receiver, 5 pulls, no change of owner.
 
-**Log:** counts for each mark, the receiver used, and any `genuine=0`. A pass in step 3 closes F314.
+**Log:** counts for each mark, the receiver used, and any `genuine=0`. A pass in step 2 closes F314.
