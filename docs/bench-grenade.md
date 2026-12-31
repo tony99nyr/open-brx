@@ -1,6 +1,6 @@
 # Grenade IR bench (run sheet)
 
-**Updated: 2026-09-11.** One gun, one grenade, the rig. Tool: `mcp/tools/grenade_bench.py` (every phase is
+**Updated: 2026-12-31** (rungs **N** and **P** added; nothing new has run). One gun, one grenade, the rig. Tool: `mcp/tools/grenade_bench.py` (every phase is
 announced with its length; nothing waits on you, so read the phase text before it starts), plus
 `native_capture.py` and `ir-emit` one-liners.
 
@@ -56,6 +56,8 @@ different rungs: **B0** (geometry) is not **B** (the missing hill words), and **
 | **B** | the missing hill words: a boot word on power-up, a button word on a press | ⬜ | 15 min |
 | **E** | the three silent modes: what do Assault / CTF / Frag actually emit? | ⬜ **G9**, **G10** | 20 min, receiver only |
 | **F** | does the grenade emit over Bluetooth/RF at all? | ⬜ never run | 2 min |
+| **N** | the grenade as a control point in a hosted match: own-team report, range, score, team 2 | ⬜ post-MVP (**F338**) | 60 min, two guns, two phones, MC |
+| **P** | the grenade as a respawn station: the native game, then what a hosted gun reports | ⬜ post-MVP (**F338**) | 25 min, two guns |
 | **S** | every hosted callout by ear, and fn 28 on a real beacon | ✅ 2026-09-10 evening | — |
 | **Y** | can the GUN play the beacon? (`<soundID>` on fn 28) | ✅ no: fn 28 ignores it, so hill audio is node work | — |
 | **R** | beacon range | ✅ by estimate: solid at desk range, intermittent by ~30 ft | — |
@@ -175,6 +177,47 @@ detonated (**G10**), CTF team assignment (**G9**). If Assault/CTF are truly sile
 them, which is worth knowing before anyone designs a mode around them.
 
 **F. Never run.** Q0: does the grenade emit over Bluetooth/RF at all (`grenade_bench.py rf`)?
+
+**N. The grenade as a control point in a hosted match (60 min, two guns, two phones, MC).** The 2026-09-10 bench
+proved the beacon on one gun over BLE. The phone (`app/src/hill.js`) and MC (`mc/scoring.py`) have code that turns it
+into a score, but no real match with a grenade is on record. One grenade only: a beacon carries no point id
+(**F88**), so do not add a second grenade or a phone hill, and do not try Domination. Run the steps in this order.
+
+1. **Own-team report (F312).** Run [`bench-2026-09-24.md`](bench-2026-09-24.md) Block 7 step 8 and record it there.
+   Do it first: MC compiles King of the Hill with friendly fire off. If the guns drop the word of their own team,
+   the holders cannot count their own hill, and step 3 scores only what an enemy phone hears.
+2. **Range (tape measure, one gun on BLE).** Rung **R** is an estimate. Hill grenade owned by the other team, gun
+   still, 2 minutes at each of 3, 6, 9 and 12 m, first with the headset front to the grenade, then with the back.
+   Log the beacons heard out of 24 and the longest gap. A gap over 12 s (`GRENADE_STALE_MS`) makes the phone drop
+   the hill, so the useful range is the last distance with no such gap.
+3. **Hold time and score (one 5 minute match).** Load KOTH, then `PUT /api/config` with `station_source: "grenade"`.
+   Two players on the stock teams, red and blue. Power-cycle the grenade first, so it starts neutral. Red takes it and stays within
+   3 m for 60 s by a stopwatch, with blue also in range. Blue takes it and holds for 60 s, with red in range.
+   Then both walk out of range for 60 s, and return. Compare the stopwatch with both phones' tallies and with the
+   MC recap, and write down which phone reported each hold.
+   Pass: each team's recap time is within 5 s of the stopwatch for its two attended holds, and the winner is right.
+   If step 1 found that a gun drops its own team's word, the phone of the new owner misses its own capture and can
+   count for the old owner until the 12 s limit: record that error, do not widen the pass line.
+   Record the unattended 60 s apart: nobody hears the hill then, so expect all but the first 12 s to be missing
+   (**F92**).
+   Control: the same match on a phone hill.
+4. **Team 2 as neutral (F82).** MC refuses team 2 in a hill mode, so arm by hand: gun A on team 2, gun B on team 1,
+   both with friendly fire off and `$SIR,15,0,,28,0,0,1,,*`. Put both beside a neutral hill for 60 s.
+   Prediction: B reports about 12 beacons and A none. Then arm A on team 3 and repeat: A must now report them.
+
+**P. The grenade as a respawn station (25 min, two guns).** The native words are answered
+([`reference/grenade.md`](reference/grenade.md) → *Respawn Station mode*), mostly with our emitter in place of the
+grenade. The native game is the case that can pass. A hosted game ignores all three station words, and the phone
+skips magnitude 6, so step 2 records and has no pass line. Phone and Stick stations are the hosted respawn.
+
+1. **Native, the real grenade.** RESPAWN (yellow), power-cycled, both guns shown the beacon before the start. Start a
+   native TDM on both guns, with no BLE. Gun A claims the grenade for its team, then B kills A away from it. A must
+   stay dead on a trigger pull. Bring A to the grenade: once with the button, once with the headset front and the
+   trigger. Pass: A comes back both times. Control: B, on the other team, is killed and must not come back there.
+2. **Hosted, record only.** One gun armed with `arm_sequence()` and the `<15,0>` fn-28 row, friendly fire on, on BLE.
+   Log every `$HIR` and `$HP` for 30 s beside the grenade alive, then 30 s dead, then with one button press in each
+   state. Finish with a host `$SPAWN` and re-arm. Expect beacons at magnitude 6 while alive, no revive, and probably
+   nothing while dead (a dead gun does not register a fn-28 word, [`ir-callouts.md`](ir-callouts.md)).
 
 ## Answered rungs, and the answered appendix steps
 
