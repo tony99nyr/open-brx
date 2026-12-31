@@ -1,6 +1,6 @@
 # Grenade IR bench (run sheet)
 
-**Updated: 2026-12-31** (rungs **N** and **P** added; nothing new has run). One gun, one grenade, the rig. Tool: `mcp/tools/grenade_bench.py` (every phase is
+**Updated: 2026-12-31** (rungs **T**, **N** and **P** added; nothing new has run). One gun, one grenade, the rig. Tool: `mcp/tools/grenade_bench.py` (every phase is
 announced with its length; nothing waits on you, so read the phase text before it starts), plus
 `native_capture.py` and `ir-emit` one-liners.
 
@@ -56,6 +56,7 @@ different rungs: **B0** (geometry) is not **B** (the missing hill words), and **
 | **B** | the missing hill words: a boot word on power-up, a button word on a press | ⬜ | 15 min |
 | **E** | the three silent modes: what do Assault / CTF / Frag actually emit? | ⬜ **G9**, **G10** | 20 min, receiver only |
 | **F** | does the grenade emit over Bluetooth/RF at all? | ⬜ never run | 2 min |
+| **T** | the blast: a Frag grenade in a hosted match, who is hurt and how the death counts | ⬜ before **N** and **P** | 45 min, two guns, two phones, MC |
 | **N** | the grenade as a control point in a hosted match: own-team report, range, score, team 2 | ⬜ post-MVP (**F338**) | 60 min, two guns, two phones, MC |
 | **P** | the grenade as a respawn station: the native game, then what a hosted gun reports | ⬜ post-MVP (**F338**) | 25 min, two guns |
 | **S** | every hosted callout by ear, and fn 28 on a real beacon | ✅ 2026-09-10 evening | — |
@@ -177,6 +178,34 @@ detonated (**G10**), CTF team assignment (**G9**). If Assault/CTF are truly sile
 them, which is worth knowing before anyone designs a mode around them.
 
 **F. Never run.** Q0: does the grenade emit over Bluetooth/RF at all (`grenade_bench.py rf`)?
+
+**T. The blast: a Frag grenade in a hosted match (45 min, two guns, two phones, MC, the rig receiver).** Run it before
+**N** and **P**. Never tested in a hosted game. A button press on an unpaired Frag grenade gave no BLE frame
+(2026-08, log entry 35), and its infrared word has never been captured. So nobody knows if the word names a thrower.
+A gun ignores a word whose `<protocol,subtype>` cell is not in its `$SIR` table, so "nothing happens" is a likely result.
+
+1. **Set up and pair (native, no BLE).** Grenade off, on, wait for green; hold the top button about 4 s to the long
+   beep, keep holding, release on **red**; white means locked. Power-cycle it: the boot flash must be red. Then pair
+   it: power gun A on with the RIGHT button held ("install accessory") and shoot the grenade at once
+   ([`reference/grenade.md`](reference/grenade.md) → *Using it as a thrown grenade*). A's headset must be linked.
+2. **Control: the native blast.** Native game on both guns, B on the other team, both 2 m from the grenade. Press the
+   button near A and step back. Record who loses health or dies. If nobody does, fix the pairing first: the hosted
+   steps would prove nothing.
+3. **Capture the word.** Repeat step 2 with the rig receiver on the grenade, all guns out of its view
+   (`$PY native_capture.py frag-blast COM7 30`). Repeat with the grenade paired to B. Write down the protocol, player,
+   team and magnitude. If the player or team field changes with the pairing, the word can name its thrower.
+   Compare the cell with the `$SIR` rows of the match bundle: that predicts step 4.
+4. **Hosted match.** TDM from MC, A and B on opposing teams, both live, nobody shot for 10 s. Set the blast off at
+   1, 3 and 6 m, one player respawned to full health between blasts. After each: `$HIR`, `$HP` and `$LCD` from each
+   gun, the health on each phone, and the MC feed. Test A (the thrower) and B at each distance.
+   If the pairing does not survive the arm, or the button does nothing, that is the result: record it and stop.
+5. **The death, with no known thrower.** Bring B to low health with a rig emitter word from player 0, wait 10 s, then
+   set the blast off. Expect the phone to say that the killer is unknown, and MC to count the death for B and a kill
+   for nobody (F80, F81). Then repeat with A shooting B once less than 2 s before the blast. Record if A gets the kill: the
+   phone credits a hit of the last 2 s (`DEATH_LATCH_MS`), so this can be wrong.
+
+**Record:** for each blast, the distance, who was hit, the frames, and what the phone and MC showed. No pass line for
+steps 4 and 5: they decide what a grenade may be in a hosted game.
 
 **N. The grenade as a control point in a hosted match (60 min, two guns, two phones, MC).** The 2026-09-10 bench
 proved the beacon on one gun over BLE. The phone (`app/src/hill.js`) and MC (`mc/scoring.py`) have code that turns it
