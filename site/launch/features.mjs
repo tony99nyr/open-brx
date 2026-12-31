@@ -88,7 +88,7 @@ export const GROUPS = [
       { name: 'Sitting out screen', text: 'If the host sits you out, you see it, and you know you are not forgotten.', state: 'software', src: ['app/src/hud/lobby.js#SITTING OUT'] },
       { name: 'Screen stays on', text: 'The app keeps the phone awake and sideways while it is on the rail.', state: 'played', src: ['app/src/app.js#plugins.orientation.lock({ orientation: \'landscape\' })'] },
       { name: 'Android app', text: 'Android 7 or later.', state: 'played', same: 'Android app', src: [FEATURES] },
-      { name: 'iPhone app', text: 'It comes through TestFlight as soon as Apple approves it. The review is pending, and the download page has the link.', state: 'bench', same: 'iPhone app', src: [FEATURES + '#with Apple\'s review pending', 'docs/platform/download.md#**Apple\'s review is pending**', LOG + '2026-12.md#**iPhone against iPhone.**'] },
+      { name: 'iPhone app', text: 'It is on TestFlight, open to anyone with the link. The download page has it.', state: 'bench', same: 'iPhone app', src: [FEATURES + '#In open beta on [TestFlight]', 'docs/platform/download.md#The iPhone app is in open beta on TestFlight', LOG + '2026-12.md#**iPhone against iPhone.**'] },
     ],
   },
   {
@@ -350,7 +350,7 @@ export const GROUPS = [
       { name: 'Capture the Flag and bomb games', text: 'Not built for phones yet.', state: 'later', src: [FEATURES + '#Capture the Flag, and planting a bomb'] },
       { name: 'Indoor games', text: 'Games run outdoors for now.', state: 'later', src: ['docs/platform/modes.md#Indoor play is a post-launch feature'] },
       { name: 'More weapons', text: '{offWeapons} more are in the code, but they are switched off for now.', state: 'later', src: ['mcp/tests/test_disabled_weapons.py', LOG + '2026-12.md#every untested weapon is disabled'] },
-      { name: 'App Store and Google Play', text: 'Android comes from our download page. The iPhone app waits for Apple\'s review, on TestFlight and in the App Store.', state: 'later', src: [FEATURES + '#The App Store (in review) and Google Play', 'docs/platform/download.md#The App Store version is in review too'] },
+      { name: 'App Store and Google Play', text: 'Android comes from our download page. The iPhone app comes through TestFlight, and its App Store version is in review.', state: 'later', src: [FEATURES + '#The App Store (in review) and Google Play', 'docs/platform/download.md#The App Store version is still in review with Apple'] },
       { name: 'Special station hardware', text: 'Stations are spare phones. Small dedicated boards come later.', state: 'later', src: [FEATURES + '#M5StickS3 as a station'] },
       { name: 'Big games', text: 'Our largest match had four players. We have not tried more on real taggers.', state: 'later', src: [FEATURES + '#We have not tested more than four players'] },
     ],

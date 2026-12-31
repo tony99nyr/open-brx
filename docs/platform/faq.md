@@ -74,7 +74,7 @@ join, check the headset first.
 
 - **Android:** Android 7 or later, with an up-to-date Android System WebView (111 or later). Get the app from the
   [download page](/download/).
-- **iPhone:** iOS 16.2 or later. The app is in beta on TestFlight, and Apple's review is pending. The
+- **iPhone:** iOS 16.2 or later. The app is in open beta on TestFlight. The
   [download page](/download/#ios) has the link. It has had much less testing than Android.
 
 An Android phone and an iPhone can play in the same match. We have tried that with two players.

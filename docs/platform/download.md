@@ -19,13 +19,13 @@ The build is release-signed by Open BRX but does not come from the Play Store, s
 
 ## iOS
 
-The iPhone app is in beta on TestFlight, Apple's app for test versions. It needs iOS 16.2 or later.
+The iPhone app is in open beta on TestFlight, Apple's app for test versions. Anyone with the link can join. It needs iOS 16.2 or later.
 
 1. Install TestFlight from the App Store.
 2. Open the [Open BRX beta link](https://testflight.apple.com/join/4GXnNHGY) on the iPhone, and tap Install.
 3. Open the app, and allow Bluetooth and Local Network when it asks.
 
-**Apple's review is pending** (sent on 30 December 2026). If TestFlight says that the beta isn't accepting new testers, Apple has not approved it yet: try again in a day or two. The App Store version is in review too.
+The App Store version is still in review with Apple. Until it is out, TestFlight is the way to get the app.
 
 You can also build the app from source with Xcode on a Mac. The steps are in the repository's [`app/README.md`](https://github.com/tony99nyr/open-brx/blob/main/app/README.md), section *To build for iOS*.
 
