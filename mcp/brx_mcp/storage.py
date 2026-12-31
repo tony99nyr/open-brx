@@ -24,6 +24,7 @@ that is what a bench run IS.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -60,7 +61,19 @@ def ensure_dirs() -> None:
 
 def load_registry() -> dict[str, Any]:
     if REGISTRY_PATH.exists():
-        return json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+        try:
+            registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+            devices = registry.get("devices") if isinstance(registry, dict) else None
+            if isinstance(devices, list) and all(
+                isinstance(device, dict) and isinstance(device.get("address"), str) for device in devices
+            ):
+                return registry
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+        kept = move_aside_exclusive(REGISTRY_PATH)
+        if kept is None:
+            raise OSError(f"Cannot move damaged registry aside: {REGISTRY_PATH}")
+        logging.getLogger(__name__).warning("Damaged device registry kept as %s; starting empty", kept)
     return {"devices": []}
 
 
