@@ -14,6 +14,7 @@ import stat
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from brx_mcp import storage, usbconsole
 from brx_mcp.mc import favourites, mcid, pieces
@@ -79,6 +80,36 @@ def test_pieces_crash_keeps_the_old_file():
         _intact(d / "pieces.json", before, d)
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def test_damaged_registry_is_preserved_before_saving():
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "known-devices.json"
+        with patch.object(storage, "REGISTRY_PATH", path), patch.object(storage, "ensure_dirs"):
+            for damaged in (b"{", b"\\xff", b'{"devices": [null]}'):
+                path.write_bytes(damaged)
+                with patch("logging.Logger.warning") as warning:
+                    assert storage.load_registry() == {"devices": []}
+                kept = warning.call_args.args[1]
+                assert kept.read_bytes() == damaged
+                assert not path.exists()
+                storage.save_device("AA:BB")
+                assert storage.load_registry()["devices"][0]["address"] == "AA:BB"
+            assert len(list(path.parent.glob("known-devices.json.bad-*"))) == 3
+
+
+def test_failed_registry_move_blocks_save():
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "known-devices.json"
+        path.write_bytes(b"{")
+        with patch.object(storage, "REGISTRY_PATH", path), patch.object(storage, "ensure_dirs"), \
+                patch.object(storage, "move_aside_exclusive", return_value=None):
+            try:
+                storage.save_device("AA:BB")
+                assert False, "saving should fail"
+            except OSError:
+                pass
+            assert path.read_bytes() == b"{"
 
 
 def test_known_devices_registry_crash_keeps_the_old_file():

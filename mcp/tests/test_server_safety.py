@@ -469,3 +469,42 @@ def test_diff_captures_finds_the_changed_token():
     diff = result["diffs"][0]
     assert diff["command"] == "WEAP"
     assert diff["changed_tokens"] == [{"token_index": 2, "a": "24", "b": "38"}]
+
+def test_diff_captures_skips_a_cut_off_last_line_with_a_warning():
+    with _fake_captures_dir() as tmp:
+        a = tmp / "a.jsonl"
+        b = tmp / "b.jsonl"
+        line = '{"raw": "$PING,*", "wall_ts": 0}\n'
+        a.write_text(line + '{"raw": "$WEAP,1,', encoding="utf-8")
+        b.write_text(line, encoding="utf-8")
+        result = server.diff_captures(str(a), str(b))
+    assert result["diffs"] == []
+    assert result["frames_a"] == result["frames_b"] == 1
+    assert result["warnings"] == ["a.jsonl: skipped cut-off last line 2"]
+
+
+def test_diff_captures_names_a_bad_line_in_the_middle():
+    with _fake_captures_dir() as tmp:
+        a = tmp / "a.jsonl"
+        b = tmp / "b.jsonl"
+        a.write_text('{"raw": "$PING,*"}\nnot json\n{"raw": "$PING,*"}\n', encoding="utf-8")
+        b.write_text('{"raw": "$PING,*"}\n', encoding="utf-8")
+        try:
+            server.diff_captures(str(a), str(b))
+        except ValueError as e:
+            assert "a.jsonl" in str(e) and "line 2" in str(e)
+        else:
+            raise AssertionError("a bad middle line should raise")
+
+
+def test_diff_captures_names_a_missing_file():
+    with _fake_captures_dir() as tmp:
+        b = tmp / "b.jsonl"
+        b.write_text('{"raw": "$PING,*"}\n', encoding="utf-8")
+        try:
+            server.diff_captures(str(tmp / "nope.jsonl"), str(b))
+        except FileNotFoundError as e:
+            assert "nope.jsonl" in str(e)
+        else:
+            raise AssertionError("a missing capture should raise")
+

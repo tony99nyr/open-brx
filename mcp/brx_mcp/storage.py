@@ -24,6 +24,7 @@ that is what a bench run IS.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -60,7 +61,19 @@ def ensure_dirs() -> None:
 
 def load_registry() -> dict[str, Any]:
     if REGISTRY_PATH.exists():
-        return json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+        try:
+            registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+            devices = registry.get("devices") if isinstance(registry, dict) else None
+            if isinstance(devices, list) and all(
+                isinstance(device, dict) and isinstance(device.get("address"), str) for device in devices
+            ):
+                return registry
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            pass
+        kept = move_aside_exclusive(REGISTRY_PATH)
+        if kept is None:
+            raise OSError(f"Cannot move damaged registry aside: {REGISTRY_PATH}")
+        logging.getLogger(__name__).warning("Damaged device registry kept as %s; starting empty", kept)
     return {"devices": []}
 
 
@@ -224,17 +237,36 @@ def diff_captures(file_a: str, file_b: str) -> dict[str, Any]:
     """
     from .protocol import command_name, tokenize
 
-    def load(path_str: str) -> list[dict[str, Any]]:
+    def load(path_str: str) -> tuple[list[dict[str, Any]], list[str]]:
         path = Path(path_str)
         if not path.exists():
-            path = capture_path(path_str)  # allow bare labels
+            labelled = capture_path(path_str)  # allow bare labels
+            if not labelled.exists():
+                raise FileNotFoundError(
+                    f"capture file not found: {path_str} (also looked for {labelled})"
+                )
+            path = labelled
+        lines = path.read_text(encoding="utf-8").splitlines()
+        last = max((i for i, line in enumerate(lines) if line.strip()), default=-1)
         rows = []
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
+        warnings = []
+        for i, line in enumerate(lines):
+            if not line.strip():
+                continue
+            try:
                 rows.append(json.loads(line))
-        return rows
+            except json.JSONDecodeError as e:
+                # A recording that stopped mid-line loses only that line.
+                # A bad line with complete lines after it is real damage.
+                if i == last:
+                    warnings.append(f"{path.name}: skipped cut-off last line {i + 1}")
+                else:
+                    raise ValueError(
+                        f"{path.name}: invalid JSON on line {i + 1}: {e.msg}"
+                    ) from e
+        return rows, warnings
 
-    rows_a, rows_b = load(file_a), load(file_b)
+    (rows_a, warnings_a), (rows_b, warnings_b) = load(file_a), load(file_b)
 
     def by_command(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
         grouped: dict[str, list[str]] = {}
@@ -266,4 +298,5 @@ def diff_captures(file_a: str, file_b: str) -> dict[str, Any]:
                           "frame_a": fa, "frame_b": fb,
                           "changed_tokens": changed})
     return {"file_a": file_a, "file_b": file_b,
-            "frames_a": len(rows_a), "frames_b": len(rows_b), "diffs": diffs}
+            "frames_a": len(rows_a), "frames_b": len(rows_b), "diffs": diffs,
+            "warnings": warnings_a + warnings_b}
