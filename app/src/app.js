@@ -480,7 +480,7 @@ function connectMc(rawUrl, remember = true, join = {}) {
 
 /** p143: the JOIN row lasts only while its host answers and the phone stays on that network (offer.js). */
 const offers = new OfferWatch({ get: () => hud.discovered, net: () => subnetOf(preflight.wifi_ip),
-  drop: why => { log(`JOIN row removed: ${why}`, 'li'); hud.setDiscovered(null); scheduleRender(); },
+  drop: why => { if (hud.discovered) autoJoin.forget(hud.discovered.url); log(`JOIN row removed: ${why}`, 'li'); hud.setDiscovered(null); scheduleRender(); },
   probe: url => probeWsOpen(url, { wsFactory, timeoutMs: OFFER_PROBE_MS }) });
 
 /** A60: a verify dial ended without a join. Nothing was processed or stored (transport.js). Go back to

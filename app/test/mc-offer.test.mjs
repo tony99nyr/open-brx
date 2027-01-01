@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { McAutoJoin } from '../src/transport/autojoin.js';
 import { OfferWatch, OFFER_STALE_MS, OFFER_MISSES } from '../src/transport/offer.js';
 
 const URL1 = 'ws://192.168.1.20:8766/ws';
@@ -76,6 +77,17 @@ test('p143: a sighting of another address refreshes nothing on the row', () => {
   assert.deepEqual([row.at, row.misses], [r.now, 0], 'its own sighting does');
 });
 
+test('p143: an expired address leaves the discovery cache, so another MC cannot bring its row back', () => {
+  const join = new McAutoJoin({ now: () => 1000 }), other = 'ws://192.168.1.30:8766/ws';
+  const ctx = { bound: false, dialling: null, verifying: false, hasTrustKey: false };
+  join.onFound(URL1, 'mdns', ctx, 2);   // the newer MC: the pick
+  assert.equal(join.onFound(other, 'mdns', ctx, 1).url, URL1, 'CONTROL: the pick');
+  join.forget(URL1);
+  assert.notEqual(join.onFound(other, 'mdns', ctx, 1).url, URL1);
+  assert.equal(join.foundCount(), 1);
+  assert.equal(join.onFound(URL1, 'mdns', ctx, 2).url, URL1, 'its own new sighting brings it back');
+});
+
 test('p143 guard: app.js asks the watch before a tap dials, and feeds it', () => {
   const src = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const i = src.indexOf('onJoinDiscovered:');
@@ -85,6 +97,7 @@ test('p143 guard: app.js asks the watch before a tap dials, and feeds it', () =>
   const offer = src.slice(k, src.indexOf('\n}\n', k));
   assert.equal((offer.match(/offers\.seen\([^;]*sighted, cur\)/g) || []).length, 2, 'a new row and a sighting of the same one, both with the address sighted');
   assert.match(src, /offerMc\(url, source, d\.reason \|\| null, foundUrl\)/);
+  assert.match(src, /drop: why => \{[^\n]*autoJoin\.forget\(hud\.discovered\.url\)/);
   assert.match(src, /offers\.networkChanged\(st\)/);
   assert.match(src, /setInterval\(\(\) => \{ offers\.check\(\)/);
 });
