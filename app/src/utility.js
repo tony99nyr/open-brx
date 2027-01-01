@@ -381,20 +381,16 @@ function applyHillClock(cfg, now, sameStation = true) {
   // p126: a match that went live after this byte's game ended here is a new one on a reused byte (the hill was out of
   // reach for its countdown). One that went live before that end is the ENDED match sent again.
   const passed = settings.hillEndsAt != null && now >= settings.hillEndsAt ? settings.hillEndsAt : null;
-  const endedAt = !sameStation ? null : follower.follows ? follower.endedAt(settings.game) : passed;
-  // The go-live identifies a match (the config has no match id): a later one on the same byte is another match. With no
-  // go-live to compare, one that went live after the end here is.
+  // A running config never resets a hill whose match is still going here. Only a match that shows as over here gives way:
+  // to a go-live later than its own (the config has no match id), or, with none known, later than its end.
+  const endedAt = !sameStation ? null : !follower.follows ? passed
+    : follower.current === settings.game && follower.ended ? follower.endedAt(settings.game) : null;
   if (!sameStation) settings.hillGo = null;
   const go = cfg.starts_in_ms != null && cfg.ends_in_ms !== 0 ? now + cfg.starts_in_ms : null;
-  const known = settings.hillGo?.game === settings.game ? settings.hillGo.at : null;
+  const known = settings.hillGo?.game === settings.game ? settings.hillGo.at : sameStation ? settings.hillStartsAt : null;
   const running = go != null && cfg.starts_in_ms < 0;
-  // A start of exactly 0 names no go-live (an adopted match), and an adopted match's guess comes with no deadline: a
-  // running point is dropped only for a deadline or an end. A following hill that first heard this byte after `go` holds
-  // only this match's tally.
-  const begunSince = follower.follows && follower.current === settings.game && !follower.ended && follower.games.get(settings.game)?.since > go - GO_SAME_MS;
-  const newMatch = known == null ? running && endedAt != null && go > endedAt
-    : go != null && cfg.starts_in_ms !== 0 && go > known + GO_SAME_MS && (cfg.ends_in_ms > 0 || endedAt != null) && !begunSince;
-  if (go != null && (known == null || cfg.starts_in_ms > 0 || newMatch)) settings.hillGo = { game: settings.game, at: go };
+  const newMatch = running && endedAt != null && go > (known != null ? known + GO_SAME_MS : endedAt);
+  if (go != null && (known == null || cfg.starts_in_ms > 0 || newMatch || (endedAt == null && running))) settings.hillGo = { game: settings.game, at: go };
   const endedRepeat = running && !newMatch && passed != null && sameStation && !follower.follows;
   // A whistle that passed before any tick stepped to it is settled first: the last stretch up to it is the match's.
   if (wasFrozen) settleWhistle(now);
@@ -403,7 +399,6 @@ function applyHillClock(cfg, now, sameStation = true) {
     const counted = point.owner !== STATION_TEAM_ANY || point.progress > 0 || Object.keys(point.holdMs).length > 0;
     if (((cfg.starts_in_ms > 0 && counting) || newMatch) && counted && !follower.follows) resetPoint('MC START: the lobby and the countdown score nothing');   // F658: following, the live bit is the window
     settings.hillStartsAt = now + cfg.starts_in_ms;
-    if (newMatch) follower.endByMc(settings.game, now);   // a following hill that missed the last END still holds that match
     if (cfg.starts_in_ms > 0 || newMatch) { follower.restartEnded(settings.game, point, now); saveControl(); }   // a new match on a reused byte; saved at once
     if (cfg.starts_in_ms > 0 && !follower.follows) { point.at = null; _hillWaited = true; }   // anchor at go-live even if no tick runs before it (F658: not while following)
   } else if (cfg.ends_in_ms !== 0) settings.hillStartsAt = null;

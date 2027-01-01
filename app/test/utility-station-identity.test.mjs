@@ -50,25 +50,32 @@ test('p126: an early END missed offline: the new match goes live before the old 
   assert.equal(api.point.owner, 255, 'which starts neutral');
 });
 
-test('p126: the same for a following hill, which keeps its tally through a re-send of its own match', async () => {
-  const red = { id: 1, team: RED, game: 60, live: true, station: 8 }, first = T;
-  await send(8, 60, first);
-  stand(20_000, [red]);
-  assert.equal(api.point.owner, RED, 'CONTROL: red holds the hill');
-  T += 100_000;
-  await send(8, 60, first + 2_000);   // 2 s of delivery jitter
-  assert.equal(api.point.owner, RED, 'the same match');
-  await send(8, 60, T - 5_000);
-  assert.equal(api.point.owner, 255, 'a later go-live is a new match');
-});
+for (const [what, id, game, live] of [['a hill that MC armed', 11, 90, false], ['a following hill', 12, 91, true]]) {
+  test(`p126: an 8 s clock step in a live timed match never resets ${what}`, async () => {
+    const red = { id: 1, team: RED, game, live, station: id };
+    await send(id, game, T);
+    stand(20_000, [red]);
+    const held = api.point.holdMs[RED];
+    assert.equal(api.point.owner, RED, 'CONTROL: red holds the hill');
+    const elapsed = 20_000;   // MC's match time, which the station's clock step does not change
+    T += 8_000;
+    await send(id, game, T - elapsed);
+    assert.equal(api.point.owner, RED);
+    assert.equal(api.point.holdMs[RED], held);
+    assert.equal(over(), false);
+    T += MATCH - elapsed + 1_000;
+    api.tick();
+    assert.equal(over(), !live, 'an MC-armed hill still ends at the re-sent deadline');
+  });
+}
 
-test('p126: a following hill keeps a tally it began after the new go-live', async () => {
+test('p126: a following hill that missed END carries its tally until the match shows as over here', async () => {
   const first = T;
-  await send(9, 70, first);
+  await send(8, 60, first);
+  stand(20_000, [{ id: 1, team: RED, game: 60, live: true, station: 8 }]);
   T += 100_000;
-  stand(20_000, [{ id: 1, team: RED, game: 70, live: true, station: 9 }]);
-  await send(9, 70, first + 60_000);
-  assert.equal(api.point.owner, RED, 'heard only since that go-live: nothing old to drop');
+  await send(8, 60, T - 5_000);
+  assert.equal(api.point.owner, RED, 'no match id on the wire: a running config does not reset a hill still in its match');
 });
 
 test('p126: a restart for a new match is saved at once, before any tick', async () => {
