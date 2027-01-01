@@ -59,7 +59,7 @@ def test_the_frame_guard_refuses_what_the_phone_refuses():
     needs(compiler, "a C++ compiler")
     assert compiler
     refused = ["$DPLAY,A10,4,*", "$dplay,A10,4,*", "$FACTORY,*", "$FACTORY*", "$ FACTORY ,*", "$!FSFORMAT,*",
-               "$^RESET,*", "$&FWRNAME,*", "$CLEARDEVICE,*", *[f"${w},*" for w in sorted(ALL_DENIED_COMMANDS)]]
+               "$^RESET,*", "$&FWRNAME,*", "$CLEARDEVICE,*", "$\u00a0FACTORY,*", "$FACTORY\u3000,*", *[f"${w},*" for w in sorted(ALL_DENIED_COMMANDS)]]
     allowed = ["$PLAY,U37,3,10,,,,,*", "$CLEAR,*", "$SP,99,*", "$SPAWN,,*", "$HLED,1,0,,,10,,*"]
     assert all(deny_reason(f) for f in refused) and not any(deny_reason(f) for f in allowed)
     stricter = ["FACTORY", "$PLAY,A,*$FACTORY,*", "$$FACTORY,*"]

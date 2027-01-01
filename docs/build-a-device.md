@@ -61,7 +61,7 @@ Die early enough to see the respawn: the check prints how long you have. A later
 | `--lan` | Listen on the network. Without it, only programs on the same computer can connect. |
 | `--port 8766` | The port. |
 | `--fast` | 5 s countdown, 30 s match, 3 s respawn. |
-| `--trace` | Print every message in both directions. Keys, secrets, host names, Wi-Fi names and network addresses are removed. |
+| `--trace` | Print every message in both directions. Keys, secrets, this computer's name, Wi-Fi names and IP addresses are removed. |
 | `--no-death` | Skip the death, resend and respawn checks. |
 
 With no gun, let your firmware fake the gun: answer the setup with the `gun_echo` line from the example below, and
@@ -454,7 +454,14 @@ Use `respawn_profile.spawn` and `.revive` to spawn; the `spawn` and `revive` lis
 ### `start`
 
 Required: `match_id`, `go_live_t` (MC time), `config_id`, `seq`, `countdown_s`. A later `start` with a higher `seq`
-replaces this one. The same `seq` again changes nothing, and a lower one is old: ignore it.
+replaces the one you hold.
+
+Which `start` to act on (the phone's rule, `startAt` in `engine.js`):
+
+- `seq` counts only within one MC session (`welcome.session_id`). A restarted MC can send a lower `seq`: take it.
+- In the same session, ignore a lower `seq`. The same `seq` and `match_id` again changes nothing.
+- Ignore a `start` for a match you already ended.
+- After a `panic`, ignore that `match_id` unless `seq` is higher, in any session.
 
 ```json
 {
@@ -489,7 +496,7 @@ Required: `cmd`.
 | `cmd` | What you do |
 |---|---|
 | `end`, `recall` | Write `frames.end`, send `arm_state` `kitted`. Ignore it if it names another `match_id`. |
-| `abort_start` | During the countdown: cancel it, write `$PLAYX,0,*`. If live: end. |
+| `abort_start` | Act only on the start you hold (below). Countdown: cancel it, write `$PLAYX,0,*`. Live: end. |
 | `panic` | First cancel everything pending (see below), then write `frames.panic`. |
 | `clock_resync` | Send a new burst of 5 `time_req`. |
 | `respawn`, `resync`, `relink` | Host repair buttons. Optional. Answer with an `event` of type `operator_result` (`cmd`, `ok`, `why`). |
@@ -500,7 +507,10 @@ Required: `cmd`.
    unlock, the protection end and any queued frames.
 2. Write `frames.panic`.
 3. Remember that start's `match_id` and `seq`. Ignore a `start` with the same `match_id` and a `seq` no higher, even
-   from a `welcome` after a reconnect.
+   from a `welcome` after a reconnect or from a new MC session.
+
+**`abort_start` must match the start you hold.** Ignore it if it names another `match_id`. In the countdown, act if it
+has no `seq` or your start's `seq`. When live, act if it has your start's `seq`, or no `seq` and your `match_id`.
 
 Do step 1 for `end` and `abort_start` too. A respawn that fires after a stop leaves the gun half set up.
 
@@ -672,7 +682,8 @@ Put one guard in the last function that writes to the gun, so that nothing goes 
 ([`../app/src/engine.js`](../app/src/engine.js), `deniedCommand`): refuse a frame whose command word is on the deny
 list, or starts with `!`, `^` or `&` (the gun's internal radio-module messages, which no list names). The word is the
 text between `$` and the first comma, without spaces or a final `*`, in any letter case. This version also refuses a
-frame that does not start with one `$` or holds a second one, which is stricter than the phone.
+frame that does not start with one `$`, holds a second one or holds any non-ASCII byte, which is stricter than the
+phone.
 
 ```cpp
 #include <ctype.h>
@@ -686,6 +697,8 @@ bool denied_frame(const char *f) {
   "SETUP", "SITE", "SOL", "TSTRNAME", "VIBTOGGLE", "ZOFF", "ZOM", "ZOMBIEKEYACTIVE", "ZON", "ZTOG",
   };
   if (f[0] != '$' || strchr(f + 1, '$')) return true;
+  for (const char *q = f; *q; q++)
+    if ((unsigned char)*q > 127) return true;   // e.g. a no-break space, which hides a word from the list
   const char *p = f + 1, *end = strchr(p, ',');
   if (!end) end = p + strlen(p);
   while (p < end && isspace((unsigned char)*p)) p++;
