@@ -6,7 +6,7 @@ Dependency-free ESM implementing `Transport` from the retired `docs/spec/net.md`
 ```js
 import { Transport } from './transport/transport.js';
 
-const t = new Transport({ node: { app_ver: 'hud-0.1' }, gun: { name: advertName, tail: advertTail, fw } }); // name/tail from the BLE advert, never deviceId
+const t = new Transport({ node: { app_ver: '0.4.0' }, gun: { name: advertName, tail: advertTail, fw } }); // name/tail from the BLE advert, never deviceId
 t.setStatusProvider(() => ({ hp, armor, ammo, alive, shots, battery, arm_state, t_minus_ms, synced: t.synced() }));
 t.setPreflight({ ssid_ok, mc_reachable: true, phone_batt, screen_on, foreground, gun_linked, headset_ok });
 t.onHydrate(node => applyContext(node));      // welcome.node: player/team/roster/config/frames/start/score (also on reconnect)
