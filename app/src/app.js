@@ -17,7 +17,8 @@ import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from 
 import { McLink, HUD_POLICY } from './transport/mclink.js';
 import { makeWsFactory, nativeWifiInfo, openWifiPanel, joinFieldWifi } from './transport/netsocket.js';
 import { connectAndSync } from './connectsync.js';
-import { sweepOnNetworkUp, wifiPreflight } from './transport/discover.js';
+import { sweepOnNetworkUp, wifiPreflight, subnetOf, probeWsOpen } from './transport/discover.js';
+import { OfferWatch, OFFER_CHECK_MS, OFFER_PROBE_MS } from './transport/offer.js';
 import { Presence, stationView, AdvertGate, configGameByte } from './beacon.js';   // utility items (docs/spec/utility.md)
 import { directAdvert, settleAdvert, advertFailLog, advertSnapshotNeeded, newAdvertDirector } from './advert-director.js';   // architecture round 2 item 8: the advert decisions (pure)
 import { BeaconWatch, stationsInPlay } from './scanwatch.js';                        // playtest 2026-09-13: one scan operation at a time, open only in a match
@@ -476,6 +477,11 @@ function connectMc(rawUrl, remember = true, join = {}) {
     });
 }
 
+/** p143: the JOIN row lasts only while its host answers and the phone stays on that network (offer.js). */
+const offers = new OfferWatch({ get: () => hud.discovered, net: () => subnetOf(preflight.wifi_ip),
+  drop: why => { log(`JOIN row removed: ${why}`, 'li'); hud.setDiscovered(null); scheduleRender(); },
+  probe: url => probeWsOpen(url, { wsFactory, timeoutMs: OFFER_PROBE_MS }) });
+
 /** A60: a verify dial ended without a join. Nothing was processed or stored (transport.js). Go back to
  *  the MC we trust, if we have one, and offer this address as a JOIN row that says why.
  *  @param {Transport} candidate @param {string} url @param {string} source @param {unknown} e */
@@ -760,7 +766,7 @@ Object.assign(hud.h, {
   // can accept a websocket upgrade on the node port, and a phone that dials one on its own has handed a
   // squatter its hello. The player taps this; the address is still treated as untrusted on the wire.
   onJoinDiscovered: () => {
-    const d = hud.discovered; if (!d || !d.url) return;
+    const d = offers.take(); if (!d || !d.url) return;   // p143: an out-of-date row goes, and dials nothing
     hud.discovered = null; haptic('tap');
     log(`joining the Mission Control ${d.source === 'mdns' ? 'advertised on' : 'found on'} the LAN: ${d.url}`, 'lk');
     noteJoinUrl(d.url);
@@ -986,9 +992,10 @@ function offerMc(url, source, reason) {
   if (transport && transport.state === 'bound') return;                 // already home
   const cur = hud.discovered;
   // mDNS re-resolves constantly: an unchanged row stays, and "several" keeps the address it shows
-  if (cur && cur.url === url && (cur.reason || null) === reason) return;
+  if (cur && cur.url === url && (cur.reason || null) === reason) { offers.seen(cur); return; }
   const text = offerText(reason, url);
   hud.discovered = { url, at: Date.now(), source, reason, text };
+  offers.seen(hud.discovered);
   log(text || `MISSION CONTROL FOUND AT ${hostOf(url)} — tap JOIN`, 'lk');
   scheduleRender();
 }
@@ -1142,6 +1149,7 @@ async function sweepForMc() {
     if (plugins.network && plugins.network.addListener) {
       plugins.network.addListener('networkStatusChange', st => {
         const up = !!(st && st.connected);
+        offers.networkChanged(st);   // p143
         log(`network ${up ? 'up' : 'down'} (${(st && st.connectionType) || '—'})`, 'li');
         if (transport) transport.setConnectionType(st && st.connectionType);   // F309: a switch is news at once
         if (!up) return;
@@ -1211,6 +1219,7 @@ async function sweepForMc() {
     }
     lockLandscape();
     startDiscovery();
+    setInterval(() => { offers.check().catch(() => {}); }, OFFER_CHECK_MS);   // p143; not under ?demo, whose rows are staged
     if (!settings.mcUrl) setTimeout(() => { sweepForMc().catch(() => {}); }, 5000);   // fallback only when NO explicit target (typed/QR wins)
     setTimeout(() => {   // a REMEMBERED url that keeps failing must not disable discovery forever (polish-loop)
       if (!transport || transport.state !== 'bound') sweepForMc().catch(() => {});
