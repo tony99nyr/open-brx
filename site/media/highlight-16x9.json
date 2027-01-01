@@ -1,7 +1,7 @@
 {
   "files": {
-    "highlight-16x9.mp4": "2e813ee3459b2c1011f7f319bb861cb21c8f5d13675c5ab812ba1a262072e461",
-    "highlight-16x9.webm": "d93fd52886197033d23e042f52b22dd9c2f017365ff9a88daf0f81bf3933634d",
+    "highlight-16x9.mp4": "febf167b03610dbe820fd3d3e9b7d0dbd0d59ef9d8c48df1e7fd73b049447dad",
+    "highlight-16x9.webm": "376b21cab5f71d79c6184460aa2e96e2d50051c31fc0c79967a88bbda635c62e",
     "highlight-16x9-poster.jpg": "480d2660cad2f02383ea658840784f22eb5d029a970f64f66a90475dc890639e"
   },
   "captions": [
@@ -18,7 +18,6 @@
     "Every weapon is its own data.",
     "Different weapons. Same tagger.",
     "Different weapons. Same tagger.",
-    "Shoot the hill objective.",
     "Nothing flashed.",
     "Open source. MIT licensed.",
     "Protocol discovery: LaserTagMods JEDGE / JBOX",

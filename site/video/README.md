@@ -1,7 +1,7 @@
 # Open BRX highlight video
 
 This folder contains the source for a silent landing page video.
-The video has 18 scenes. Its planned duration is 58 seconds at 30 frames per second.
+The video has 17 scenes. Its planned duration is 55 seconds at 30 frames per second.
 The landscape cut is 1280 by 720 pixels. The square cut is 720 by 720 pixels.
 Both cuts use the same scenes, UI crops and captions.
 
@@ -53,7 +53,7 @@ The script publishes files only after all requested cuts pass the output checks.
 Temporary files use a unique folder under `out/tmp/`.
 The script removes that folder after success unless `--keep-frames` is set.
 It keeps the folder after failure and prints its path.
-With `--keep-frames`, each cut has all 1740 frames and one JPEG per scene.
+With `--keep-frames`, each cut has all 1650 frames and one JPEG per scene.
 The manifest records source hashes, tool versions, capture states and output sizes.
 It also records the crop boxes, capture scale, screen opacity and visible demo names.
 An exclusive lock stops concurrent builds from writing to the same output folder.
@@ -82,11 +82,10 @@ The raw UIs retain their fixture values. These are not marketing counts.
 | 35 to 38 s | 3 s | Assault rifle photo | Every weapon is its own data. | Arsenal |
 | 38 to 41 s | 3 s | Shotgun photo | Different weapons. Same tagger. | Arsenal |
 | 41 to 43 s | 2 s | Charge rifle photo | Different weapons. Same tagger. | Arsenal |
-| 43 to 46 s | 3 s | Grenade photo | Shoot the hill objective. | Objectives |
-| 46 to 49 s | 3 s | Hero photo | Nothing flashed. | Open source |
-| 49 to 52 s | 3 s | Title card | Open source. MIT licensed. | Open source |
-| 52 to 55 s | 3 s | Credit card | Protocol discovery: LaserTagMods; JEDGE / JBOX | Open source |
-| 55 to 58 s | 3 s | Hero photo with end title | Open BRX; Get the app | Hero |
+| 43 to 46 s | 3 s | Hero photo | Nothing flashed. | Open source |
+| 46 to 49 s | 3 s | Title card | Open source. MIT licensed. | Open source |
+| 49 to 52 s | 3 s | Credit card | Protocol discovery: LaserTagMods; JEDGE / JBOX | Open source |
+| 52 to 55 s | 3 s | Hero photo with end title | Open BRX; Get the app | Hero |
 
 The closing three scenes total 9 seconds.
 All UI holds last 3 to 4 seconds. The build checks these limits and the 50 to 65 second total.
@@ -136,9 +135,9 @@ The roster fixtures include REAPER, VIPER, NOMAD, GHOST, HAVOC, SABLE, ONYX and 
 ## Pixel sources
 
 Only existing photos and real UI pixels are used. No imagery is generated.
-The photo inputs are `hero.jpg`, `grenade.jpg`, `weapon-assault_rifle.jpg`,
+The photo inputs are `hero.jpg`, `weapon-assault_rifle.jpg`,
 `weapon-shotgun.jpg` and `weapon-charge_rifle.jpg`, all under `site/photos/`.
-The grenade holds for 3 seconds. Photos have a slow 2.5 percent zoom.
+Photos have a slow 2.5 percent zoom.
 UI frames and captions stay still. Scenes use clean cuts.
 The composer uses explicit frame positions, not elapsed render time.
 Static UI scenes reuse the same frame bytes.

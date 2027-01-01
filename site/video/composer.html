@@ -58,7 +58,7 @@
     for (const src of scene.sources) {
       const img = document.createElement('img');
       img.alt = '';
-      img.style.objectPosition = scene.photo === 'grenade' ? '68% 70%' : scene.photo === 'hero' ? '30% center' : 'center';
+      img.style.objectPosition = scene.photo === 'hero' ? '30% center' : 'center';
       img.src = src;
       visual.append(img);
       await img.decode();

@@ -35,7 +35,7 @@ const page = `<!doctype html>
 ${crop('V1', 1440, 'Desktop, 1440 wide: the video is the hero. It starts by itself, muted, and loops. The pause button sits in its lower right corner.')}
 ${crop('V2', 1024, 'Laptop, 1024 wide: the same hero.')}
 ${crop('V3', 390, 'Phone, 390 wide: the video spans the column under the buttons.')}
-<section class="frame" data-frame="V4"><h2>V4</h2><p>The landscape cut itself, 1280 by 720, 58 s, silent, captions burned in. Press play.</p>
+<section class="frame" data-frame="V4"><h2>V4</h2><p>The landscape cut itself, 1280 by 720, 55 s, silent, captions burned in. Press play.</p>
 <video controls muted playsinline width="960" height="540" poster="${media['highlight-16x9-poster.jpg']}"><source src="${media['highlight-16x9.mp4']}" type="video/mp4"></video></section>
 ${fs.existsSync(square) ? `<section class="frame" data-frame="V5"><h2>V5</h2><p>The square cut, 720 by 720, for social posts. It is not on the site.</p>
 <video controls muted playsinline width="540" height="540"><source src="media/highlight-1x1.mp4" type="video/mp4"></video></section>` : ''}
