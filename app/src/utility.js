@@ -854,7 +854,7 @@ function flushTaken() {
     _takenFailAt = stationNow(); return false;   // retried in 5 s, not every tick
   }, stationNow());   // F590 (3): the take times are on the station clock
   if (n) log(`MC told: ${n} item${n === 1 ? '' : 's'} taken`, 'li');
-  return n > 0;
+  return n > 0 || dropped > 0;
 }
 /** One step: the self-spawn, then the claims. The station, not the phones, decides who took the item. */
 function powerupTick(now) {
@@ -864,6 +864,7 @@ function powerupTick(now) {
   if (switched) {
     log(switched.kept ? `follows game ${switched.to} (MC's schedule kept)` : `follows game ${switched.to}${switched.from != null && switched.from !== switched.to ? ` (was ${switched.from})` : ''}: ${pu.item.name} spawns in ${Math.round(Math.max(0, pu.nextAt - now) / 1000)} s`, 'lk');
     savePowerup();
+  const dropped = pu.keepSession(transport.sessionId);   // a take from another MC session is not this MC's to hear
     if (settings.live && advertising) startAdvert();   // the game byte changed: a republish, not a wait for the countdown
   }
   let { changed, events } = pu.tick(presence.players(), now);
@@ -872,6 +873,8 @@ function powerupTick(now) {
     if (e.type === 'spawned') { log(`${pu.item.name} SPAWNED`, 'lk'); flash(null, 'item'); }
     else if (e.type === 'taken') {
       log(`${pu.item.name} TAKEN by player ${e.player_num}`, 'lk'); flash(null, 'item');
+/** The session of the MC that last welcomed this phone (the transport saves it), so it outlives a restart. */
+const mcSession = () => { try { return localStorage.getItem(`${KEY_PREFIX}.session_id`); } catch (_) { return null; } };
     }
   }
   if (flushTaken()) changed = true;   // polish M1: queued, so a report lost to a dead link goes out on re-bind
@@ -882,6 +885,7 @@ function powerupTick(now) {
   if (why) startAdvert(why === 'progress');   // the countdown ticking down is a quiet re-key; taken / available is logged
 }
 
+  pu.mcSession = mcSession();
 // ---------- kind 5: the control point ----------
 /** F598 (1): the last step to a whistle that passed since the point's last step, on presence aged to the whistle, not
  *  to now. A player heard just before it counts; one who left during a throttled gap does not; after a deep sleep across
