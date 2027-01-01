@@ -16,7 +16,7 @@ except ImportError:
     HAVE_WS = False
 
 
-def _run(make_client, *, on_dead=None, **waits):
+def _run(make_client, *, die_after=0.0, **waits):
     """One check against one client. Returns (passed, {name: Check})."""
     needs(HAVE_WS, "websockets")
     from brx_mcp.mc import device_check as dc
@@ -33,6 +33,7 @@ def _run(make_client, *, on_dead=None, **waits):
                 node = client["node"]
                 while not node.alive:
                     await asyncio.sleep(0.02)
+                await asyncio.sleep(die_after)     # the simulated player's own delay
                 node.take_hit(num, tid, dmg=500)
                 await asyncio.sleep(check.timing.respawn_s)
                 node.respawn()
@@ -112,3 +113,50 @@ def test_a_client_that_never_resends_an_unacked_event_fails():
     passed, checks = _run(lambda url: _mock(url, Forgets), RESEND_WAIT_S=3.0)
     c = checks["resends an event MC did not get"]
     assert not passed and c.status == "FAIL" and "did not send seq" in c.wrong and "event_batch" in c.fix, c
+
+
+def test_a_slot_1_echo_does_not_prove_the_weapon():
+    needs(HAVE_WS, "websockets")
+    from brx_mcp.mc.mock_node import MockNode
+
+    class WrongSlot(MockNode):
+        def _send(self, env):
+            if env["kind"] == "ack_config":      # the mock builds a slot-0 echo from the head: send slot 1
+                env["body"]["gun_echo"] = "$ALCD,32,100,1,192,0,*"
+            super()._send(env)
+
+    passed, checks = _run(lambda url: _mock(url, WrongSlot))
+    c = checks["the echo proves the weapon MC sent"]
+    assert not passed and c.status == "FAIL" and "not_echoed" in c.wrong, c
+
+
+def test_a_client_that_changes_a_resent_event_fails():
+    needs(HAVE_WS, "websockets")
+    from brx_mcp.mc.mock_node import MockNode
+
+    class Rewrites(MockNode):
+        async def _session(self, ws):
+            self.ring = [(seq, dict(ev, dmg=1) if "dmg" in ev else ev) for seq, ev in self.ring]
+            await super()._session(ws)
+
+    passed, checks = _run(lambda url: _mock(url, Rewrites))
+    c = checks["resends the event unchanged"]
+    assert not passed and c.status == "FAIL" and "different body" in c.wrong, c
+
+
+def test_a_death_too_late_to_respawn_asks_for_another_run():
+    passed, checks = _run(_mock, die_after=6.0)
+    bad = {n: c.wrong for n, c in checks.items() if c.status == "FAIL"}
+    assert not bad and not passed and checks["respawns"].status == "RETRY", (bad, checks.get("respawns"))
+
+
+def test_the_trace_hides_names_and_addresses():
+    import socket
+
+    from brx_mcp.mc.device_check import redact
+    lan = ".".join(("192", "0", "2", "7"))      # a documentation address
+    out = json.dumps(redact({"server_name": "my-laptop", "preflight": {"ssid": "home-net"}, "node_key": "k",
+                             "join": {"pub": f"ws://{lan}:8766/ws"}, "x": [f"on {socket.gethostname()}", "127.0.0.1"]}))
+    for secret in ("my-laptop", "home-net", lan, socket.gethostname(), '"k"'):
+        assert secret not in out, (secret, out)
+    assert "127.0.0.1" in out

@@ -7,7 +7,8 @@ check. The guide is docs/build-a-device.md.
 It binds loopback only, unless you ask for the LAN with `--lan`. It uses a throwaway home folder, so it never
 reads or writes ~/.brx-mcp. It never advertises on mDNS (a phone nearby would join it).
 
-Exit codes: 0 every check passed, 1 at least one FAIL, 2 it could not run (missing package, port busy).
+Exit codes: 0 every check passed, 1 at least one FAIL, 2 it could not run (missing package, port busy),
+3 no FAIL but run it again (a death came too late to see the respawn).
 """
 from __future__ import annotations
 
@@ -17,7 +18,9 @@ import contextlib
 import json
 import logging
 import os
+import re
 import shutil
+import socket
 import sys
 import tempfile
 import time
@@ -31,7 +34,7 @@ from .types import STALE_AFTER_MS, app_tier, compatible
 PEER_NODE_ID = "check-peer"
 PEER_GUN = ("Tactix-PEER", "PEER")
 REDACT_KEYS = {"node_key", "secret", "key", "password", "mc_proof", "mc_challenge", "mc_enroll_nonce",
-               "headset_pin", "field_wifi", "chunk"}
+               "headset_pin", "field_wifi", "chunk", "server_name", "ssid", "ssid_name", "bssid", "ip", "hostname"}
 EVENT_KINDS = ("event", "event_batch")
 
 
@@ -48,7 +51,7 @@ FAST = Timing(countdown_s=5, time_limit_s=30, respawn_s=3)
 @dataclass
 class Check:
     name: str
-    status: str          # PASS | FAIL | WARN | SKIP
+    status: str          # PASS | FAIL | WARN | SKIP | RETRY
     wrong: str = ""
     fix: str = ""
 
@@ -57,14 +60,24 @@ class Stop(Exception):
     """A failed check that makes the rest of the run meaningless."""
 
 
+_ADDRESS = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])|\b(?:fe80|f[cd][0-9a-f]{2}):[0-9a-f:%]+", re.I)
+
+
+def scrub_text(text: str) -> str:
+    """Network addresses (not loopback) and this computer's name, removed from one string."""
+    text = _ADDRESS.sub(lambda m: m[0] if m[0].startswith("127.") else "<redacted-address>", text)
+    host = socket.gethostname()
+    return re.sub(re.escape(host), "<redacted-host>", text, flags=re.I) if len(host) > 2 else text
+
+
 def redact(value: Any) -> Any:
-    """A copy of a message with keys, secrets and passwords removed."""
+    """A copy of a message with keys, secrets, passwords, host names, Wi-Fi names and addresses removed."""
     if isinstance(value, dict):
         return {k: "<redacted>" if k in REDACT_KEYS and v not in (None, "") else redact(v)
                 for k, v in value.items()}
     if isinstance(value, list):
         return [redact(v) for v in value]
-    return value
+    return scrub_text(value) if isinstance(value, str) else value
 
 
 def hint_for(err: E.EnvelopeError) -> str:
@@ -147,7 +160,7 @@ class _Tap:
             if not self._peer:
                 rec.errors.append(e)
                 if rec.trace:
-                    rec.out(f"<- (not accepted: {e.reason}: {e.detail}; {len(raw)} bytes)")
+                    rec.out(f"<- (not accepted: {e.reason}: {scrub_text(e.detail)}; {len(raw)} bytes)")
             return True
         body = env["body"]
         if env["kind"] == "hello" and not self._sock:
@@ -198,6 +211,7 @@ class DeviceCheck:
     BAD_HELLO_GRACE_S = 5.0
     SYNC_WAIT_S = 15.0
     RESEND_WAIT_S = 20.0
+    RESPAWN_MARGIN_S = 2
 
     def __init__(self, *, host: str = "127.0.0.1", port: int = 8766, timing: Timing | None = None,
                  wait_s: float = 300.0, death: bool = True, trace: bool = False,
@@ -211,6 +225,8 @@ class DeviceCheck:
         self.advertise_host = advertise_host
         self.rec = Recorder(trace, out)
         self.checks: list[Check] = []
+        self.session: Any = None
+        self.death_cutoff = 0
 
     # ---------------- results ----------------
     def add(self, name: str, ok: bool, wrong: str = "", fix: str = "", *, warn: bool = False) -> bool:
@@ -219,6 +235,10 @@ class DeviceCheck:
         self.checks.append(check)
         self.out(f"  {status}  {name}" + (f"\n        wrong: {check.wrong}\n        do:    {check.fix}" if not ok else ""))
         return ok
+
+    def retry(self, name: str, why: str) -> None:
+        self.checks.append(Check(name, "RETRY", why))
+        self.out(f"  RETRY {name}: {why}")
 
     def skip(self, name: str, why: str) -> None:
         self.checks.append(Check(name, "SKIP", why))
@@ -231,6 +251,11 @@ class DeviceCheck:
     @property
     def failed(self) -> bool:
         return any(c.status == "FAIL" for c in self.checks)
+
+    @property
+    def again(self) -> bool:
+        """No failure, but a check did not get its chance: run again."""
+        return not self.failed and any(c.status == "RETRY" for c in self.checks)
 
     # ---------------- helpers ----------------
     async def _until(self, pred: Callable[[], Any], timeout: float, step: float = 0.05) -> Any:
@@ -309,6 +334,7 @@ class DeviceCheck:
                 await peer.start()
                 await peer.wait_connected(10)
                 await self._check_clock()
+                self.session = session
                 await self._check_config(session, dev["player_id"])
                 await self._check_match(session, dev, other)
             self._check_wire()
@@ -324,7 +350,7 @@ class DeviceCheck:
                 os.environ["BRX_MCP_HOME"] = old_home
             shutil.rmtree(home, ignore_errors=True)
         self._summary()
-        return not self.failed
+        return not self.failed and not self.again
 
     async def _check_hello(self) -> dict:
         def arrived():
@@ -403,12 +429,11 @@ class DeviceCheck:
                      f"ok={body.get('ok')!r}, gun_echo={body.get('gun_echo')!r}, err={body.get('err')!r}.",
                      "After the head, put the gun's own slot-0 $ALCD line in gun_echo and send ok: true.")
         row = next(r for r in session.readiness()["board"] if r["player_id"] == pid)
-        blockers = row["blockers"]
-        self.require("the echo matches the weapon MC sent", not blockers, "; ".join(blockers),
-                     "Write every frame of frames.head in order, and echo the line the gun really sent.")
-        self.add("gun_echo is the slot-0 $ALCD line", str(body.get("gun_echo")).startswith("$ALCD,"),
-                 f"gun_echo {body.get('gun_echo')!r} does not prove the weapon loaded.",
-                 "Send the gun's $ALCD reply for slot 0, not the zeroed $LCD.", warn=True)
+        echo, blockers = row.get("echo"), row["blockers"]
+        self.require("the echo proves the weapon MC sent", echo == "proven" and not blockers,
+                     "; ".join(blockers) or f"MC calls gun_echo {body.get('gun_echo')!r} {echo!r}, not 'proven'.",
+                     "Write every frame of frames.head in order, then send the gun's own slot-0 $ALCD line. "
+                     "A $LCD line, or another slot, proves nothing.")
 
     async def _check_match(self, session: Any, dev: Any, other: Any) -> None:
         pid = dev["player_id"]
@@ -436,6 +461,8 @@ class DeviceCheck:
                  "Compare go_live_t with your clock PLUS the offset from time_res.")
 
         tid = session.team(other["team_id"])["tid"]
+        # a death after this (MC time, ms) leaves no time to see the respawn
+        self.death_cutoff = go + (self.timing.time_limit_s - self.timing.respawn_s - self.RESPAWN_MARGIN_S) * 1000
         end_mono = go_mono + self.timing.time_limit_s
         if self.death:
             await self._check_death(pid, match_id, other, tid, end_mono)
@@ -447,7 +474,8 @@ class DeviceCheck:
     async def _check_death(self, pid: str, match_id: str, other: Any, tid: int, end_mono: float) -> None:
         self.rec.drop_armed = True
         num = other["player_num"]
-        self.out(f"\n  NOW: make your device die once, before the match ends ({end_mono - time.monotonic():.0f} s left).")
+        self.out(f"\n  NOW: make your device die once, within {max(0, (self.death_cutoff - E.now_ms()) / 1000):.0f} s "
+                 "(later leaves no time to respawn).")
         self.out(f"  The other player is player_num {num}, team id {tid}. Use a test button, or a second tagger.\n")
         if self.on_live:
             self.on_live(num, tid)
@@ -460,9 +488,11 @@ class DeviceCheck:
         self.out("  (MC dropped that event on purpose and closed the link. Your device must reconnect and send it again.)")
         dropped_at = time.monotonic()
 
+        def replayed() -> dict[int, dict]:
+            return {seq: b for m, seq, b in self._events() if m.sock != self.rec.drop_sock}
+
         def again() -> bool:
-            seen = {seq for m, seq, _ in self._events() if m.sock != self.rec.drop_sock}
-            return set(dropped) <= seen
+            return set(dropped) <= set(replayed())
 
         resent = await self._until(again, self.RESEND_WAIT_S)
         hellos = [m for m in self._got("hello") if m.at >= dropped_at]
@@ -476,6 +506,21 @@ class DeviceCheck:
         self.require("resends an event MC did not get", bool(resent), why,
                      "Reconnect with the same node_id and the node_key from welcome. Keep every event until "
                      "`ack` names its seq or a higher one, and send the unacked ones again as `event_batch`.")
+
+        def facts(body: dict) -> dict:
+            return {k: v for k, v in body.items() if k != "seq"}
+
+        back = replayed()
+        changed = [seq for seq, body in dropped.items() if facts(back[seq]) != facts(body)]
+        self.require("resends the event unchanged", not changed,
+                     f"seq {changed[:3]} came back with a different body: MC would score the wrong fact.",
+                     "Store each event as you first sent it, and send that again.")
+        node = next(m.env["body"]["node_id"] for m in self._got("hello"))
+        applied = await self._until(lambda: all(self._applied(node, pid, match_id, num, b) for b in back.values()), 5.0)
+        self.require("MC applied the resent event", bool(applied) and hellos[-1].env["body"]["node_id"] == node,
+                     "MC got it again but did not count it.",
+                     "Reconnect with the same node_id, and use the match_id from `start` and your own node_id and "
+                     "player_id in every event.")
 
         def death() -> tuple[Inbound, int, dict] | None:
             return next((x for x in self._events() if x[2]["type"] == "death"), None)
@@ -500,6 +545,17 @@ class DeviceCheck:
                  "Send one hit_taken for each hit that removes health, armour or shield.", warn=True)
         await self._check_respawn(msg, match_id, end_mono)
 
+    def _applied(self, node: str, pid: str, match_id: str, peer_num: int, body: dict) -> bool:
+        """Did MC's scorer count this event for this device's player?"""
+        scorer = self.session.match.scorer
+        if body.get("match_id") != match_id or body.get("node_id") != node or body.get("player_id") != pid:
+            return False
+        if body["type"] == "death":
+            return scorer.stats[pid].deaths > 0
+        if body["type"] == "hit_taken" and body.get("shooter_num") == peer_num:
+            return any(v == pid and dmg == body.get("dmg") for _, _, v, dmg in scorer.hits_log)
+        return True
+
     async def _check_respawn(self, death: Inbound, match_id: str, end_mono: float) -> None:
         delay = self.timing.respawn_s
         died_t = next(b["t"] for _, _, b in self._events() if b["type"] == "death")
@@ -510,6 +566,9 @@ class DeviceCheck:
 
         wait = min(max(1.0, death.at + delay + 10.0 - time.monotonic()), max(1.0, end_mono - time.monotonic()))
         body = await self._until(respawn, wait)
+        if body is None and died_t > self.death_cutoff:
+            self.retry("respawns", "you died too late to see a respawn. Run the check again and die sooner.")
+            return
         if not self.add("respawns", body is not None, f"no `respawn` event within {wait:.0f} s of the death.",
                         f"Respawn respawn.delay_s ({delay} s) after the death, then send a `respawn` event."):
             return
@@ -527,13 +586,13 @@ class DeviceCheck:
         name = "ends the match itself at the time limit"
         if got is None:
             self.add(name, False, "it still said live after the time limit." + self._bad_input(),
-                     "At go_live_t + time_limit_s write frames.end and send arm_state kitted. Do not wait for MC.")
+                     "At go_live_t + time_limit_s * 1000 write frames.end and send arm_state kitted. Do not wait for MC.")
             return
         early = end_mono - got.at
         mc_ended = [at for at, e in self.rec.outbound if e["kind"] == "control" and e["body"].get("cmd") == "end"]
         if early > 1.0:
             self.add(name, False, f"it left live {early:.0f} s before the time limit.",
-                     "End at go_live_t + time_limit_s, on MC's clock.")
+                     "End at go_live_t + time_limit_s * 1000, on MC's clock.")
         else:
             self.add(name, not mc_ended or got.at < mc_ended[0], "it ended only after MC sent `control` end.",
                      "Run your own timer: a player out of Wi-Fi range hears nothing from MC.")
@@ -566,7 +625,7 @@ class DeviceCheck:
             big = sorted(self.rec.sizes.items(), key=lambda kv: -kv[1])[:4]
             self.out("\n  Largest messages your device was sent: " + ", ".join(f"{k} {v} bytes" for k, v in big))
         self.out(f"\n  {n['PASS']} passed, {n['FAIL']} failed, {n['WARN']} warnings, {n['SKIP']} skipped.")
-        self.out("  RESULT: " + ("FAIL" if self.failed else "PASS"))
+        self.out("  RESULT: " + ("FAIL" if self.failed else "RUN AGAIN" if self.again else "PASS"))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -599,7 +658,9 @@ def main(argv: list[str] | None = None) -> int:
     check = DeviceCheck(host=host, port=args.port, advertise_host=advertise, wait_s=args.wait,
                         timing=FAST if args.fast else Timing(), death=not args.no_death, trace=args.trace)
     try:
-        return 0 if asyncio.run(check.run()) else 1
+        if asyncio.run(check.run()):
+            return 0
+        return 3 if check.again else 1
     except OSError as e:
         print(f"Could not listen on port {args.port} ({e}). Stop the other program, or use --port.", file=sys.stderr)
         return 2
