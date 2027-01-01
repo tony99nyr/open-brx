@@ -10,6 +10,13 @@ export const HISTORY_MAX = 50;
 /** The one owner of the stored finished-match list (app.js reads and writes it). */
 export const HISTORY_KEY = 'brx.history';
 
+/** p124: where the finished-match list is saved. A `?demo` run saves nothing, as the engine under `?demo` does.
+ *  @param {string} search the page's query @param {{setItem(k:string, v:string):void}|null} storage */
+export function historyStorage(search, storage) { return new URLSearchParams(search).has('demo') ? null : storage; }
+
+/** @param {{setItem(k:string, v:string):void}|null} storage @param {Array} history */
+export function saveHistory(storage, history) { if (storage) storage.setItem(HISTORY_KEY, JSON.stringify(history)); }
+
 /** Write a finished match down: push the entry (tagged with its MC session) and apply the HISTORY_MAX cap.
  *  Mutates and returns `history`. app.js keeps only the storage write. */
 export function appendEntry(history, g, session) {
