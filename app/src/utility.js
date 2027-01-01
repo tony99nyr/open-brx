@@ -362,6 +362,10 @@ function endFollowed(game, at) {
   point.endOwn(follower.endAt ?? at, follower.endExact);   // as the next step would: the restored point keeps no spans
   saveControl();
 }
+/** p126: how far one match's go-live can move between two `station_config`s. Both are `now + starts_in_ms`, so they differ
+ *  only by delivery delay (well under a second on the field LAN; a socket stalled longer is dropped by the heartbeat) and
+ *  station clock steps. Two matches' go-lives are at least a match and a countdown apart. */
+const GO_SAME_MS = 5000;
 /** F386 phone twin (A68, the Stick's `station_link.h`): a hill counts only between MC's go-live and its deadline. A START
  *  in the countdown (`starts_in_ms > 0`) wipes whatever a lobby counted and makes the point wait; a LIVE re-send (start
  *  already past) leaves it alone. `ends_in_ms` sets the whistle, 0 = now; a config with no timing (a lobby or an abort
@@ -378,8 +382,19 @@ function applyHillClock(cfg, now, sameStation = true) {
   // reach for its countdown). One that went live before that end is the ENDED match sent again.
   const passed = settings.hillEndsAt != null && now >= settings.hillEndsAt ? settings.hillEndsAt : null;
   const endedAt = !sameStation ? null : follower.follows ? follower.endedAt(settings.game) : passed;
-  const running = cfg.starts_in_ms != null && cfg.starts_in_ms < 0 && cfg.ends_in_ms !== 0;
-  const newMatch = running && endedAt != null && now + cfg.starts_in_ms > endedAt;
+  // The go-live identifies a match (the config has no match id): a later one on the same byte is another match. With no
+  // go-live to compare, one that went live after the end here is.
+  if (!sameStation) settings.hillGo = null;
+  const go = cfg.starts_in_ms != null && cfg.ends_in_ms !== 0 ? now + cfg.starts_in_ms : null;
+  const known = settings.hillGo?.game === settings.game ? settings.hillGo.at : null;
+  const running = go != null && cfg.starts_in_ms < 0;
+  // A start of exactly 0 names no go-live (an adopted match), and an adopted match's guess comes with no deadline: a
+  // running point is dropped only for a deadline or an end. A following hill that first heard this byte after `go` holds
+  // only this match's tally.
+  const begunSince = follower.follows && follower.current === settings.game && !follower.ended && follower.games.get(settings.game)?.since > go - GO_SAME_MS;
+  const newMatch = known == null ? running && endedAt != null && go > endedAt
+    : go != null && cfg.starts_in_ms !== 0 && go > known + GO_SAME_MS && (cfg.ends_in_ms > 0 || endedAt != null) && !begunSince;
+  if (go != null && (known == null || cfg.starts_in_ms > 0 || newMatch)) settings.hillGo = { game: settings.game, at: go };
   const endedRepeat = running && !newMatch && passed != null && sameStation && !follower.follows;
   // A whistle that passed before any tick stepped to it is settled first: the last stretch up to it is the match's.
   if (wasFrozen) settleWhistle(now);
@@ -388,7 +403,8 @@ function applyHillClock(cfg, now, sameStation = true) {
     const counted = point.owner !== STATION_TEAM_ANY || point.progress > 0 || Object.keys(point.holdMs).length > 0;
     if (((cfg.starts_in_ms > 0 && counting) || newMatch) && counted && !follower.follows) resetPoint('MC START: the lobby and the countdown score nothing');   // F658: following, the live bit is the window
     settings.hillStartsAt = now + cfg.starts_in_ms;
-    if (cfg.starts_in_ms > 0 || newMatch) follower.restartEnded(settings.game, point, now);   // a new match on a reused byte
+    if (newMatch) follower.endByMc(settings.game, now);   // a following hill that missed the last END still holds that match
+    if (cfg.starts_in_ms > 0 || newMatch) { follower.restartEnded(settings.game, point, now); saveControl(); }   // a new match on a reused byte; saved at once
     if (cfg.starts_in_ms > 0 && !follower.follows) { point.at = null; _hillWaited = true; }   // anchor at go-live even if no tick runs before it (F658: not while following)
   } else if (cfg.ends_in_ms !== 0) settings.hillStartsAt = null;
   // A deadline is MC's word for this arming: ends_in_ms absent clears it (an untimed match, an abort), as the Stick's
@@ -848,6 +864,7 @@ function applyStationUpdate(body) {
 let _takenFailAt = 0;
 function flushTaken() {
   if (!pu.unsent.length || !transport || transport.state !== 'bound' || stationNow() - _takenFailAt < 5000) return false;
+  const dropped = pu.keepSession(transport.sessionId);   // a take from another MC session is not this MC's to hear
   const n = pu.drain(b => {
     try { if (transport.report('station_action', { ...b, t: transport.syncedNow() - (stationNow() - b.t) })) return true; }
     catch (err) { log('station_action refused: ' + (err && err.message || err), 'le'); }
@@ -856,6 +873,8 @@ function flushTaken() {
   if (n) log(`MC told: ${n} item${n === 1 ? '' : 's'} taken`, 'li');
   return n > 0 || dropped > 0;
 }
+/** The session of the MC that last welcomed this phone (the transport saves it), so it outlives a restart. */
+const mcSession = () => { try { return localStorage.getItem(`${KEY_PREFIX}.session_id`); } catch (_) { return null; } };
 /** One step: the self-spawn, then the claims. The station, not the phones, decides who took the item. */
 function powerupTick(now) {
   if (!pu.item) return;
@@ -864,17 +883,15 @@ function powerupTick(now) {
   if (switched) {
     log(switched.kept ? `follows game ${switched.to} (MC's schedule kept)` : `follows game ${switched.to}${switched.from != null && switched.from !== switched.to ? ` (was ${switched.from})` : ''}: ${pu.item.name} spawns in ${Math.round(Math.max(0, pu.nextAt - now) / 1000)} s`, 'lk');
     savePowerup();
-  const dropped = pu.keepSession(transport.sessionId);   // a take from another MC session is not this MC's to hear
     if (settings.live && advertising) startAdvert();   // the game byte changed: a republish, not a wait for the countdown
   }
+  pu.mcSession = mcSession();
   let { changed, events } = pu.tick(presence.players(), now);
   for (const e of events) {
     // a burst with no word: the ring, AVAILABLE / TAKEN already say what changed. No screen names the taker (F425)
     if (e.type === 'spawned') { log(`${pu.item.name} SPAWNED`, 'lk'); flash(null, 'item'); }
     else if (e.type === 'taken') {
       log(`${pu.item.name} TAKEN by player ${e.player_num}`, 'lk'); flash(null, 'item');
-/** The session of the MC that last welcomed this phone (the transport saves it), so it outlives a restart. */
-const mcSession = () => { try { return localStorage.getItem(`${KEY_PREFIX}.session_id`); } catch (_) { return null; } };
     }
   }
   if (flushTaken()) changed = true;   // polish M1: queued, so a report lost to a dead link goes out on re-bind
@@ -885,7 +902,6 @@ const mcSession = () => { try { return localStorage.getItem(`${KEY_PREFIX}.sessi
   if (why) startAdvert(why === 'progress');   // the countdown ticking down is a quiet re-key; taken / available is logged
 }
 
-  pu.mcSession = mcSession();
 // ---------- kind 5: the control point ----------
 /** F598 (1): the last step to a whistle that passed since the point's last step, on presence aged to the whistle, not
  *  to now. A player heard just before it counts; one who left during a throttled gap does not; after a deep sleep across
