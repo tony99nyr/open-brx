@@ -19,13 +19,12 @@ The build is release-signed by Open BRX but does not come from the Play Store, s
 
 ## iOS
 
-The iPhone app is in open beta on TestFlight, Apple's app for test versions. Anyone with the link can join. It needs iOS 16.2 or later.
+The iPhone app is on the App Store. It is free, and it needs iOS 16.2 or later.
 
-1. Install TestFlight from the App Store.
-2. Open the [Open BRX beta link](https://testflight.apple.com/join/4GXnNHGY) on the iPhone, and tap Install.
-3. Open the app, and allow Bluetooth and Local Network when it asks.
+1. Open [Open BRX Laser Tag on the App Store](https://apps.apple.com/app/id6852550175) on the iPhone, and tap Get.
+2. Open the app, and allow Bluetooth and Local Network when it asks.
 
-The App Store version is still in review with Apple. Until it is out, TestFlight is the way to get the app.
+Do you want to try new versions first? Join the [open beta on TestFlight](https://testflight.apple.com/join/4GXnNHGY), Apple's app for test versions.
 
 You can also build the app from source with Xcode on a Mac. The steps are in the repository's [`app/README.md`](https://github.com/tony99nyr/open-brx/blob/main/app/README.md), section *To build for iOS*.
 
