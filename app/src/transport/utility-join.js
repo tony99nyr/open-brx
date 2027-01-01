@@ -20,7 +20,7 @@ import { sweepPlan, sweepForMc, sweepLogger, subnetOf, HOSTS_PER_SUBNET } from '
 /** @typedef {{url:string, join:boolean, pub:string|null, secret:string|null, note:string|null}} TypedMc  `join`: a join code, so pub/secret replace the held ones (null clears), as the HUD's onSetUrl does */
 /** @typedef {{isBound: () => boolean, operatorUrl: () => boolean, connect: (url:string, options:{trusted:false}) => void,
  *   log?: (msg:string, cls?:string) => void, wsFactory?: (url:string) => DiscoverWebSocket, getLocalIp?: () => Promise<string|null>,
- *   isOnline?: () => boolean, timers?: DiscoverTimers, firstDelayMs?: number, everyMs?: number,
+ *   isOnline?: () => boolean, timers?: DiscoverTimers, firstDelayMs?: number, everyMs?: number, ownOnly?: boolean,
  *   sweep?: (options:SweepOptions) => Promise<string|null>, sweepOptions?: SweepOptions}} UtilitySweepOptions */
 
 /** First sweep this long after discovery starts, if mDNS has not bound the phone by then. */
@@ -58,12 +58,13 @@ export function resolveTypedMc(text) {
  * starts `everyMs` later. With one, each round is the own /24 and half of one guessed /24, and the next starts
  * UTILITY_SWEEP_GAP_MS later. It ends for good
  * once the phone is bound or the operator types or scans a URL, and a round in flight ends at the next batch.
+ * `ownOnly` (p118, the player screen): each round is the own /24 alone, `everyMs` apart, and none without an address.
  * @param {UtilitySweepOptions} o
  * @returns {{stop(): void, readonly stopped: boolean, readonly rounds: number}}
  */
 export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {}, wsFactory, getLocalIp = async () => null,
                                     isOnline = () => true, timers = globalThis, firstDelayMs = UTILITY_SWEEP_FIRST_MS,
-                                    everyMs = UTILITY_SWEEP_EVERY_MS, sweep = sweepForMc, sweepOptions = {} }) {
+                                    everyMs = UTILITY_SWEEP_EVERY_MS, ownOnly = false, sweep = sweepForMc, sweepOptions = {} }) {
   let stopped = false, rounds = 0, guess = 0;
   /** @type {unknown} */ let timer = null;
   const done = () => stopped || isBound() || operatorUrl();
@@ -76,15 +77,17 @@ export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {
   const round = async () => {
     if (done()) { stop(); return; }
     if (!isOnline()) { schedule(everyMs); return; }   // no network, no sweep this round
-    rounds++;
     /** @type {string|null} */ let localIp = null;
     try { localIp = await getLocalIp(); } catch (_) { /* ignore */ }
+    if (ownOnly && !subnetOf(localIp)) { schedule(everyMs); return; }
+    rounds++;
     const plan = sweepPlan({ localIp });              // never a remembered url: that swept yesterday's subnet (F139)
     const own = subnetOf(localIp);
     const half = Math.ceil((sweepOptions.hosts || HOSTS_PER_SUBNET) / 2);
     const others = plan.subnets.filter(sn => sn !== own);
     /** @type {{subnets:string[], from?:number, hosts?:number}[]} */ let legs = [{ subnets: plan.subnets }];
-    if (own && others.length) {
+    if (ownOnly && own) legs = [{ subnets: [own] }];
+    else if (own && others.length) {
       const sn = others[Math.floor(guess / 2) % others.length];
       const [from, hosts] = guess % 2 ? [half + 1, sweepOptions.hosts || HOSTS_PER_SUBNET] : [1, half];
       guess++;
@@ -101,10 +104,10 @@ export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {
     } catch (e) { log('MC sweep: ' + (e instanceof Error ? e.message : String(e)), 'le'); }
     if (done()) { stop(); return; }
     if (found) {
-      log(`MISSION CONTROL FOUND BY SWEEP — CONNECTING ${found}`, 'lk');
+      log(`MISSION CONTROL FOUND BY SWEEP — ${ownOnly ? 'AT' : 'CONNECTING'} ${found}`, 'lk');
       connect(found, { trusted: false });
     } else log('sweep found no Mission Control — QR/manual join', 'li');
-    schedule(own ? UTILITY_SWEEP_GAP_MS : everyMs);   // a hit that does not bind is skipped, so go on soon
+    schedule(own && !ownOnly ? UTILITY_SWEEP_GAP_MS : everyMs);   // a hit that does not bind is skipped, so go on soon
   };
   schedule(firstDelayMs);
   return { stop, get stopped() { return stopped; }, get rounds() { return rounds; } };

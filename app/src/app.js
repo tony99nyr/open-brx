@@ -454,6 +454,7 @@ function connectMc(rawUrl, remember = true, join = {}) {
     // successful bind nothing could rescue us again — exactly the case where MC restarts on a new IP
     // mid-match (review 2026-09-01).
     else if (!assistTimer) assistTimer = setTimeout(() => { assistTimer = null; if (!transport || transport.state !== 'bound') sweepForMc().catch(() => {}); }, 15000);
+    if (s !== 'bound') { watchOwnSubnet(); }   // p118
     engine.setWsState(s, transport.rejected);
     log(s === 'rejected' ? `MC REFUSED: ${transport.rejected && transport.rejected.reason} (${transport.rejected && transport.rejected.code})` : `MC link ${s}`, s === 'bound' ? 'lk' : s === 'rejected' ? 'le' : 'li');
   });
@@ -1097,6 +1098,16 @@ async function runConnectSync() {
   } finally { _csRunning = false; }
 }
 
+/** p118: while unbound, look on the phone's own /24 again, at a slow pace and never in a match (mclink.js). */
+function watchOwnSubnet() {
+  const inMatch = () => engine.phase === 'armed' || engine.phase === 'live';
+  mcLink.watchOwnSubnet({ isBound: () => !!(transport && transport.state === 'bound'),
+    isIdle: () => !inMatch() && !picking,
+    isOnline: () => _wifiHeld || !(typeof navigator !== 'undefined' && navigator.onLine === false),
+    getNetworkStatus: async () => (await nativeWifiInfo()) || (plugins.network ? plugins.network.getStatus() : null),
+    wsFactory, isPaused: () => (picking && 'gun connect') || (inMatch() && 'match'), log, onFound: suggestMc });
+}
+
 async function sweepForMc() {
   await mcLink.runSweep({ isBound: () => !!(transport && transport.state === 'bound'),
     // F696: a field Wi-Fi has no internet, and a WebView may then say offline: a held Wi-Fi still counts for a LAN sweep
@@ -1219,6 +1230,7 @@ async function sweepForMc() {
     }
     lockLandscape();
     startDiscovery();
+    watchOwnSubnet();   // p118
     setInterval(() => { offers.check().catch(() => {}); }, OFFER_CHECK_MS);   // p143; not under ?demo, whose rows are staged
     if (!settings.mcUrl) setTimeout(() => { sweepForMc().catch(() => {}); }, 5000);   // fallback only when NO explicit target (typed/QR wins)
     setTimeout(() => {   // a REMEMBERED url that keeps failing must not disable discovery forever (polish-loop)
