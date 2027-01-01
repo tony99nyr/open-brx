@@ -555,6 +555,13 @@ export class HillFollower {
     const e = this.games.get(game);
     if (e) { e.snap = null; e.since = now; }
   }
+  /** When `game` ended here, or null (it has not, or the hill does not know it). A game the hill switched away from ended
+   *  no earlier than it was last heard. */
+  endedAt(game) {
+    if (!this.follows || !game) return null;
+    const heardAt = this.games.get(game)?.heardAt ?? null;
+    return game !== this.current ? heardAt : this.ended ? this.endAt ?? heardAt : null;
+  }
   /** A88: the tallies the hill advertises: the current game, then its most recently heard other game (a game it switched
    *  away from, so one that ended here) when heard within `staleMs`. `{ game, final, ownMs }` each. */
   tallies(point, now) {

@@ -366,22 +366,29 @@ function applyHillClock(cfg, now, sameStation = true) {
   // the whistle has not stepped to it yet, and an END followed by a lobby config can arrive before any tick.
   const frozenAtWhistle = () => settings.hillEndsAt != null && Math.max(now, point.at ?? -Infinity) >= settings.hillEndsAt;
   const wasFrozen = frozenAtWhistle();
+  // p126: a match that went live after this byte's game ended here is a new one on a reused byte (the hill was out of
+  // reach for its countdown). One that went live before that end is the ENDED match sent again.
+  const passed = settings.hillEndsAt != null && now >= settings.hillEndsAt ? settings.hillEndsAt : null;
+  const endedAt = !sameStation ? null : follower.follows ? follower.endedAt(settings.game) : passed;
+  const running = cfg.starts_in_ms != null && cfg.starts_in_ms < 0 && cfg.ends_in_ms !== 0;
+  const newMatch = running && endedAt != null && now + cfg.starts_in_ms > endedAt;
+  const endedRepeat = running && !newMatch && passed != null && sameStation && !follower.follows;
   // A whistle that passed before any tick stepped to it is settled first: the last stretch up to it is the match's.
   if (wasFrozen) settleWhistle(now);
   if (cfg.starts_in_ms != null) {
     const counting = settings.hillStartsAt == null || now >= settings.hillStartsAt;
     const counted = point.owner !== STATION_TEAM_ANY || point.progress > 0 || Object.keys(point.holdMs).length > 0;
-    if (cfg.starts_in_ms > 0 && counting && counted && !follower.follows) resetPoint('MC START: the lobby and the countdown score nothing');   // F658: following, the live bit is the window
+    if (((cfg.starts_in_ms > 0 && counting) || newMatch) && counted && !follower.follows) resetPoint('MC START: the lobby and the countdown score nothing');   // F658: following, the live bit is the window
     settings.hillStartsAt = now + cfg.starts_in_ms;
-    if (cfg.starts_in_ms > 0) follower.restartEnded(settings.game, point, now);   // a new match on a reused byte
+    if (cfg.starts_in_ms > 0 || newMatch) follower.restartEnded(settings.game, point, now);   // a new match on a reused byte
     if (cfg.starts_in_ms > 0 && !follower.follows) { point.at = null; _hillWaited = true; }   // anchor at go-live even if no tick runs before it (F658: not while following)
   } else if (cfg.ends_in_ms !== 0) settings.hillStartsAt = null;
   // A deadline is MC's word for this arming: ends_in_ms absent clears it (an untimed match, an abort), as the Stick's
   // `deadline_known_` does. An END (0) never moves a whistle that has already passed: the recap delay is not possession.
   // Milestone review: a re-send whose start is already past and which names no deadline (F568's adopted LIVE match: MC
   // trusts no time limit) keeps the deadline the original START gave, or the hill counts past its whistle until END.
-  const liveResend = cfg.starts_in_ms != null && cfg.starts_in_ms <= 0 && sameStation;   // as the Stick: the same point only
-  if (cfg.ends_in_ms > 0) settings.hillEndsAt = now + cfg.ends_in_ms;
+  const liveResend = cfg.starts_in_ms != null && cfg.starts_in_ms <= 0 && sameStation && !newMatch;   // as the Stick: the same point only
+  if (cfg.ends_in_ms > 0) { if (!endedRepeat) settings.hillEndsAt = now + cfg.ends_in_ms; }
   // F677 (the Stick's F674 rule, station_link.h): an END ends at the earliest of a passed deadline, MC's whistle when the END
   // names how long ago it was (`end_age_ms`: a late END, or one that sat in a queue), and receipt.
   else if (cfg.ends_in_ms === 0) settings.hillEndsAt = Math.min(settings.hillEndsAt ?? now, now, cfg.end_age_ms >= 0 ? now - cfg.end_age_ms : now);

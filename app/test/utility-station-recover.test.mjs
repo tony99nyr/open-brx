@@ -45,3 +45,44 @@ test('p122: a queued TAKEN report goes out as soon as MC binds again', async () 
   await until(() => api.pu.unsent.length === 0, 'the TAKEN report left the queue');
   assert.ok(JSON.stringify(sent).includes('station_action'), 'MC was told');
 });
+
+const RED = 0, BLUE = 1, hill = { kind: 'control', team: 255 };
+const advert = p => [encodeUuid({ role: 'player', id: p.id, team: p.team, state: 1 | (p.live ? 128 : 0), game: p.game, scopeKinds: 1, scope: 1 << p.station })];
+/** `ms` of 250 ms ticks with every player in `players` heard strongly on each one. */
+function stand(ms, players) {
+  for (let k = 0; k < ms; k += 250) { T += 250; for (const p of players) api.onSighting(advert(p), -50, T); api.tick(); }
+}
+const over = () => { api.render(); return elFor('cpct').textContent === 'MATCH OVER'; };
+
+test('p126: a following hill back after the countdown leaves MATCH OVER for a new match on the same byte', async () => {
+  const red = { id: 1, team: RED, game: 30, live: true, station: 4 };
+  await api.applyStationConfig({ ...hill, id: 4, game: 30, starts_in_ms: 0, ends_in_ms: 600_000 });
+  stand(20_000, [red]);
+  await api.applyStationConfig({ ...hill, id: 4, game: 30, ends_in_ms: 0 });
+  assert.equal(over(), true, 'CONTROL: MC ended the match');
+  T += 2_000;
+  await api.applyStationConfig({ ...hill, id: 4, game: 30, starts_in_ms: -12_000, ends_in_ms: 588_000 });   // the ENDED match, late
+  assert.equal(over(), true, 'a repeat of the ended match does not reopen it');
+  T += 60_000;   // out of Wi-Fi: MC resets, reuses byte 30, and its countdown is past before the hill is back
+  await api.applyStationConfig({ ...hill, id: 4, game: 30, starts_in_ms: -5_000, ends_in_ms: 595_000 });
+  assert.equal(over(), false, 'the running match leaves MATCH OVER');
+  assert.equal(api.point.owner, 255, 'and starts neutral');
+  stand(5_000, [{ ...red, team: BLUE }]);
+  assert.equal(api.point.capturing, BLUE);
+});
+
+test('p126: the same for an untimed new match, and for a hill that MC armed', async () => {
+  const red = { id: 1, team: RED, game: 31, live: false, station: 5 };
+  await api.applyStationConfig({ ...hill, id: 5, game: 31, starts_in_ms: 0 });
+  stand(20_000, [red]);
+  assert.equal(api.point.owner, RED, 'CONTROL: red holds the hill');
+  await api.applyStationConfig({ ...hill, id: 5, game: 31, ends_in_ms: 0 });
+  await api.applyStationConfig({ ...hill, id: 5, game: 31, starts_in_ms: -30_000 });   // the ENDED match again, untimed
+  assert.equal(over(), true, 'a repeat of the ended match does not reopen it');
+  await api.applyStationConfig({ ...hill, id: 5, game: 31, starts_in_ms: -30_000, ends_in_ms: 600_000 });
+  assert.equal(over(), true, 'nor does one that names a deadline');
+  T += 60_000;
+  await api.applyStationConfig({ ...hill, id: 5, game: 31, starts_in_ms: -5_000 });
+  assert.equal(over(), false, 'the running match leaves MATCH OVER');
+  assert.equal(api.point.owner, 255, 'and starts neutral');
+});
