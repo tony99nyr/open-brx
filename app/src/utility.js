@@ -499,7 +499,9 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret, swept = fal
   candidate.onState(s => { const was = mcState; mcState = s; if (s === 'bound') { _wasLinked = true; _mcNotice = ''; }
     if (s === 'bound') { clearTimeout(_namedTimer); _namedTimer = null; _namedSearch = false; sweepSkipped.clear(); }   // F729
     else if (was === 'bound') waitForNamed();
-    if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock if (s === 'bound' && flushTaken()) savePowerup();
+    if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock
+    // polish M1: send queued TAKEN reports on the bind, before MC's next station_config can clear them (a tick flushes only a powerup station)
+    if (s === 'bound' && flushTaken()) savePowerup();
     // a discovered MC that drops (a restart on a new IP) is searched for again, not left to mDNS alone
     if (was === 'bound' && s !== 'bound' && settings.mc_auto && isNative()) setTimeout(startUtilityLanSweep, 0); log(`MC ${s}${transport.rejected ? ' — ' + transport.rejected.reason : ''}`, s === 'bound' ? 'lk' : 'li'); render(); });
   });
