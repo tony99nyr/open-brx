@@ -16,7 +16,7 @@ except ImportError:
     HAVE_WS = False
 
 
-def _run(make_client, *, die_after=0.0, **waits):
+def _run(make_client, *, die_at=0.0, **waits):
     """One check against one client. Returns (passed, {name: Check})."""
     needs(HAVE_WS, "websockets")
     from brx_mcp.mc import device_check as dc
@@ -33,7 +33,8 @@ def _run(make_client, *, die_after=0.0, **waits):
                 node = client["node"]
                 while not node.alive:
                     await asyncio.sleep(0.02)
-                await asyncio.sleep(die_after)     # the simulated player's own delay
+                while node.synced_now() < node.go_live_t + die_at * 1000:    # die_at: seconds after go-live
+                    await asyncio.sleep(0.02)
                 node.take_hit(num, tid, dmg=500)
                 await asyncio.sleep(check.timing.respawn_s)
                 node.respawn()
@@ -145,7 +146,7 @@ def test_a_client_that_changes_a_resent_event_fails():
 
 
 def test_a_death_too_late_to_respawn_asks_for_another_run():
-    passed, checks = _run(_mock, die_after=6.0)
+    passed, checks = _run(_mock, die_at=9.0)         # in the last second, and the first event of the match
     bad = {n: c.wrong for n, c in checks.items() if c.status == "FAIL"}
     assert not bad and not passed and checks["respawns"].status == "RETRY", (bad, checks.get("respawns"))
 
@@ -155,8 +156,9 @@ def test_the_trace_hides_names_and_addresses():
 
     from brx_mcp.mc.device_check import redact
     lan = ".".join(("192", "0", "2", "7"))      # a documentation address
+    v6 = "2001:db8::7"
     out = json.dumps(redact({"server_name": "my-laptop", "preflight": {"ssid": "home-net"}, "node_key": "k",
-                             "join": {"pub": f"ws://{lan}:8766/ws"}, "x": [f"on {socket.gethostname()}", "127.0.0.1"]}))
-    for secret in ("my-laptop", "home-net", lan, socket.gethostname(), '"k"'):
+                             "join": {"pub": f"ws://{lan}:8766/ws"}, "x": [f"on {socket.gethostname()}", f"at [{v6}]:80.", "addr:fe80::1%eth0", "at 12:30:05"]}))
+    for secret in ("my-laptop", "home-net", lan, v6, "fe80", socket.gethostname(), '"k"'):
         assert secret not in out, (secret, out)
-    assert "127.0.0.1" in out
+    assert "12:30:05" in out
