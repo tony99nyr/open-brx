@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import ipaddress
 import json
 import logging
 import os
@@ -60,12 +61,24 @@ class Stop(Exception):
     """A failed check that makes the rest of the run meaningless."""
 
 
-_ADDRESS = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])|\b(?:fe80|f[cd][0-9a-f]{2}):[0-9a-f:%]+", re.I)
+# anything that could be an address; `ipaddress` decides
+_ADDRESS = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])|[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:.]*(?:%\w+)?")
+
+
+def _hide_address(m: re.Match) -> str:
+    text = m[0].rstrip(".")
+    if text.startswith(":") and not text.startswith("::"):
+        text = text[1:]
+    try:
+        ipaddress.ip_address(text.split("%")[0])
+    except ValueError:
+        return m[0]
+    return m[0].replace(text, "<redacted-address>")
 
 
 def scrub_text(text: str) -> str:
-    """Network addresses (not loopback) and this computer's name, removed from one string."""
-    text = _ADDRESS.sub(lambda m: m[0] if m[0].startswith("127.") else "<redacted-address>", text)
+    """Every IP address and this computer's name, removed from one string."""
+    text = _ADDRESS.sub(_hide_address, text)
     host = socket.gethostname()
     return re.sub(re.escape(host), "<redacted-host>", text, flags=re.I) if len(host) > 2 else text
 
@@ -472,6 +485,14 @@ class DeviceCheck:
         await self._check_end(first.at, end_mono)
 
     async def _check_death(self, pid: str, match_id: str, other: Any, tid: int, end_mono: float) -> None:
+        scorer, outcomes = self.session.match.scorer, {}     # MC's own verdict for each (node_id, seq)
+        ingest = scorer.ingest
+
+        def noting(node_id: str, ev: Any, t_recv: int, **kw: Any) -> str:
+            result = ingest(node_id, ev, t_recv, **kw)
+            outcomes.setdefault((node_id, kw.get("seq")), result)
+            return result
+        scorer.ingest = noting
         self.rec.drop_armed = True
         num = other["player_num"]
         self.out(f"\n  NOW: make your device die once, within {max(0, (self.death_cutoff - E.now_ms()) / 1000):.0f} s "
@@ -480,24 +501,26 @@ class DeviceCheck:
         if self.on_live:
             self.on_live(num, tid)
 
-        left = max(1.0, end_mono - time.monotonic() - 2.0)
+        left = max(1.0, end_mono - time.monotonic() + 2.0)   # through the whistle: a late death is still an event
         if not await self._until(lambda: self.rec.dropped, left):
             self.require("sends a death event", False, "no `event` arrived during the match." + self._bad_input(),
                          'Send {"kind":"event","seq":n,...,"body":{"type":"death",...}} when the gun reports 0 health.')
         dropped = dict(self.rec.dropped)
         self.out("  (MC dropped that event on purpose and closed the link. Your device must reconnect and send it again.)")
-        dropped_at = time.monotonic()
+        # the link that was dropped, and the node on it
+        node = next(m.env["body"]["node_id"] for m in self._got("hello") if m.sock == self.rec.drop_sock)
+
+        def new_socks() -> set[int]:
+            return {m.sock for m in self._got("hello")
+                    if m.sock > (self.rec.drop_sock or 0) and m.env["body"]["node_id"] == node}
 
         def replayed() -> dict[int, dict]:
-            return {seq: b for m, seq, b in self._events() if m.sock != self.rec.drop_sock}
+            socks = new_socks()
+            return {seq: b for m, seq, b in self._events() if m.sock in socks}
 
-        def again() -> bool:
-            return set(dropped) <= set(replayed())
-
-        resent = await self._until(again, self.RESEND_WAIT_S)
-        hellos = [m for m in self._got("hello") if m.at >= dropped_at]
-        if not hellos:
-            why = f"the device did not reconnect within {self.RESEND_WAIT_S:.0f} s."
+        resent = await self._until(lambda: set(dropped) <= set(replayed()), self.RESEND_WAIT_S)
+        if not new_socks():
+            why = f"the device did not reconnect with the same node_id within {self.RESEND_WAIT_S:.0f} s."
             if any(code == 4003 for code, _ in self.rec.closes):
                 why = "MC closed the new socket with 4003: the hello did not carry your node_key."
         else:
@@ -515,17 +538,18 @@ class DeviceCheck:
         self.require("resends the event unchanged", not changed,
                      f"seq {changed[:3]} came back with a different body: MC would score the wrong fact.",
                      "Store each event as you first sent it, and send that again.")
-        node = next(m.env["body"]["node_id"] for m in self._got("hello"))
-        applied = await self._until(lambda: all(self._applied(node, pid, match_id, num, b) for b in back.values()), 5.0)
-        self.require("MC applied the resent event", bool(applied) and hellos[-1].env["body"]["node_id"] == node,
-                     "MC got it again but did not count it.",
-                     "Reconnect with the same node_id, and use the match_id from `start` and your own node_id and "
-                     "player_id in every event.")
+        def verdicts() -> list[str | None]:
+            return [outcomes.get((node, seq)) for seq in dropped]
+
+        await self._until(lambda: None not in verdicts(), 5.0)
+        self.require("MC applied the resent event", all(v in ("scored", "post_end") for v in verdicts()),
+                     f"MC's verdict for seq {sorted(dropped)} was {verdicts()}: it did not count it.",
+                     "Use the match_id from `start` and your own node_id and player_id in every event.")
 
         def death() -> tuple[Inbound, int, dict] | None:
             return next((x for x in self._events() if x[2]["type"] == "death"), None)
 
-        got = await self._until(death, max(1.0, end_mono - time.monotonic() - 1.0))
+        got = await self._until(death, max(1.0, end_mono - time.monotonic() + 2.0))
         self.require("sends a death event", got is not None, "no death arrived during the match." + self._bad_input(),
                      "Send `death` when the gun reports 0 health.")
         assert got is not None
@@ -544,17 +568,6 @@ class DeviceCheck:
                  "no hit_taken arrived, so assists and accuracy are empty.",
                  "Send one hit_taken for each hit that removes health, armour or shield.", warn=True)
         await self._check_respawn(msg, match_id, end_mono)
-
-    def _applied(self, node: str, pid: str, match_id: str, peer_num: int, body: dict) -> bool:
-        """Did MC's scorer count this event for this device's player?"""
-        scorer = self.session.match.scorer
-        if body.get("match_id") != match_id or body.get("node_id") != node or body.get("player_id") != pid:
-            return False
-        if body["type"] == "death":
-            return scorer.stats[pid].deaths > 0
-        if body["type"] == "hit_taken" and body.get("shooter_num") == peer_num:
-            return any(v == pid and dmg == body.get("dmg") for _, _, v, dmg in scorer.hits_log)
-        return True
 
     async def _check_respawn(self, death: Inbound, match_id: str, end_mono: float) -> None:
         delay = self.timing.respawn_s
