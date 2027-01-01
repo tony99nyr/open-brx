@@ -24,6 +24,13 @@ Two things that follow from this:
 If a change you're proposing could brick a tagger, weaken that guard, or leave a gun in a state where
 it can't be hit, it needs to be justified explicitly in the PR, not just tested.
 
+## I am building my own device
+
+If your own board drives a tagger and you want it to play in a Mission Control game, read
+[`docs/build-a-device.md`](docs/build-a-device.md). It has the messages, the gun timing and a check you can run with
+no tagger and no phone. You do not need the land lane, the session close or the bench sheets: those are for changes
+to this repo. The hard safety rule above does apply to you.
+
 ## Running things
 
 **Set up the environment first**, if you have not already: `./start.sh --setup-only` (macOS, Linux) or
