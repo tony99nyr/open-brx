@@ -11,8 +11,8 @@
 //    first (app.js `onSetUrl`); the utility buttons passed it raw, so a pasted console address
 //    (`http://<host>:8765/`) was saved as settings.mc and redialled on every start.
 
-import { parseMcJoin, normaliseMcUrl } from '../mcurl.js';
-import { sweepPlan, sweepForMc, sweepLogger, subnetOf, HOSTS_PER_SUBNET } from './discover.js';
+import { parseMcJoin, normaliseMcUrl, MC_URL_KEY } from '../mcurl.js';
+import { sweepPlan, sweepForMc, sweepLogger, subnetOf, probeWsOpen, HOSTS_PER_SUBNET } from './discover.js';
 
 /** @typedef {import('./discover.js').DiscoverWebSocket} DiscoverWebSocket */
 /** @typedef {import('./discover.js').DiscoverTimers} DiscoverTimers */
@@ -21,7 +21,13 @@ import { sweepPlan, sweepForMc, sweepLogger, subnetOf, HOSTS_PER_SUBNET } from '
 /** @typedef {{isBound: () => boolean, operatorUrl: () => boolean, connect: (url:string, options:{trusted:false}) => void,
  *   log?: (msg:string, cls?:string) => void, wsFactory?: (url:string) => DiscoverWebSocket, getLocalIp?: () => Promise<string|null>,
  *   isOnline?: () => boolean, timers?: DiscoverTimers, firstDelayMs?: number, everyMs?: number, ownOnly?: boolean,
+ *   playerUrl?: () => (string|null),
  *   sweep?: (options:SweepOptions) => Promise<string|null>, sweepOptions?: SweepOptions}} UtilitySweepOptions */
+
+/** p111: the address the player screen of this phone last joined or was given (`brx.mc_url`), or ''. */
+function storedPlayerUrl() { try { return localStorage.getItem(MC_URL_KEY) || ''; } catch (_) { return ''; } }
+/** The probe window for that one address: longer than a sweep's, because it costs one socket. */
+const PLAYER_PROBE_MS = 2000;
 
 /** First sweep this long after discovery starts, if mDNS has not bound the phone by then. */
 export const UTILITY_SWEEP_FIRST_MS = 4000;
@@ -58,13 +64,15 @@ export function resolveTypedMc(text) {
  * starts `everyMs` later. With one, each round is the own /24 and half of one guessed /24, and the next starts
  * UTILITY_SWEEP_GAP_MS later. It ends for good
  * once the phone is bound or the operator types or scans a URL, and a round in flight ends at the next batch.
+ * Each round first probes the player screen's last address (p111), which on this phone is often newer than the
+ * station's own. A hit is untrusted, like any sweep hit.
  * `ownOnly` (p118, the player screen): each round is the own /24 alone, `everyMs` apart, and none without an address.
  * @param {UtilitySweepOptions} o
  * @returns {{stop(): void, readonly stopped: boolean, readonly rounds: number}}
  */
 export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {}, wsFactory, getLocalIp = async () => null,
                                     isOnline = () => true, timers = globalThis, firstDelayMs = UTILITY_SWEEP_FIRST_MS,
-                                    everyMs = UTILITY_SWEEP_EVERY_MS, ownOnly = false, sweep = sweepForMc, sweepOptions = {} }) {
+                                    everyMs = UTILITY_SWEEP_EVERY_MS, ownOnly = false, playerUrl = storedPlayerUrl, sweep = sweepForMc, sweepOptions = {} }) {
   let stopped = false, rounds = 0, guess = 0;
   /** @type {unknown} */ let timer = null;
   const done = () => stopped || isBound() || operatorUrl();
@@ -93,10 +101,13 @@ export function startUtilitySweep({ isBound, operatorUrl, connect, log = () => {
       guess++;
       legs = [{ subnets: [own] }, { subnets: [sn], from, hosts }];
     }
-    log(`sweeping for Mission Control on ${legs.map(l => l.subnets.map(sn => sn + '.x').join(', ') + (l.from ? ` (${l.from}-${l.hosts})` : '')).join(', ')} :${plan.ports.join('/')}…`, 'li');
+    const player = ownOnly ? '' : normaliseMcUrl(playerUrl() || '').url || '';
     /** @type {string|null} */ let found = null;
+    if (player && !sweepOptions.skip?.(player) && await probeWsOpen(player, { wsFactory, timers, timeoutMs: PLAYER_PROBE_MS })) found = player;
+    if (done()) { stop(); return; }
+    if (!found) log(`sweeping for Mission Control on ${legs.map(l => l.subnets.map(sn => sn + '.x').join(', ') + (l.from ? ` (${l.from}-${l.hosts})` : '')).join(', ')} :${plan.ports.join('/')}…`, 'li');
     try {
-      for (const leg of legs) {
+      for (const leg of found ? [] : legs) {
         found = await sweep({ ...plan, ...sweepOptions, ...leg, wsFactory, timers, shouldStop: done,
           onSubnet: sn => log(`sweep: ${sn}.0/24`, 'li'), onEvent: sweepLogger(log) });   // F294: why it missed
         if (found || done()) break;
