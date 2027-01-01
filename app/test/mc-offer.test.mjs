@@ -64,6 +64,18 @@ test('p143: an answer for a row that was replaced during the probe changes nothi
   assert.equal(r.row, next);
 });
 
+test('p143: a sighting of another address refreshes nothing on the row', () => {
+  const r = rig(); const row = r.offer(); const at = row.at;
+  r.now += 10_000; row.misses = 1;
+  r.watch.seen(row, 'ws://192.168.1.30:8766/ws', row);
+  assert.deepEqual([row.at, row.misses], [at, 1]);
+  const reworded = { url: URL1, reason: 'several' };   // the row's line changes because of that other MC
+  r.watch.seen(reworded, 'ws://192.168.1.30:8766/ws', row);
+  assert.deepEqual([reworded.at, reworded.misses], [at, 1], 'and a new line for it keeps its age');
+  r.watch.seen(row, URL1, row);
+  assert.deepEqual([row.at, row.misses], [r.now, 0], 'its own sighting does');
+});
+
 test('p143 guard: app.js asks the watch before a tap dials, and feeds it', () => {
   const src = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
   const i = src.indexOf('onJoinDiscovered:');
@@ -71,7 +83,8 @@ test('p143 guard: app.js asks the watch before a tap dials, and feeds it', () =>
   assert.match(tap, /const d = offers\.take\(\); if \(!d \|\| !d\.url\) return;[\s\S]*connectMc\(d\.url/);
   const k = src.indexOf('function offerMc(');
   const offer = src.slice(k, src.indexOf('\n}\n', k));
-  assert.equal((offer.match(/offers\.seen\(/g) || []).length, 2, 'a new row and a sighting of the same one');
+  assert.equal((offer.match(/offers\.seen\([^;]*sighted, cur\)/g) || []).length, 2, 'a new row and a sighting of the same one, both with the address sighted');
+  assert.match(src, /offerMc\(url, source, d\.reason \|\| null, foundUrl\)/);
   assert.match(src, /offers\.networkChanged\(st\)/);
   assert.match(src, /setInterval\(\(\) => \{ offers\.check\(\)/);
 });

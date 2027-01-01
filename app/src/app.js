@@ -984,19 +984,20 @@ function suggestMc(foundUrl, source, startedAt) {
     connectMc(url, false, { verify: true, source });
     return;
   }
-  offerMc(url, source, d.reason || null);
+  offerMc(url, source, d.reason || null, foundUrl);
 }
 /** The one-tap JOIN row (`hud.discovered`; `hud.h.onJoinDiscovered` dials it). Never dials anything.
  *  `reason` picks the row's text (autojoin.js `offerText`): why this one needs a tap.
- *  @param {string} url @param {string} source @param {import('./transport/autojoin.js').OfferReason|null} reason */
-function offerMc(url, source, reason) {
+ *  @param {string} url @param {string} source @param {import('./transport/autojoin.js').OfferReason|null} reason
+ *  @param {string} [sighted] the address discovery named now, when it is not the one offered */
+function offerMc(url, source, reason, sighted = url) {
   if (transport && transport.state === 'bound') return;                 // already home
   const cur = hud.discovered;
   // mDNS re-resolves constantly: an unchanged row stays, and "several" keeps the address it shows
-  if (cur && cur.url === url && (cur.reason || null) === reason) { offers.seen(cur); return; }
+  if (cur && cur.url === url && (cur.reason || null) === reason) { offers.seen(cur, sighted, cur); return; }
   const text = offerText(reason, url);
   hud.discovered = { url, at: Date.now(), source, reason, text };
-  offers.seen(hud.discovered);
+  offers.seen(hud.discovered, sighted, cur);
   log(text || `MISSION CONTROL FOUND AT ${hostOf(url)} — tap JOIN`, 'lk');
   scheduleRender();
 }

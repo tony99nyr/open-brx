@@ -2,6 +2,8 @@
 // only while a host answers there and the phone stays on the network that saw it. Removing it dials nothing and
 // changes no trust. The check is the sweep's probe: a websocket upgrade, closed with no hello.
 
+import { urlKey } from './autojoin.js';
+
 /** How often the row's host is probed. */
 export const OFFER_CHECK_MS = 15000;
 /** The probe's window: longer than the sweep's, because one host costs little and a removed row may not come back. */
@@ -20,8 +22,15 @@ export class OfferWatch {
     this.get = get; this.drop = drop; this.probe = probe; this.net = net; this.now = now;
     /** @type {string|null} */ this.connectionType = null;
   }
-  /** Discovery reported this row's address now. @param {Offer} offer */
-  seen(offer) { offer.at = this.now(); offer.net = this.net(); offer.misses = 0; }
+  /** Discovery reported `sighted` and the row is `offer` (`prev` = the row before). Only a sighting of the row's own
+   *  address refreshes it: with several MCs in view another one can name a row whose host is gone.
+   *  @param {Offer} offer @param {string} [sighted] @param {Offer|null} [prev] */
+  seen(offer, sighted = offer.url, prev = null) {
+    if (prev && prev.url === offer.url && urlKey(sighted) !== urlKey(offer.url)) {
+      offer.at = prev.at; offer.net = prev.net; offer.misses = prev.misses; return;
+    }
+    offer.at = this.now(); offer.net = this.net(); offer.misses = 0;
+  }
   /** @param {Offer} offer @returns {boolean} no address now is a Wi-Fi blink, not a move */
   moved(offer) { const net = this.net(); return !!(offer.net && net && offer.net !== net); }
   /** Capacitor's `networkStatusChange`. Android repeats `up` every few seconds, so only a loss or another type counts.
