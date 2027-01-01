@@ -15,7 +15,7 @@ function rig() {
   const start = () => link.watchOwnSubnet({ isBound: () => state.bound, isIdle: () => state.idle, isOnline: () => true,
     getNetworkStatus: async () => ({ ipv4: state.ip }), wsFactory: () => null, isPaused: () => false, log() {},
     onFound: (url, source) => hits.push([url, source]), timers,
-    sweep: async plan => { passes.push(plan.subnets); return state.found; } });
+    sweep: async plan => { passes.push(plan.subnets); return state.hold ? state.hold(plan) : state.found; } });
   /** Fire the one pending timer and let its round finish. */
   const tick = async () => { const t = next; next = null; assert.ok(t, 'a round is scheduled'); assert.equal(t.ms, OWN_SWEEP_EVERY_MS); t.fn(); for (let i = 0; i < 10; i++) await flush(); };
   return { link, state, passes, hits, start, tick, pending: () => next };
@@ -45,6 +45,23 @@ test('p118: no pass in a match, with no own address, beside the full sweep, or o
   r.state.bound = false; r.start();
   await r.tick();
   assert.equal(r.passes.length, 1, 'a later loss starts it again');
+});
+
+test('p118: a full sweep waits for the own sweep to stop after its batch, then runs alone', async () => {
+  const r = rig();
+  let release, ownStop;
+  r.state.hold = (opts) => new Promise(res => { ownStop = opts.shouldStop; release = () => res(null); });
+  r.start(); await r.tick();
+  assert.equal(ownStop(), false);
+  let full = 0;
+  const done = r.link.runSweep({ isBound: () => false, isOnline: () => true, getNetworkStatus: async () => ({ ipv4: r.state.ip }),
+    joinUrl: () => null, remembered: () => '', wsFactory: () => null, isPaused: () => false, log() {}, onFound() {},
+    sweep: async () => { full++; return 'ws://192.168.1.9:8766/ws'; } });
+  for (let i = 0; i < 10; i++) await flush();
+  assert.equal(ownStop(), true, 'the own sweep is told to stop');
+  assert.equal(full, 0, 'and the full sweep waits for its batch');
+  release(); await done;
+  assert.equal(full, 1);
 });
 
 test('p118 guard: app.js starts the watch at boot and on a lost link, and holds it out of a match', () => {
