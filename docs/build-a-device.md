@@ -13,6 +13,15 @@ The full rules are in the specs. This page does not copy them:
 (the gun) · [`../app/src/engine.js`](../app/src/engine.js) (what the phone does, the reference behaviour) ·
 [`../mcp/brx_mcp/mc/mock_node.py`](../mcp/brx_mcp/mc/mock_node.py) (the smallest working client).
 
+## Your first hour
+
+1. Raise the WebSocket buffer to 64 KB: build flag `-DWEBSOCKETS_MAX_DATA_SIZE=65536` (arduinoWebSockets). PSRAM helps.
+2. Run `device_check --fast --trace --lan` (below) and point your board at the address it prints.
+3. Connect and send `hello`. Get "connects and sends a valid hello" to PASS.
+4. Add `time_req` and `status`. Get "syncs its clock" to PASS.
+5. Add the frame guard, write the head and send `ack_config`.
+6. Then do start, spawn, death, resend, respawn and end.
+
 ## What your board does
 
 1. Join the same Wi-Fi network as the MC computer.
@@ -30,20 +39,29 @@ From your clone (run `./start.sh --setup-only` or `start.cmd --setup-only` once)
 
 ```bash
 cd mcp
-../.venv/bin/python -m brx_mcp.mc.device_check --fast --trace --lan          # macOS, Linux
-..\.venv\Scripts\python -m brx_mcp.mc.device_check --fast --trace --lan      # Windows
+../.venv/bin/python -m brx_mcp.mc.device_check --fast --trace --lan
+```
+
+That is for macOS and Linux. On Windows:
+
+```bat
+cd mcp
+..\.venv\Scripts\python -m brx_mcp.mc.device_check --fast --trace --lan
 ```
 
 Point your board at the address it prints. It runs the real MC server, adds a second, simulated player on the other
 team, starts one short match and prints PASS or FAIL for each step, with what to do. It drops one event on purpose,
-to prove that your board sends it again.
+to prove that your board sends it again, unchanged.
+
+Die early enough to see the respawn: the check prints how long you have. A later death gives `RETRY` and the result
+`RUN AGAIN` (exit code 3), not a failure.
 
 | Option | What it does |
 |---|---|
 | `--lan` | Listen on the network. Without it, only programs on the same computer can connect. |
 | `--port 8766` | The port. |
 | `--fast` | 5 s countdown, 30 s match, 3 s respawn. |
-| `--trace` | Print every message in both directions. Keys and secrets are removed. |
+| `--trace` | Print every message in both directions. Keys, secrets, host names, Wi-Fi names and network addresses are removed. |
 | `--no-death` | Skip the death, resend and respawn checks. |
 
 With no gun, let your firmware fake the gun: answer the setup with the `gun_echo` line from the example below, and
@@ -144,6 +162,9 @@ envelope `t` must be real Unix time).
 }
 ```
 
+**Units:** `t`, `server_t`, `go_live_t` and every field ending `_ms` are milliseconds. Fields ending `_s` are seconds.
+Multiply by 1000 before you add one to a time.
+
 When the answer arrives at your time `now`: `rtt = now - t_node`, `offset = server_t - (t_node + rtt / 2)`.
 From the 5, keep the one with the smallest `rtt`. MC time is your time plus `offset`. The first time you finish this,
 send `"synced": true` in `status`. MC does not push the game or start it before that. Use MC time for `go_live_t`,
@@ -190,9 +211,11 @@ Send it after you wrote `config.frames.head` to the gun, every frame, in order.
 | Field | Required | Notes |
 |---|---|---|
 | `config_id` | yes | From that `config` message. |
-| `ok` | yes | `true` only if the gun answered. |
-| `gun_echo` | in practice | The gun's own reply. Wait about 1.5 s after the last frame. Send the slot-0 `$ALCD` line, else the `$LCD` line. Never invent it. |
-| `err` | if `ok` is false | `"no_echo"` or `"no_config"`. |
+| `ok` | yes | `true` only if the slot-0 `$ALCD` came. |
+| `gun_echo` | in practice | The gun's own slot-0 `$ALCD` line (third number `0`), received after you sent `$START`. Wait about 1.5 s after the last frame. Never invent it. |
+| `err` | if `ok` is false | `"no_echo"` (the gun said nothing) or `"no_config"` (it answered, with no slot-0 `$ALCD`). |
+
+A `$LCD` line alone is not proof: a gun with a broken weapon frame still answers with one. Send `ok: false` then.
 
 ### `event`: `hit_taken`, `death`, `respawn`
 
@@ -431,7 +454,7 @@ Use `respawn_profile.spawn` and `.revive` to spawn; the `spawn` and `revive` lis
 ### `start`
 
 Required: `match_id`, `go_live_t` (MC time), `config_id`, `seq`, `countdown_s`. A later `start` with a higher `seq`
-replaces this one.
+replaces this one. The same `seq` again changes nothing, and a lower one is old: ignore it.
 
 ```json
 {
@@ -467,9 +490,19 @@ Required: `cmd`.
 |---|---|
 | `end`, `recall` | Write `frames.end`, send `arm_state` `kitted`. Ignore it if it names another `match_id`. |
 | `abort_start` | During the countdown: cancel it, write `$PLAYX,0,*`. If live: end. |
-| `panic` | Write `frames.panic`. |
+| `panic` | First cancel everything pending (see below), then write `frames.panic`. |
 | `clock_resync` | Send a new burst of 5 `time_req`. |
 | `respawn`, `resync`, `relink` | Host repair buttons. Optional. Answer with an `event` of type `operator_result` (`cmd`, `ok`, `why`). |
+
+**`panic` means stop now.** In this order:
+
+1. Cancel every pending timer and write: the countdown, the spawn at `go_live_t`, a respawn, the `trigger_live`
+   unlock, the protection end and any queued frames.
+2. Write `frames.panic`.
+3. Remember that start's `match_id` and `seq`. Ignore a `start` with the same `match_id` and a `seq` no higher, even
+   from a `welcome` after a reconnect.
+
+Do step 1 for `end` and `abort_start` too. A respawn that fires after a stop leaves the gun half set up.
 
 ### `feedback`, `score`, `result`, `alert`
 
@@ -580,7 +613,7 @@ You can also ignore `pull_log`, `join`, `loadout_ack`, `station_config`, `statio
 - [ ] Respawn after `config.respawn.delay_s` when `respawn.type` is `auto`: write one `pset_pool` frame, all of
       `respawn_profile.revive`, then `respawn_profile.trigger_live` after `trigger_ms`. If `protect_ms` is above 0,
       write `spawn_protect_off` after it. Send `respawn`.
-- [ ] At `go_live_t + time_limit_s`: write `frames.end` and `cues.game_over`, even with no Wi-Fi.
+- [ ] At `go_live_t + time_limit_s * 1000`: write `frames.end` and `cues.game_over`, even with no Wi-Fi.
 - [ ] Your own shot must never damage you. If a `$HIR` names your own `player_num`, do not report it.
 
 `player_num` is `shooter_num` in other players' events. `teams[].tid` is `shooter_team`.
@@ -631,6 +664,48 @@ limit with a build flag such as `-DWEBSOCKETS_MAX_DATA_SIZE=65536`, and check th
 message and for the parsed JSON. We have not checked other libraries.
 
 ## Safety rules
+
+### Check every frame before the Bluetooth write
+
+Put one guard in the last function that writes to the gun, so that nothing goes round it: `head`, spawn, respawn,
+`end`, `panic`, `tutorial`, `apply` and your own test code. It is the phone's rule
+([`../app/src/engine.js`](../app/src/engine.js), `deniedCommand`): refuse a frame whose command word is on the deny
+list, or starts with `!`, `^` or `&` (the gun's internal radio-module messages, which no list names). The word is the
+text between `$` and the first comma, without spaces or a final `*`, in any letter case. This version also refuses a
+frame that does not start with one `$` or holds a second one, which is stricter than the phone.
+
+```cpp
+#include <ctype.h>
+#include <string.h>
+
+// true = never write this frame to the gun
+bool denied_frame(const char *f) {
+  static const char *const DENIED[] = {
+  "ASKSN", "BOOM", "BURN", "CDFU", "CLEARDEVICE", "DDFU", "DEV", "DPLAY", "DTYPE", "DUTY",
+  "FACTORY", "FTST", "GPAIR", "GPAIRX", "HEADDFU", "INQ", "IRT", "MUZ", "PAIR", "PIN", "RESET",
+  "SETUP", "SITE", "SOL", "TSTRNAME", "VIBTOGGLE", "ZOFF", "ZOM", "ZOMBIEKEYACTIVE", "ZON", "ZTOG",
+  };
+  if (f[0] != '$' || strchr(f + 1, '$')) return true;
+  const char *p = f + 1, *end = strchr(p, ',');
+  if (!end) end = p + strlen(p);
+  while (p < end && isspace((unsigned char)*p)) p++;
+  while (end > p && isspace((unsigned char)end[-1])) end--;
+  while (end > p && end[-1] == '*') end--;
+  while (end > p && isspace((unsigned char)end[-1])) end--;
+  if (p == end) return false;
+  if (strchr("!^&", *p)) return true;
+  char word[24];
+  size_t n = (size_t)(end - p);
+  if (n >= sizeof word) return false;   // longer than any denied word
+  for (size_t i = 0; i < n; i++) word[i] = (char)toupper((unsigned char)p[i]);
+  word[n] = 0;
+  for (size_t i = 0; i < sizeof DENIED / sizeof *DENIED; i++)
+    if (strcmp(word, DENIED[i]) == 0) return true;
+  return false;
+}
+```
+
+### The other rules
 
 - **Never modify the stock tagger firmware.** All control is the Bluetooth serial protocol. A power cycle restores a gun.
 - Write only the frames MC sends and the documented commands. The known commands are in
