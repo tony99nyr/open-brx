@@ -419,6 +419,7 @@ export function restoreGameEnd(f, s) {
   startGameEnd(f);
   if (!s || typeof s !== 'object') return;
   f.ended = s.ended === true;
+  if (f.ended && Number.isFinite(s.endAt)) { f.endAt = s.endAt; f.endExact = s.endExact === true; }
   for (const id of Array.isArray(s.liveIds) ? s.liveIds : []) if (Number.isInteger(id) && id >= 0 && id <= 255) f.liveIds.add(id);
 }
 
@@ -555,6 +556,13 @@ export class HillFollower {
     const e = this.games.get(game);
     if (e) { e.snap = null; e.since = now; }
   }
+  /** When `game` ended here, or null (it has not, or the hill does not know it). A game the hill switched away from ended
+   *  no earlier than it was last heard. */
+  endedAt(game) {
+    if (!this.follows || !game) return null;
+    const heardAt = this.games.get(game)?.heardAt ?? null;
+    return game !== this.current ? heardAt : this.ended ? this.endAt ?? heardAt : null;
+  }
   /** A88: the tallies the hill advertises: the current game, then its most recently heard other game (a game it switched
    *  away from, so one that ended here) when heard within `staleMs`. `{ game, final, ownMs }` each. */
   tallies(point, now) {
@@ -596,7 +604,7 @@ export class HillFollower {
    *  point is saved by the caller, as before. */
   snapshot() {
     return { follows: this.follows, current: this.current, games: [...this.games].map(([g, e]) => [g, { heardAt: e.heardAt, since: e.since, snap: e.snap }]),
-      ended: this.ended, liveIds: [...this.liveIds] };   // the current game's end evidence (Codex review r2)
+      ended: this.ended, endAt: this.endAt, endExact: this.endExact, liveIds: [...this.liveIds] };   // the current game's end evidence (Codex review r2)
   }
   restore(s) {
     if (!s || typeof s !== 'object') return this;
