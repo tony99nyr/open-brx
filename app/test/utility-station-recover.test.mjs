@@ -86,3 +86,24 @@ test('p126: the same for an untimed new match, and for a hill that MC armed', as
   assert.equal(over(), false, 'the running match leaves MATCH OVER');
   assert.equal(api.point.owner, 255, 'and starts neutral');
 });
+
+test('p127: MC END, then a force close before the next tick: the relaunched hill is still over', async () => {
+  const red = { id: 1, team: RED, game: 40, live: true, station: 6 };
+  await api.applyStationConfig({ ...hill, id: 6, game: 40, starts_in_ms: 0, ends_in_ms: 600_000 });
+  stand(20_000, [red]);
+  T += 30_000;   // the hill missed nothing but this END, which is 5 s late
+  await api.applyStationConfig({ ...hill, id: 6, game: 40, ends_in_ms: 0, end_age_ms: 5_000 });
+  const own = api.point.ownMs[RED];
+  global.window = {};
+  await import('../src/utility.js?relaunch');   // no tick since END: only what applying it saved comes back
+  await until(() => global.window.brxUtility, 'utility.js relaunched');
+  const back = global.window.brxUtility;
+  back.useStationClock(() => T);
+  assert.equal(back.hillEnded(), true, 'the match stays over');
+  assert.equal(back.point.ownMs[RED], own, 'with the tally of the END');
+  await back.applyStationConfig({ ...hill, id: 6, game: 40, starts_in_ms: -20_000, ends_in_ms: 580_000 });   // live before the END
+  assert.equal(back.hillEnded(), true, 'the END time came back too, so the ended match sent again does not reopen it');
+  T += 60_000;
+  await back.applyStationConfig({ ...hill, id: 6, game: 40, starts_in_ms: -45_000, ends_in_ms: 555_000 });
+  assert.equal(back.hillEnded(), false, 'a match that went live after that END still opens the hill');
+});

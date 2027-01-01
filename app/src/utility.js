@@ -311,7 +311,7 @@ async function applyStationConfig(body) {
   // the old game is still live. MC's last armed game, never a byte the drawer set.
   const mcGame = settings.mcArmed ? settings.mcArmed.game : null;
   if (sameStation && cfg.kind === 'control' && mcGame != null && cfg.game !== mcGame && settings.hillEndsAt != null && settings.hillEndsAt <= stationNow())
-    follower.endByMc(mcGame, settings.hillEndsAt);
+    endFollowed(mcGame, settings.hillEndsAt);
   if (!sameStation) resetPoint(`MC armed ${cfg.kind} ${cfg.id}`);
   else if (settings.game !== wasGame && !(cfg.kind === 'control' && follower.follows)) resetPoint(`MC armed game ${settings.game}`);
   if (settings.game !== wasGame) { wasAlive.clear(); revives = 0; settings.hillStartsAt = settings.hillEndsAt = null; }   // F344 review M2: a death seen last game is not one this game
@@ -354,6 +354,14 @@ async function applyStationConfig(body) {
   if (window.brxUtilityGate) window.brxUtilityGate.close();   // the operator armed it: the drawer has no business being open
   await startAdvert();
 }
+/** MC's end of `game` at `at`, for a following hill. p127: saved at once, not at the next tick, because a force close
+ *  between the two reopened the match on relaunch. */
+function endFollowed(game, at) {
+  follower.endByMc(game, at);
+  if (!follower.follows || !follower.ended || follower.current !== game) return;
+  point.endOwn(follower.endAt ?? at, follower.endExact);   // as the next step would: the restored point keeps no spans
+  saveControl();
+}
 /** F386 phone twin (A68, the Stick's `station_link.h`): a hill counts only between MC's go-live and its deadline. A START
  *  in the countdown (`starts_in_ms > 0`) wipes whatever a lobby counted and makes the point wait; a LIVE re-send (start
  *  already past) leaves it alone. `ends_in_ms` sets the whistle, 0 = now; a config with no timing (a lobby or an abort
@@ -395,7 +403,7 @@ function applyHillClock(cfg, now, sameStation = true) {
   else if (!liveResend) settings.hillEndsAt = null;
   if (wasFrozen && !frozenAtWhistle()) { point.at = null; point.heldBy = null; }
   // Following: MC's END for the followed game ends it here, at MC's whistle when that has passed (set just above)
-  if (cfg.ends_in_ms === 0) follower.endByMc(settings.game, settings.hillEndsAt);
+  if (cfg.ends_in_ms === 0) endFollowed(settings.game, settings.hillEndsAt);
 }
 function utilityStatusBody() {
   // F729: the stamp says "bound lately", so a long bind renews it (a restart mid-match keeps the link lock)

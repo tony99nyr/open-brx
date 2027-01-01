@@ -419,6 +419,7 @@ export function restoreGameEnd(f, s) {
   startGameEnd(f);
   if (!s || typeof s !== 'object') return;
   f.ended = s.ended === true;
+  if (f.ended && Number.isFinite(s.endAt)) { f.endAt = s.endAt; f.endExact = s.endExact === true; }
   for (const id of Array.isArray(s.liveIds) ? s.liveIds : []) if (Number.isInteger(id) && id >= 0 && id <= 255) f.liveIds.add(id);
 }
 
@@ -603,7 +604,7 @@ export class HillFollower {
    *  point is saved by the caller, as before. */
   snapshot() {
     return { follows: this.follows, current: this.current, games: [...this.games].map(([g, e]) => [g, { heardAt: e.heardAt, since: e.since, snap: e.snap }]),
-      ended: this.ended, liveIds: [...this.liveIds] };   // the current game's end evidence (Codex review r2)
+      ended: this.ended, endAt: this.endAt, endExact: this.endExact, liveIds: [...this.liveIds] };   // the current game's end evidence (Codex review r2)
   }
   restore(s) {
     if (!s || typeof s !== 'object') return this;
