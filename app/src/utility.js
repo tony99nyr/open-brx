@@ -864,17 +864,14 @@ function applyStationUpdate(body) {
 let _takenFailAt = 0;
 function flushTaken() {
   if (!pu.unsent.length || !transport || transport.state !== 'bound' || stationNow() - _takenFailAt < 5000) return false;
-  const dropped = pu.keepSession(transport.sessionId);   // a take from another MC session is not this MC's to hear
   const n = pu.drain(b => {
     try { if (transport.report('station_action', { ...b, t: transport.syncedNow() - (stationNow() - b.t) })) return true; }
     catch (err) { log('station_action refused: ' + (err && err.message || err), 'le'); }
     _takenFailAt = stationNow(); return false;   // retried in 5 s, not every tick
   }, stationNow());   // F590 (3): the take times are on the station clock
   if (n) log(`MC told: ${n} item${n === 1 ? '' : 's'} taken`, 'li');
-  return n > 0 || dropped > 0;
+  return n > 0;
 }
-/** The session of the MC that last welcomed this phone (the transport saves it), so it outlives a restart. */
-const mcSession = () => { try { return localStorage.getItem(`${KEY_PREFIX}.session_id`); } catch (_) { return null; } };
 /** One step: the self-spawn, then the claims. The station, not the phones, decides who took the item. */
 function powerupTick(now) {
   if (!pu.item) return;
@@ -885,7 +882,6 @@ function powerupTick(now) {
     savePowerup();
     if (settings.live && advertising) startAdvert();   // the game byte changed: a republish, not a wait for the countdown
   }
-  pu.mcSession = mcSession();
   let { changed, events } = pu.tick(presence.players(), now);
   for (const e of events) {
     // a burst with no word: the ring, AVAILABLE / TAKEN already say what changed. No screen names the taker (F425)

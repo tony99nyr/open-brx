@@ -5,11 +5,10 @@ import assert from 'node:assert/strict';
 import { makeEl } from './_helpers.mjs';
 import { encodeUuid } from '../src/beacon.js';
 import { encode, makeEnvelope } from '../src/transport/envelope.js';
-import { PowerupStation } from '../src/powerup.js';
 
 const elements = new Map();
 function elFor(id) { if (!elements.has(id)) elements.set(id, makeEl(id)); return elements.get(id); }
-global.document = { getElementById: elFor, querySelectorAll: () => [], documentElement: { dataset: {}, style: { setProperty() {}, removeProperty() {} } }, activeElement: null };
+global.document = { getElementById: elFor, querySelectorAll: () => [], documentElement: { dataset: {} }, activeElement: null };
 global.window = {};
 Object.defineProperty(global, 'navigator', { value: {}, configurable: true });
 const store = new Map();
@@ -47,7 +46,7 @@ test('p122: a queued TAKEN report goes out as soon as MC binds again', async () 
   assert.ok(JSON.stringify(sent).includes('station_action'), 'MC was told');
 });
 
-test('p122: a TAKEN report goes only to the MC session it was taken in', async () => {
+test('p122: a take queued while MC is down is sent when MC comes back with a new session', async () => {
   const sent = [];
   const factory = session => () => {
     const ws = { close() {} };
@@ -58,26 +57,14 @@ test('p122: a TAKEN report goes only to the MC session it was taken in', async (
     realSetTimeout(() => ws.onopen?.(), 0);
     return ws;
   };
-  await api.applyStationConfig({ kind: 'powerup', team: 255, id: 3, game: 7, item: { kind: 'overshield', spawn_every_s: 120, first_at_s: 120, name: 'SHIELD' } });
-  api.connectMc('stage://mc-a', { wsFactory: factory('sess-a') });
-  await until(() => store.get('brxu.session_id') === 'sess-a', 'bound to A');
-  api.tick();
-  assert.equal(api.pu.mcSession, 'sess-a', 'a take is stamped with the session of the MC');
-  api.pu.unsent = [1, 2, 3].map(n => ({ id: 3, action: 'taken', player_num: n, t: T, ...(n === 1 ? { mc: 'sess-a' } : n === 2 ? { mc: 'sess-b' } : {}) }));
-  await api.applyStationConfig({ kind: 'respawn', team: 255, id: 3, game: 7 });   // no powerup tick: the bind flushes
-  api.pu.unsent = [1, 2, 3].map(n => ({ id: 3, action: 'taken', player_num: n, t: T, ...(n === 1 ? { mc: 'sess-a' } : n === 2 ? { mc: 'sess-b' } : {}) }));
-  api.connectMc('stage://mc-b', { wsFactory: factory('sess-b') });
-  await until(() => api.pu.unsent.length === 0, 'the queue emptied');
-  const toB = sent.filter(s => s.session === 'sess-b' && s.env.kind === 'station_action').map(s => s.env.body);
-  assert.deepEqual(toB.map(b => b.player_num), [2, 3], 'B gets its own and the unstamped one, never the take of A');
-  assert.ok(toB.every(b => !('mc' in b)), 'the stamp stays on the phone');
-});
-
-test('p122: a take is queued with the session stamp, and an old saved queue still loads', () => {
-  const s = new PowerupStation({ id: 3 }).restore({ unsent: [{ id: 3, action: 'taken', player_num: 4, t: 1 }] });
-  assert.equal(s.unsent.length, 1);
-  s.mcSession = 'sess-a';
-  assert.equal(s.snapshot().unsent.length, 1);
+  api.connectMc('stage://mc-first', { wsFactory: factory('sess-a') });
+  await until(() => sent.some(s => s.env.kind === 'hello'), 'dialled');
+  await until(() => api.transport.state === 'bound', 'bound');
+  api.transport.close();   // MC goes down
+  api.pu.unsent = [{ id: 3, action: 'taken', player_num: 6, t: T }];
+  api.connectMc('stage://mc-second', { wsFactory: factory('sess-b') });   // restarted: a new session_id
+  await until(() => api.pu.unsent.length === 0, 'the TAKEN report left the queue');
+  assert.ok(sent.some(s => s.session === 'sess-b' && s.env.kind === 'station_action'), 'the restarted MC was told');
 });
 
 const RED = 0, BLUE = 1, hill = { kind: 'control', team: 255 };

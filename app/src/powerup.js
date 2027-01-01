@@ -37,7 +37,6 @@ export class PowerupStation {
     // F658: who may claim. `claimGame` 0 = any game (either side 0, as Presence), else only that byte; `requireLive` (a
     // following station) only a player whose match is live. The scope (A86) always applies: see `claimant`.
     this.claimGame = 0; this.requireLive = false;
-    /** @type {?string} */ this.mcSession = null;   // the MC session a take is stamped with, so only that MC hears of it
     // F658 bounce: every local award counts here, with its time, so the follower can tell a claim made after MC's
     // remembered update (PowerupFollower.step). Not saved: the follower's memo is not saved either.
     this.takes = 0; this.takenAt = null;
@@ -84,15 +83,8 @@ export class PowerupStation {
   drain(send, now = Date.now()) {
     let n = 0;
     // `age_ms`: how long ago the award was. MC dates the take by it, since a Stick has no synced clock (polish r2).
-    while (this.unsent.length) { const { mc: _stamp, ...b } = this.unsent[0]; if (!send({ ...b, age_ms: Math.max(0, now - b.t) })) break; this.unsent.shift(); n++; }
+    while (this.unsent.length) { const b = this.unsent[0]; if (!send({ ...b, age_ms: Math.max(0, now - b.t) })) break; this.unsent.shift(); n++; }
     return n;
-  }
-  /** Drop every queued report stamped with another MC session than `session`. One with no stamp (an older saved queue, or
-   *  a take before any welcome) stays. Returns how many went. */
-  keepSession(session) {
-    const had = this.unsent.length;
-    if (session) this.unsent = this.unsent.filter(b => !b.mc || b.mc === session);
-    return had - this.unsent.length;
   }
   /** One step: the self-spawn on its own countdown, then the claims heard since the last step. `players` are
    *  beacon.js Presence entries (role player) with `raw` (the last sample) and `ageMs`. */
@@ -110,7 +102,7 @@ export class PowerupStation {
         this.available = false; this.taker = ready[0].id; this.ringAt = null; this.awardedNext = this.nextAt;
         this.takes++; this.takenAt = now;
         events.push({ type: 'taken', player_num: this.taker }); changed = true;
-        this.unsent.push({ id: this.id, action: 'taken', player_num: this.taker, t: now, ...(this.claimGame ? { game: this.claimGame } : {}), ...(this.mcSession ? { mc: this.mcSession } : {}) }); if (this.unsent.length > 16) this.unsent.shift();   /* the game it went in (Codex review 2026-11-07) */
+        this.unsent.push({ id: this.id, action: 'taken', player_num: this.taker, t: now, ...(this.claimGame ? { game: this.claimGame } : {}) }); if (this.unsent.length > 16) this.unsent.shift();   /* the game it went in (Codex review 2026-11-07) */
         this.log.push({ t: now, type: 'taken', player_num: this.taker }); if (this.log.length > 64) this.log.shift();
       } else if (mine.some(p => p.state & PLAYER_STATE.claiming)) { if (this.ringAt == null) { this.ringAt = now; changed = true; } }
       else if (this.ringAt != null) { this.ringAt = null; changed = true; }
