@@ -20,7 +20,7 @@ You need Node.js 22.12 or later and Python 3.11 or later. npm comes with Node.js
 - A laptop with a Bluetooth radio, for `brx-mcp` and for arming taggers at the bench: Windows or macOS;
   Linux through BlueZ is untested. This can be the same laptop as Mission Control.
 - Git, to clone the repository. No git? See *Without git* below.
-- One phone per player for the [Open BRX app](/download/): Android, or an iPhone with the TestFlight beta.
+- One phone per player for the [Open BRX app](/download/): Android or iPhone.
 
 On macOS with Homebrew and on Windows with winget, the start script below offers to install Node.js
 and Python if either is missing. On Linux, or without those tools, it prints what to install and
