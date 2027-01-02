@@ -28,16 +28,30 @@ ATT_CID = 0x0004
 
 def parse_btsnoop(path: str | Path) -> list[dict[str, Any]]:
     data = Path(path).read_bytes()
+    if len(data) < 16:
+        raise ValueError(f"truncated btsnoop file header: {len(data)} of 16 bytes")
     if data[:8] != b"btsnoop\x00":
         raise ValueError("not a btsnoop file (bad magic)")
     datalink = struct.unpack(">I", data[12:16])[0]
     offset = 16
     packets = []
-    while offset + 24 <= len(data):
+    while offset < len(data):
+        if len(data) - offset < 24:
+            print(
+                f"warning: truncated btsnoop record header at offset {offset}: "
+                f"{len(data) - offset} of 24 bytes; "
+                f"keeping {len(packets)} complete record(s)", file=sys.stderr)
+            break
         _orig, incl, flags, _drops, ts = struct.unpack(">IIIIq", data[offset:offset + 24])
         offset += 24
         pkt = data[offset:offset + incl]
-        offset += incl
+        if len(pkt) < incl:
+            print(
+            f"warning: truncated btsnoop record payload at offset {offset}: "
+            f"{len(pkt)} of {incl} payload bytes; "
+            f"keeping {len(packets)} complete record(s)", file=sys.stderr)
+                break
+    offset += incl
         packets.append({"ts_us": ts, "flags": flags, "data": pkt,
                         "datalink": datalink})
     return packets
