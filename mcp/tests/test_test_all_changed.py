@@ -192,7 +192,7 @@ def test_the_pages_an_mcp_test_reads_still_select_it():
     fails here as well as in the source scan below."""
     for path, job in [("docs/spec/contracts.md", "mcp-core"), ("docs/spec/utility.md", "mcp-core"),
                       ("docs/weapon-design.md", "mcp-core"), ("docs/platform/install.md", "mcp-core"),
-                      ("docs/mac-dev-runbook.md", "mcp-core"),
+                      ("docs/build-a-device.md", "mcp-core"), ("docs/mac-dev-runbook.md", "mcp-core"),
                       ("docs/reference/sound-catalog.md", "mcp-core"),
                       ("protocol/captures/2026-08-23-solo-game-full-arm.txt", "mcp-core"),
                       (".claude/skills/balance-review/SKILL.md", "mcp-sim"),
@@ -205,7 +205,7 @@ def test_the_pages_an_mcp_test_reads_still_select_it():
     readers = json.loads(_node(f"import({json.dumps(CHANGED_MOD.as_uri())}).then(m => console.log(JSON.stringify(m.MCP_DOCS_READERS)))"))
     assert [r["path"] for r in readers] == [
         "docs/spec/contracts.md", "docs/spec/utility.md", "docs/weapon-design.md", "docs/platform/install.md",
-        "docs/mac-dev-runbook.md", "docs/reference/sound-catalog.md", "protocol/captures/",
+        "docs/build-a-device.md", "docs/mac-dev-runbook.md", "docs/reference/sound-catalog.md", "protocol/captures/",
         ".claude/skills/balance-review/", "tsconfig or Vite config"], readers
 
 
