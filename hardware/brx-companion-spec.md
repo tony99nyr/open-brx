@@ -1,5 +1,7 @@
 # BRX Companion — per-tagger accessory module (hardware spec)
 
+**This is a proposal, not a built product. To connect your own board today, read [`../docs/build-a-device.md`](../docs/build-a-device.md).**
+
 **Status:** proposal, 2026-08-24. This is the full hardware realization of the Companion firmware
 node (see `docs/spec/` + the ADRs), informed by everything the protocol teardown proved. That
 firmware is unwritten; the only ESP32 code that exists today is `hardware/esp32-ir-bridge/` and

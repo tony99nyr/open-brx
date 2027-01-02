@@ -164,6 +164,8 @@ only warns it. `mcp/tests/test_docs_hygiene.py` enforces the Updated stamp, id, 
   blocker; the market survey behind it is [`reference/print-files.md`](reference/print-files.md)).
 
 ## Building the software
+- **[build-a-device.md](build-a-device.md)**: connect your own board to Mission Control as a player, with the
+  `device_check` conformance tool.
 - **[../app/README.md](../app/README.md)** — the native phone app (Capacitor → Android + iOS), the APK publish path.
   [`../app/RELEASING.md`](../app/RELEASING.md) is the release-signed cut checklist.
 - **[../mcp/README.md](../mcp/README.md)** — `brx-mcp`: install, first contact, the CLI and MCP tool

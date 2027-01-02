@@ -19,6 +19,11 @@ PERIOD_S = hb.BEACON_PERIOD_S
 
 # name -> why a 5 s emitter cannot keep it from firing (or why it is not a fuse at all)
 JUDGED = {
+    "BAD_HELLO_GRACE_S": "device_check.py only (2027-01-01): how long the checker waits for a good hello after a bad one. A wait on a\n"
+                         "board's own message, before any match; no beacon reaches it",
+    "SYNC_WAIT_S": "device_check.py only (2027-01-01): how long the checker waits for a board's time_req and status before START; no beacon reaches it",
+    "RESEND_WAIT_S": "device_check.py only (2027-01-01): how long a board has to reconnect and send a dropped event again. It runs from\n"
+                     "the drop; no beacon reaches it",
     "HILL_LINE_WAIT_MS": "F730 (field 2026-12-27): the oldest a Domination hill line may be when it plays. It runs from the owner\n"
                          "change itself, a repeated beacon or advert is no change, and it only drops a line",
     "CLOCK_TRUST_WAIT_S": "chaos harness only (brx-chaos-fix, 2026-12-08): how long a scripted `clock_wait` may wait\n"

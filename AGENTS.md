@@ -13,3 +13,10 @@ written for first. Nothing in it needs that tool:
 - the `brx` tagger instrument is a standard stdio MCP server (`python -m brx_mcp`) and works with any MCP client;
 - session state lives in the repo, not in a tool's memory: `docs/HANDOFF.md`, `docs/FOLLOWUPS.md`,
   `docs/experiment-log/`.
+
+## I am building my own device
+
+You have your own board that drives a tagger and you want it to join Mission Control as a player. Read
+[`docs/build-a-device.md`](docs/build-a-device.md) and use `python -m brx_mcp.mc.device_check`. The land lane, the
+session close and the bench rules in `CLAUDE.md` are for maintainers of this repo. They do not apply to you. The
+safety rules for the tagger do.
