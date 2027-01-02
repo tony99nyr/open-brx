@@ -52,7 +52,7 @@ The rules of each mode are in [Modes and game setup](/docs/modes/).
 | Play over mobile data | The phone reaches the laptop over the internet when it is off the field Wi-Fi. | **Played**, small matches |
 | CONNECT AND SYNC | One button gets a phone back on the Wi-Fi and sends its score after the match. | **New** |
 | Android app | Android 7 or later. Get it from the [download page](/download/). | **Played** |
-| iPhone app | iOS 16.2 or later. In open beta on [TestFlight](/download/#ios). In December 2026 we played small test matches with it on real taggers. | **Bench** |
+| iPhone app | iOS 16.2 or later. Get it from the [App Store](https://apps.apple.com/app/id6852550175). In December 2026 we played small test matches with it on real taggers. | **Bench** |
 
 ## For the host
 
@@ -83,7 +83,7 @@ The rules of each mode are in [Modes and game setup](/docs/modes/).
 - Infection, Last Man Standing and Extraction. The rules are written, but Mission Control does not offer
   them yet.
 - Capture the Flag, and planting a bomb.
-- The App Store (in review) and Google Play.
+- Google Play.
 
 Found a problem, or played a match? Tell us on
 [GitHub](https://github.com/tony99nyr/open-brx/issues).

@@ -239,7 +239,7 @@ Better to hear it from us now than to find out on the field.
 features-later
 ```
 
-The iPhone app is on [TestFlight](/download#ios), open to anyone with the link. The App Store version is still in review with Apple.
+The iPhone app is on the [App Store](https://apps.apple.com/app/id6852550175). Android comes from our [download page](/download), not from Google Play yet.
 
 There are known problems too. A tagger can stop in a match, and a weapon swap can go wrong. The feature list has the details, and it says how each main part was tested.
 
