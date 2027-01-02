@@ -311,7 +311,7 @@ async function applyStationConfig(body) {
   // the old game is still live. MC's last armed game, never a byte the drawer set.
   const mcGame = settings.mcArmed ? settings.mcArmed.game : null;
   if (sameStation && cfg.kind === 'control' && mcGame != null && cfg.game !== mcGame && settings.hillEndsAt != null && settings.hillEndsAt <= stationNow())
-    follower.endByMc(mcGame, settings.hillEndsAt);
+    endFollowed(mcGame, settings.hillEndsAt);
   if (!sameStation) resetPoint(`MC armed ${cfg.kind} ${cfg.id}`);
   else if (settings.game !== wasGame && !(cfg.kind === 'control' && follower.follows)) resetPoint(`MC armed game ${settings.game}`);
   if (settings.game !== wasGame) { wasAlive.clear(); revives = 0; settings.hillStartsAt = settings.hillEndsAt = null; }   // F344 review M2: a death seen last game is not one this game
@@ -354,6 +354,18 @@ async function applyStationConfig(body) {
   if (window.brxUtilityGate) window.brxUtilityGate.close();   // the operator armed it: the drawer has no business being open
   await startAdvert();
 }
+/** MC's end of `game` at `at`, for a following hill. p127: saved at once, not at the next tick, because a force close
+ *  between the two reopened the match on relaunch. */
+function endFollowed(game, at) {
+  follower.endByMc(game, at);
+  if (!follower.follows || !follower.ended || follower.current !== game) return;
+  point.endOwn(follower.endAt ?? at, follower.endExact);   // as the next step would: the restored point keeps no spans
+  saveControl();
+}
+/** p126: how far one match's go-live can move between two `station_config`s. Both are `now + starts_in_ms`, so they differ
+ *  only by delivery delay (well under a second on the field LAN; a socket stalled longer is dropped by the heartbeat) and
+ *  station clock steps. Two matches' go-lives are at least a match and a countdown apart. */
+const GO_SAME_MS = 5000;
 /** F386 phone twin (A68, the Stick's `station_link.h`): a hill counts only between MC's go-live and its deadline. A START
  *  in the countdown (`starts_in_ms > 0`) wipes whatever a lobby counted and makes the point wait; a LIVE re-send (start
  *  already past) leaves it alone. `ends_in_ms` sets the whistle, 0 = now; a config with no timing (a lobby or an abort
@@ -366,29 +378,43 @@ function applyHillClock(cfg, now, sameStation = true) {
   // the whistle has not stepped to it yet, and an END followed by a lobby config can arrive before any tick.
   const frozenAtWhistle = () => settings.hillEndsAt != null && Math.max(now, point.at ?? -Infinity) >= settings.hillEndsAt;
   const wasFrozen = frozenAtWhistle();
+  // p126: a match that went live after this byte's game ended here is a new one on a reused byte (the hill was out of
+  // reach for its countdown). One that went live before that end is the ENDED match sent again.
+  const passed = settings.hillEndsAt != null && now >= settings.hillEndsAt ? settings.hillEndsAt : null;
+  // A running config never resets a hill whose match is still going here. Only a match that shows as over here gives way:
+  // to a go-live later than its own (the config has no match id), or, with none known, later than its end.
+  const endedAt = !sameStation ? null : !follower.follows ? passed
+    : follower.current === settings.game && follower.ended ? follower.endedAt(settings.game) : null;
+  if (!sameStation) settings.hillGo = null;
+  const go = cfg.starts_in_ms != null && cfg.ends_in_ms !== 0 ? now + cfg.starts_in_ms : null;
+  const known = settings.hillGo?.game === settings.game ? settings.hillGo.at : sameStation ? settings.hillStartsAt : null;
+  const running = go != null && cfg.starts_in_ms < 0;
+  const newMatch = running && endedAt != null && go > (known != null ? known + GO_SAME_MS : endedAt);
+  if (go != null && (known == null || cfg.starts_in_ms > 0 || newMatch || (endedAt == null && running))) settings.hillGo = { game: settings.game, at: go };
+  const endedRepeat = running && !newMatch && passed != null && sameStation && !follower.follows;
   // A whistle that passed before any tick stepped to it is settled first: the last stretch up to it is the match's.
   if (wasFrozen) settleWhistle(now);
   if (cfg.starts_in_ms != null) {
     const counting = settings.hillStartsAt == null || now >= settings.hillStartsAt;
     const counted = point.owner !== STATION_TEAM_ANY || point.progress > 0 || Object.keys(point.holdMs).length > 0;
-    if (cfg.starts_in_ms > 0 && counting && counted && !follower.follows) resetPoint('MC START: the lobby and the countdown score nothing');   // F658: following, the live bit is the window
+    if (((cfg.starts_in_ms > 0 && counting) || newMatch) && counted && !follower.follows) resetPoint('MC START: the lobby and the countdown score nothing');   // F658: following, the live bit is the window
     settings.hillStartsAt = now + cfg.starts_in_ms;
-    if (cfg.starts_in_ms > 0) follower.restartEnded(settings.game, point, now);   // a new match on a reused byte
+    if (cfg.starts_in_ms > 0 || newMatch) { follower.restartEnded(settings.game, point, now); saveControl(); }   // a new match on a reused byte; saved at once
     if (cfg.starts_in_ms > 0 && !follower.follows) { point.at = null; _hillWaited = true; }   // anchor at go-live even if no tick runs before it (F658: not while following)
   } else if (cfg.ends_in_ms !== 0) settings.hillStartsAt = null;
   // A deadline is MC's word for this arming: ends_in_ms absent clears it (an untimed match, an abort), as the Stick's
   // `deadline_known_` does. An END (0) never moves a whistle that has already passed: the recap delay is not possession.
   // Milestone review: a re-send whose start is already past and which names no deadline (F568's adopted LIVE match: MC
   // trusts no time limit) keeps the deadline the original START gave, or the hill counts past its whistle until END.
-  const liveResend = cfg.starts_in_ms != null && cfg.starts_in_ms <= 0 && sameStation;   // as the Stick: the same point only
-  if (cfg.ends_in_ms > 0) settings.hillEndsAt = now + cfg.ends_in_ms;
+  const liveResend = cfg.starts_in_ms != null && cfg.starts_in_ms <= 0 && sameStation && !newMatch;   // as the Stick: the same point only
+  if (cfg.ends_in_ms > 0) { if (!endedRepeat) settings.hillEndsAt = now + cfg.ends_in_ms; }
   // F677 (the Stick's F674 rule, station_link.h): an END ends at the earliest of a passed deadline, MC's whistle when the END
   // names how long ago it was (`end_age_ms`: a late END, or one that sat in a queue), and receipt.
   else if (cfg.ends_in_ms === 0) settings.hillEndsAt = Math.min(settings.hillEndsAt ?? now, now, cfg.end_age_ms >= 0 ? now - cfg.end_age_ms : now);
   else if (!liveResend) settings.hillEndsAt = null;
   if (wasFrozen && !frozenAtWhistle()) { point.at = null; point.heldBy = null; }
   // Following: MC's END for the followed game ends it here, at MC's whistle when that has passed (set just above)
-  if (cfg.ends_in_ms === 0) follower.endByMc(settings.game, settings.hillEndsAt);
+  if (cfg.ends_in_ms === 0) endFollowed(settings.game, settings.hillEndsAt);
 }
 function utilityStatusBody() {
   // F729: the stamp says "bound lately", so a long bind renews it (a restart mid-match keeps the link lock)
@@ -499,7 +525,9 @@ function connectMc(rawUrl, { wsFactory, trusted = true, pub, secret, swept = fal
   candidate.onState(s => { const was = mcState; mcState = s; if (s === 'bound') { _wasLinked = true; _mcNotice = ''; }
     if (s === 'bound') { clearTimeout(_namedTimer); _namedTimer = null; _namedSearch = false; sweepSkipped.clear(); }   // F729
     else if (was === 'bound') waitForNamed();
-    if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock if (s === 'bound' && flushTaken()) savePowerup();
+    if (s === 'bound' || was === 'bound') { settings.mcLastBoundAt = Date.now(); save(); }   // round 2: the auto-join guard's clock
+    // polish M1: send queued TAKEN reports on the bind, before MC's next station_config can clear them (a tick flushes only a powerup station)
+    if (s === 'bound' && flushTaken()) savePowerup();
     // a discovered MC that drops (a restart on a new IP) is searched for again, not left to mDNS alone
     if (was === 'bound' && s !== 'bound' && settings.mc_auto && isNative()) setTimeout(startUtilityLanSweep, 0); log(`MC ${s}${transport.rejected ? ' — ' + transport.rejected.reason : ''}`, s === 'bound' ? 'lk' : 'li'); render(); });
   });

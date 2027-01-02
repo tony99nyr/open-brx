@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { applyResult, appendEntry, findEntry, HISTORY_MAX } from '../src/history.js';
+import { applyResult, appendEntry, findEntry, HISTORY_MAX, HISTORY_KEY, historyStorage, saveHistory } from '../src/history.js';
 
 const entry = (match_id, extra = {}) => ({ t: 1, match_id, mode: 'tdm', kills: null, outcome: null, ...extra });
 
@@ -100,4 +100,20 @@ test('bounded A81 wait: a changed result replaces the verdict in the one entry, 
   assert.equal(h[0].win_by, null, 'a changed result keeps no field from the old verdict');
   assert.equal(h[0].team_scores, null);
   assert.equal(h[0].result_updated, true, 'MATCH HISTORY can mark it');
+});
+
+test('p124: a demo match is never written to the stored history', () => {
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => { store.set(k, v); } };
+  saveHistory(historyStorage('?demo&kit', storage), [{ match_id: 'demo' }]);
+  assert.equal(store.size, 0);
+  saveHistory(historyStorage('?mc=ws://x', storage), [{ match_id: 'm1' }]);
+  assert.deepEqual(JSON.parse(store.get(HISTORY_KEY)), [{ match_id: 'm1' }]);
+});
+
+test('p124 guard: app.js writes the history only through the demo-aware store', () => {
+  const app = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(app, /setItem\(HISTORY_KEY/);
+  assert.match(app, /historyStorage\(location\.search/);
+  assert.equal((app.match(/saveHistory\(historyStore, /g) || []).length, 2, 'the whistle and the result');
 });

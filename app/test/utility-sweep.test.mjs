@@ -218,3 +218,30 @@ test('own address known: after a hit that does not bind, the next round starts a
   assert.equal(rounds, 2);
   sweeper.stop();
 });
+
+// p111: a station redialled its own old address while the player screen on the same phone already knew the new one.
+const PLAYER_MC = `ws://10.20.30.40:${MC_WS_PORT}/ws`;   // on no swept subnet: only the stored address finds it
+
+test('p111: the round probes the player screen\'s last address before any subnet, and joins it untrusted', async () => {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: k => (k === 'brx.mc_url' ? PLAYER_MC : null) } });
+  try {
+    const { timers, lan, state, sweeper } = harness({ live: [PLAYER_MC] });
+    await timers.advance(UTILITY_SWEEP_FIRST_MS + PROBE_OPEN_GRACE_MS);
+    assert.deepEqual(lan.dialled, [PLAYER_MC], 'no subnet was swept');
+    assert.deepEqual(state.connects, [{ url: PLAYER_MC, opts: { trusted: false } }]);
+    sweeper.stop();
+  } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; }
+});
+
+test('p111: a player address that does not answer, or that already failed a join, leaves the sweep as it was', async () => {
+  for (const skip of [() => false, url => url === PLAYER_MC]) {
+    const timers = fakeTimers(), lan = fakeLan([MC]), connects = [];
+    const sweeper = startUtilitySweep({ isBound: () => false, operatorUrl: () => false, playerUrl: () => PLAYER_MC,
+      connect: url => connects.push(url), wsFactory: lan.wsFactory, timers, sweepOptions: { ...SMALL, skip } });
+    await timers.advance(UTILITY_SWEEP_FIRST_MS + PROBE_OPEN_GRACE_MS);
+    assert.deepEqual(connects, [MC]);
+    assert.equal(lan.dialled.includes(PLAYER_MC), !skip(PLAYER_MC), 'a skipped address is not probed again');
+    sweeper.stop();
+  }
+});

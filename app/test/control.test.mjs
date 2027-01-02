@@ -831,7 +831,7 @@ test('F658 follower: a snapshot restores the mode, the current game and every ot
   const back = new HillFollower().restore(JSON.parse(JSON.stringify(f.snapshot())));
   assert.equal(back.follows, true); assert.equal(back.current, 8);
   assert.equal(back.summary(point, 20_000)['7'].owner, 0, 'game 7 still held by red after a restart');
-  assert.deepEqual(new HillFollower().restore({ follows: true, current: 300, games: [[999, {}]] }).snapshot(), { follows: false, current: null, games: [], ended: false, liveIds: [] }, 'junk is refused');
+  assert.deepEqual(new HillFollower().restore({ follows: true, current: 300, games: [[999, {}]] }).snapshot(), { follows: false, current: null, games: [], ended: false, endAt: null, endExact: false, liveIds: [] }, 'junk is refused');
 });
 
 test('F658 follower: a restart keeps the current game\'s end, so the next game takes the hill at once (Codex review r2)', () => {

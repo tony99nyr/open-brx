@@ -7,6 +7,9 @@ import { normaliseMcUrl } from '../mcurl.js';
 
 export const MC_MDNS_SERVICE = '_openbrx._tcp.';
 export const AUTOJOIN_LOCK_MS = 10 * 60 * 1000;
+/** p118: the rest between two passes of the player screen over its own /24. A silent /24 takes about 24 s, so the radio
+ *  probes for less than a third of the time. */
+export const OWN_SWEEP_EVERY_MS = 60000;
 /** The rest between a full sweep that found nothing and the repeat that a request asked for. */
 export const SWEEP_REPEAT_PAUSE_MS = 10000;
 
@@ -70,6 +73,8 @@ export class McLink {
     /** @type {Transport|null} */ this.userDial = null;
     /** @type {Transport|null} */ this.firstContactDial = null;
     this.sweeping = false;
+    /** @type {Promise<unknown>|null} */ this.ownScan = null;   // the own-/24 pass in flight: one scan at a time
+    /** @type {ReturnType<typeof startUtilitySweep>|null} */ this.ownSweeper = null;
     this.sweepAgain = false;   // F696: a sweep asked for while one runs runs once more after it, on a fresh network reading
     /** @type {{n:number, own:string|null}|null} */ this.sweepWanted = null;   // the network that request read
     /** @type {Promise<void>|null} */ this.sweepReading = null;
@@ -144,6 +149,29 @@ export class McLink {
     return false;
   }
 
+  /** p118: one `sweepHud` probes each range once, so an MC that starts after the own /24 was probed was found by mDNS
+   *  only. While unbound and out of a match, sweep the own /24 again. Ends once bound; call again on a lost link.
+   *  @param {{isBound:()=>boolean, isIdle:()=>boolean, isOnline:()=>boolean, getNetworkStatus:()=>Promise<any>,
+   *  wsFactory:(url:string)=>any, isPaused:()=>(boolean|string), log:(message:string, cls?:string)=>void,
+   *  onFound:(url:string, source:string)=>void, timers?:import('./discover.js').DiscoverTimers,
+   *  sweep?:(options:import('./discover.js').SweepOptions)=>Promise<string|null>}} o */
+  watchOwnSubnet({ isBound, isIdle, isOnline, getNetworkStatus, wsFactory, isPaused, log, onFound, timers, sweep }) {
+    if (this.ownSweeper && !this.ownSweeper.stopped) return this.ownSweeper;
+    this.ownSweeper = startUtilitySweep({ ownOnly: true, isBound, operatorUrl: () => false,
+      connect: url => onFound(url, 'sweep'), wsFactory, log, timers, sweepOptions: { isPaused },
+      // the full sweep takes over: this pass stops after its current batch
+      sweep: opts => {
+        if (this.sweeping) return Promise.resolve(null);
+        const run = (sweep || sweepForMc)({ ...opts, shouldStop: () => this.sweeping || !!opts?.shouldStop?.() });
+        this.ownScan = run.catch(() => null).finally(() => { this.ownScan = null; });
+        return run;
+      },
+      isOnline: () => isIdle() && !this.sweeping && isOnline(),
+      getLocalIp: async () => localIpFrom(await getNetworkStatus()),
+      firstDelayMs: OWN_SWEEP_EVERY_MS, everyMs: OWN_SWEEP_EVERY_MS });
+    return this.ownSweeper;
+  }
+
   /** @param {any} options */
   runSweep(options) {
     return this.policy.sweep === 'dial' ? startUtilitySweep(options) : this.sweepHud(options);
@@ -195,6 +223,7 @@ export class McLink {
       }
     };
     try {
+      if (this.ownScan) await this.ownScan;
       for (;;) {
         this.sweepAgain = false;
         const moved = await round();

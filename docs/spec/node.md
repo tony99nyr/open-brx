@@ -689,6 +689,9 @@ after a redial replaced it is stale: it is never remembered and it resets no aut
   A first contact with no welcome cools that host for 10 minutes and shows the NEW row, or SEVERAL if
   discovery saw another host meanwhile. A first-contact dial never becomes RECONNECT MC's target until it
   binds, and a first-contact session never sends the utility proof.
+- **The search goes on while unbound.** Out of a match, the player screen sweeps its own /24 again, 60 s after each pass,
+  when it can read its own address. Each sweep round of a station phone first probes the address that the player screen
+  last used (`brx.mc_url`); a hit there is untrusted, as any sweep hit is.
 - **The utility proof is bound to its MC.** BACK TO HUD stores the MC url with `prior_utility`, and the
   HUD sends it only on a trusted hello to that url.
 - **A second, different MC.** A phone that holds a key for any MC never first-contacts. Another MC gets the
@@ -702,6 +705,8 @@ after a redial replaced it is stale: it is never remembered and it resets no aut
   - no trust key, two or more distinct hosts (or all of them cooling down): `SEVERAL MISSION CONTROLS · TAP YOURS`;
   - a wrong proof, or none (an older MC): the same NEW row. A new host is expected, so the row is no alarm (Tony, 2026-12-30); the ⓘ log says that the proof failed.
   The start screen shows the row in place of MC NOT JOINED.
+  The row lasts only while its host answers (`app/src/transport/offer.js`): two missed probes, 15 s apart, or a change of
+  network remove it. A tap on a row with no answer for 45 s removes it and dials nothing.
   A failed proof dial cools that host for 10 minutes. A host that never answered gets no row at once.
 - **The trust key.** A phone dial asks for its key (`hello.mc_enroll`). MC issues it once per node_id
   per install. The enrolling hello carries a random nonce, one per MC host, that the phone keeps until that host's key arrives; if

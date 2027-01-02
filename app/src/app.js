@@ -17,7 +17,8 @@ import { parseMcJoin, normaliseMcUrl, mcDialTarget, MC_URL_KEY, kickHeld } from 
 import { McLink, HUD_POLICY } from './transport/mclink.js';
 import { makeWsFactory, nativeWifiInfo, openWifiPanel, joinFieldWifi } from './transport/netsocket.js';
 import { connectAndSync } from './connectsync.js';
-import { sweepOnNetworkUp, wifiPreflight } from './transport/discover.js';
+import { sweepOnNetworkUp, wifiPreflight, subnetOf, probeWsOpen } from './transport/discover.js';
+import { OfferWatch, OFFER_CHECK_MS, OFFER_PROBE_MS } from './transport/offer.js';
 import { Presence, stationView, AdvertGate, configGameByte } from './beacon.js';   // utility items (docs/spec/utility.md)
 import { directAdvert, settleAdvert, advertFailLog, advertSnapshotNeeded, newAdvertDirector } from './advert-director.js';   // architecture round 2 item 8: the advert decisions (pure)
 import { BeaconWatch, stationsInPlay } from './scanwatch.js';                        // playtest 2026-09-13: one scan operation at a time, open only in a match
@@ -25,7 +26,7 @@ import { HillTallyRelay, EndClock, tallyListening } from './hilltally.js';      
 import { LogSync, chunkByBytes, DEFAULT_CHUNK_BYTES } from './logsync.js';   // background log sync (contracts A25)
 import { PHONE_STATION_THRESHOLD_DBM, PRESENCE_DWELL_MS, STATION_TEAM_ANY } from './transport/contract.gen.js';   // review #4
 import { APP_VER, platformName, setDeviceModel } from './build.js';                  // the REAL build id (contracts A29)
-import { applyResult, appendEntry, HISTORY_KEY } from './history.js';             // per-match history + the A24 result patch
+import { applyResult, appendEntry, HISTORY_KEY, historyStorage, saveHistory } from './history.js';             // per-match history + the A24 result patch
 import { LogRing } from './logring.js';                              // T1-B: a match's own lines must survive to the recap pull
 import { saveLockEvidence, lockEvidenceBlock, clearLockEvidence } from './lockevidence.js';   // F695: a lock's lines survive a force close
 import { installTapHoldDoor } from './tapgate.js';                   // T2-B: taps AND a hold on the last, for the hidden utility-mode door
@@ -159,7 +160,9 @@ engine.persistedSessionOf = () => (transport ? transport._persistedSessionId || 
 hud.mcUrl = settings.mcUrl;
 // per-match history (bench request 2026-08-25): node-local, survives restarts, capped
 try { hud.history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (_) { hud.history = []; }
-engine.onEnd = (g) => { try { const h = appendEntry(hud.history || [], g, transport ? transport.sessionId : null); hud.history = h; localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch (_) { /* best-effort */ } };   // `session`: the MC session the match belonged to — the result screen's tally is per session (Tony, 2026-09-04)
+// p124: a demo match stays in memory for the demo's own screens and is never saved with the real ones
+const historyStore = (() => { try { return historyStorage(location.search, localStorage); } catch (_) { return null; } })();
+engine.onEnd = (g) => { try { const h = appendEntry(hud.history || [], g, transport ? transport.sessionId : null); hud.history = h; saveHistory(historyStore, h); } catch (_) { /* best-effort */ } };   // `session`: the MC session the match belonged to — the result screen's tally is per session (Tony, 2026-09-04)
 // A24: the result lands AFTER the whistle (often seconds, sometimes a rejoin later), so the entry written at the end
 // carries `outcome:null` and is PATCHED by `match_id` — see src/history.js for which entry and what happens when
 // there is none. The decision lives there because app.js cannot be imported in a test.
@@ -169,7 +172,7 @@ engine.onResult = (r) => { try {
     session: transport ? transport.sessionId : null,
   });
   if (!changed) return;
-  hud.history = history; hud.sig = null; localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); scheduleRender();
+  hud.history = history; hud.sig = null; saveHistory(historyStore, history); scheduleRender();
 } catch (_) { /* best-effort */ } };
 
 // ---------- the diagnostic bundle + background log sync (contracts A25, node.md §3.14) ----------
@@ -451,6 +454,7 @@ function connectMc(rawUrl, remember = true, join = {}) {
     // successful bind nothing could rescue us again — exactly the case where MC restarts on a new IP
     // mid-match (review 2026-09-01).
     else if (!assistTimer) assistTimer = setTimeout(() => { assistTimer = null; if (!transport || transport.state !== 'bound') sweepForMc().catch(() => {}); }, 15000);
+    if (s !== 'bound') { watchOwnSubnet(); }   // p118
     engine.setWsState(s, transport.rejected);
     log(s === 'rejected' ? `MC REFUSED: ${transport.rejected && transport.rejected.reason} (${transport.rejected && transport.rejected.code})` : `MC link ${s}`, s === 'bound' ? 'lk' : s === 'rejected' ? 'le' : 'li');
   });
@@ -473,6 +477,11 @@ function connectMc(rawUrl, remember = true, join = {}) {
       if (transport === candidate && /no welcome within/.test(String(message))) sweepForMc().catch(() => {});
     });
 }
+
+/** p143: the JOIN row lasts only while its host answers and the phone stays on that network (offer.js). */
+const offers = new OfferWatch({ get: () => hud.discovered, net: () => subnetOf(preflight.wifi_ip),
+  drop: why => { if (hud.discovered) autoJoin.forget(hud.discovered.url); log(`JOIN row removed: ${why}`, 'li'); hud.setDiscovered(null); scheduleRender(); },
+  probe: url => probeWsOpen(url, { wsFactory, timeoutMs: OFFER_PROBE_MS }) });
 
 /** A60: a verify dial ended without a join. Nothing was processed or stored (transport.js). Go back to
  *  the MC we trust, if we have one, and offer this address as a JOIN row that says why.
@@ -758,7 +767,7 @@ Object.assign(hud.h, {
   // can accept a websocket upgrade on the node port, and a phone that dials one on its own has handed a
   // squatter its hello. The player taps this; the address is still treated as untrusted on the wire.
   onJoinDiscovered: () => {
-    const d = hud.discovered; if (!d || !d.url) return;
+    const d = offers.take(); if (!d || !d.url) return;   // p143: an out-of-date row goes, and dials nothing
     hud.discovered = null; haptic('tap');
     log(`joining the Mission Control ${d.source === 'mdns' ? 'advertised on' : 'found on'} the LAN: ${d.url}`, 'lk');
     noteJoinUrl(d.url);
@@ -975,18 +984,20 @@ function suggestMc(foundUrl, source, startedAt) {
     connectMc(url, false, { verify: true, source });
     return;
   }
-  offerMc(url, source, d.reason || null);
+  offerMc(url, source, d.reason || null, foundUrl);
 }
 /** The one-tap JOIN row (`hud.discovered`; `hud.h.onJoinDiscovered` dials it). Never dials anything.
  *  `reason` picks the row's text (autojoin.js `offerText`): why this one needs a tap.
- *  @param {string} url @param {string} source @param {import('./transport/autojoin.js').OfferReason|null} reason */
-function offerMc(url, source, reason) {
+ *  @param {string} url @param {string} source @param {import('./transport/autojoin.js').OfferReason|null} reason
+ *  @param {string} [sighted] the address discovery named now, when it is not the one offered */
+function offerMc(url, source, reason, sighted = url) {
   if (transport && transport.state === 'bound') return;                 // already home
   const cur = hud.discovered;
   // mDNS re-resolves constantly: an unchanged row stays, and "several" keeps the address it shows
-  if (cur && cur.url === url && (cur.reason || null) === reason) return;
+  if (cur && cur.url === url && (cur.reason || null) === reason) { offers.seen(cur, sighted, cur); return; }
   const text = offerText(reason, url);
   hud.discovered = { url, at: Date.now(), source, reason, text };
+  offers.seen(hud.discovered, sighted, cur);
   log(text || `MISSION CONTROL FOUND AT ${hostOf(url)} — tap JOIN`, 'lk');
   scheduleRender();
 }
@@ -1088,6 +1099,16 @@ async function runConnectSync() {
   } finally { _csRunning = false; }
 }
 
+/** p118: while unbound, look on the phone's own /24 again, at a slow pace and never in a match (mclink.js). */
+function watchOwnSubnet() {
+  const inMatch = () => engine.phase === 'armed' || engine.phase === 'live';
+  mcLink.watchOwnSubnet({ isBound: () => !!(transport && transport.state === 'bound'),
+    isIdle: () => !inMatch() && !picking,
+    isOnline: () => _wifiHeld || !(typeof navigator !== 'undefined' && navigator.onLine === false),
+    getNetworkStatus: async () => (await nativeWifiInfo()) || (plugins.network ? plugins.network.getStatus() : null),
+    wsFactory, isPaused: () => (picking && 'gun connect') || (inMatch() && 'match'), log, onFound: suggestMc });
+}
+
 async function sweepForMc() {
   await mcLink.runSweep({ isBound: () => !!(transport && transport.state === 'bound'),
     // F696: a field Wi-Fi has no internet, and a WebView may then say offline: a held Wi-Fi still counts for a LAN sweep
@@ -1140,6 +1161,7 @@ async function sweepForMc() {
     if (plugins.network && plugins.network.addListener) {
       plugins.network.addListener('networkStatusChange', st => {
         const up = !!(st && st.connected);
+        offers.networkChanged(st);   // p143
         log(`network ${up ? 'up' : 'down'} (${(st && st.connectionType) || '—'})`, 'li');
         if (transport) transport.setConnectionType(st && st.connectionType);   // F309: a switch is news at once
         if (!up) return;
@@ -1209,6 +1231,8 @@ async function sweepForMc() {
     }
     lockLandscape();
     startDiscovery();
+    watchOwnSubnet();   // p118
+    setInterval(() => { offers.check().catch(() => {}); }, OFFER_CHECK_MS);   // p143; not under ?demo, whose rows are staged
     if (!settings.mcUrl) setTimeout(() => { sweepForMc().catch(() => {}); }, 5000);   // fallback only when NO explicit target (typed/QR wins)
     setTimeout(() => {   // a REMEMBERED url that keeps failing must not disable discovery forever (polish-loop)
       if (!transport || transport.state !== 'bound') sweepForMc().catch(() => {});

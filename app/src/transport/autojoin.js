@@ -167,6 +167,13 @@ export class McAutoJoin {
     if (!hasTrustKey) return { do: 'offer', reason: 'new' };
     return { do: 'offer', reason: cd && cd.why === 'unproven' ? 'unproven' : null };
   }
+  /** p143: the JOIN row for `url` expired. Forget its sightings, so that a sighting of another MC cannot pick it again.
+   *  @param {string} url */
+  forget(url) {
+    const key = mcKey(url);
+    for (const [k, c] of this.candidates) if (mcKey(c.url) === key) this.candidates.delete(k);
+    this.seen.delete(key);
+  }
   /** How many distinct MCs (host:port) have a live candidate now. @returns {number} */
   liveCount() { return new Set(this.live().map(c => mcKey(c.url))).size; }
   /** F659: the distinct MCs seen in the last CANDIDATE_TTL_MS, bound or not (the HUD's "(N FOUND)"). @returns {number} */
